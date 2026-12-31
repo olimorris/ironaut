@@ -1,6 +1,6 @@
 # Ironaut
 
-Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far there's only an empty app with a database. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
+Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far you can only create the admin account and sign in. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
 
 ## Development
 
@@ -12,14 +12,16 @@ cp .env.example .env
 bun run dev
 ```
 
-Then open the address it prints, usually <http://localhost:5173>.
+Then open the address it prints, usually <http://localhost:5173>. The first time, it also prints a setup code, which you enter to create the admin account.
 
 `DATABASE_PATH` in `.env` is the path of the SQLite database file. The app creates the file if it's missing, but not the folder it's in. Without the setting, `bun run dev` answers every page with an error and `bun run start` exits. `bun run start` doesn't read `.env`, so set it there yourself:
 
 ```sh
 bun run build
-DATABASE_PATH=ironaut.db bun run start
+DATABASE_PATH=ironaut.db ORIGIN=http://localhost:3000 bun run start
 ```
+
+`ORIGIN` is the address people open the app at. Without it, the app expects HTTPS and refuses forms sent from an `http://` page. Anywhere but `localhost`, signing in needs HTTPS.
 
 ### Changing the database
 

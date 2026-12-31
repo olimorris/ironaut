@@ -28,6 +28,10 @@ export function findUser(db: Db, login: string): User | undefined {
 		.get();
 }
 
+/** Every new password gets a new hash, even the same password again, so this shows if it was reset. */
+export const passwordHashOf = (db: Db, userId: number) =>
+	db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId)).get()?.hash;
+
 export const hasAccounts = (db: Db) =>
 	db.select({ id: users.id }).from(users).limit(1).get() !== undefined;
 

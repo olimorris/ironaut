@@ -58,6 +58,11 @@
 
 <Card rows>
 	<ListRow title="Change password" href="/settings/password" />
+	<ListRow
+		title="Two-factor sign-in"
+		detail={data.twoFactorOn ? 'On' : 'Off'}
+		href="/settings/two-factor"
+	/>
 </Card>
 
 <!-- A full page load, so that nothing of theirs stays in the browser's memory. -->

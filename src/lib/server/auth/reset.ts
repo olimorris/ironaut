@@ -1,7 +1,7 @@
 import { and, eq, ne } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
-import { sessions, users } from '../db/schema.ts';
-import type { User } from './accounts.ts';
+import { pendingSignIns, sessions, users } from '../db/schema.ts';
+import { passwordHashOf, type User } from './accounts.ts';
 import { clearAccountLimits } from './limits.ts';
 import { hashPassword } from './passwords.ts';
 
@@ -20,6 +20,7 @@ interface OwnChange {
  * same things end:
  *
  * - the person's sessions, except the one they're changing it from
+ * - sign-ins that got past the old password and still need a 2FA code
  * - the waits and counts from wrong guesses at the account
  *
  * Check the password with `passwordProblem` first. Returns false, having changed nothing, if the
@@ -35,19 +36,17 @@ export async function setPassword(
 
 	return db.transaction(
 		() => {
-			if (ownChange && storedHash(db, user.id) !== ownChange.checkedPasswordHash) return false;
+			if (ownChange && passwordHashOf(db, user.id) !== ownChange.checkedPasswordHash) return false;
 
 			db.update(users).set({ passwordHash }).where(eq(users.id, user.id)).run();
 			endSessions(db, user.id, ownChange?.keptSession);
+			db.delete(pendingSignIns).where(eq(pendingSignIns.userId, user.id)).run();
 			clearAccountLimits(db, user);
 			return true;
 		},
 		{ behavior: 'immediate' }
 	);
 }
-
-const storedHash = (db: Db, userId: number) =>
-	db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId)).get()?.hash;
 
 function endSessions(db: Db, userId: number, keptSession: string | undefined) {
 	const ofUser = eq(sessions.userId, userId);

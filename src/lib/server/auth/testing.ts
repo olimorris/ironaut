@@ -2,10 +2,13 @@ import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { isRedirect } from '@sveltejs/kit';
 import type { Db } from '../db/index.ts';
 import {
+	authenticators,
 	customExercises,
 	equipment,
 	installation,
 	knownDevices,
+	pendingSignIns,
+	recoveryCodes,
 	sessions,
 	signInLimits,
 	users
@@ -85,6 +88,15 @@ export function signedInDevice(db: Db, user: User) {
 
 /** Every row in the database, to show what a change left alone. */
 export const everyRow = (db: Db) =>
-	[installation, users, sessions, knownDevices, signInLimits, customExercises, equipment].map(
-		(table) => db.select().from(table).all()
-	);
+	[
+		installation,
+		users,
+		sessions,
+		knownDevices,
+		signInLimits,
+		customExercises,
+		equipment,
+		authenticators,
+		recoveryCodes,
+		pendingSignIns
+	].map((table) => db.select().from(table).all());

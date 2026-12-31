@@ -87,6 +87,7 @@ test('the page has the units, Appearance, the link to change the password, and s
 		'aria-label="Appearance"',
 		'Match device',
 		'href="/settings/password"',
+		'href="/settings/two-factor"',
 		'action="?/signOutEverywhere"'
 	]) {
 		expect(body).toContain(part);

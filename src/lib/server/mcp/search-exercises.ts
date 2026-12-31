@@ -11,8 +11,8 @@ export const searchExercises = defineTool({
 	title: 'Search exercises',
 	description:
 		'Finds exercises and their IDs, by name, muscle or type of equipment. It covers the exercises ' +
-		'built into Ironaut and the ones this person added. Setups and read_history take the ID. ' +
-		'Exercises that the person has hidden are left out.',
+		'built into Ironaut and the ones this person added. Setups, read_history and log_workout take ' +
+		'the ID. Exercises that the person has hidden are left out.',
 	requiredScopes: [READ],
 	annotations: READS_ONLY,
 	input: z.strictObject({
@@ -29,7 +29,7 @@ export const searchExercises = defineTool({
 		exercises: z
 			.array(
 				z.object({
-					id: z.string().describe('What a setup and read_history take as `exercise`'),
+					id: z.string().describe('What a setup, read_history and log_workout take as `exercise`'),
 					name: z.string(),
 					equipment: z.enum(EQUIPMENT_TYPES).describe('The type of equipment it uses'),
 					mainMuscles: z.array(z.enum(MUSCLES)),

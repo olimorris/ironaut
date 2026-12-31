@@ -1,0 +1,89 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+
+const css = readFileSync('src/app.css', 'utf8');
+
+const colours = new Map(
+	[...css.matchAll(/--color-([\w-]+): light-dark\((#\w{6}), (#\w{6})\)/g)].map(
+		([, name, light, dark]) => [name, { light, dark }]
+	)
+);
+
+const components = readdirSync('src/lib/ui').filter((file) => file.endsWith('.svelte'));
+const read = (file: string) => readFileSync(`src/lib/ui/${file}`, 'utf8');
+
+test('the shared components have no colours of their own', () => {
+	const own = components.filter((file) => {
+		const styles = read(file).replace(/&#\w+;/g, '');
+		return /#[\da-f]{3,8}\b|\b(rgba?|hsla?|oklch|color-mix)\(|: (white|black)\b/i.test(styles);
+	});
+
+	expect(own).toEqual([]);
+});
+
+test('every token a component uses is defined', () => {
+	const missing = components.flatMap((file) => {
+		const styles = read(file);
+		const used = [...styles.matchAll(/var\((--[\w-]+)[),]/g)].map(([, name]) => name);
+		// A component can set a token of its own.
+		return used.filter((name) => !css.includes(`${name}:`) && !styles.includes(`${name}:`));
+	});
+
+	expect(missing).toEqual([]);
+});
+
+/** WCAG relative luminance. */
+function luminance(hex: string): number {
+	const [r, g, b] = [1, 3, 5].map((at) => {
+		const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+		return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Every text colour and background the components put together. */
+const pairs = [
+	['text', 'bg'],
+	['quiet', 'bg'],
+	['text', 'card'],
+	['quiet', 'card'],
+	['main', 'bg'],
+	['main', 'card'],
+	['danger', 'bg'],
+	['danger', 'card'],
+	// Segmented controls, the stepper, and buttons that aren't available.
+	['text', 'track'],
+	['quiet', 'track'],
+	// Soft buttons.
+	['main', 'tint'],
+	['onaction', 'action'],
+	['ontoast', 'toast'],
+	['toastmain', 'toast'],
+	['text', 'warn']
+];
+
+describe.each(['light', 'dark'] as const)('%s theme', (theme) => {
+	test.each(pairs)('%s text on %s has a contrast of at least 4.5:1', (text, background) => {
+		const [lower, higher] = [text, background]
+			.map((name) => luminance(colours.get(name)![theme]))
+			.sort((a, b) => a - b);
+
+		expect((higher + 0.05) / (lower + 0.05)).toBeGreaterThanOrEqual(4.5);
+	});
+});
+
+test("the browser's bars are the colour of the page", () => {
+	const html = readFileSync('src/app.html', 'utf8');
+	const bars = [...html.matchAll(/data-theme="(\w+)"\s+media="[^"]+"\s+content="(#\w+)"/g)];
+
+	expect(Object.fromEntries(bars.map(([, theme, colour]) => [theme, colour]))).toEqual(
+		colours.get('bg')
+	);
+});
+
+test('the page shell and shared styles load nothing from another host', () => {
+	const sources = [css, readFileSync('src/app.html', 'utf8'), ...components.map(read)];
+	const elsewhere = /(src=|<link[^>]*href=|url\(|@import )["']?(https?:)?\/\//;
+
+	expect(sources.filter((source) => elsewhere.test(source))).toEqual([]);
+});

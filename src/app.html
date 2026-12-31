@@ -2,7 +2,39 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual"
+		/>
+		<meta name="text-scale" content="scale" />
+		<!-- The same as --color-bg in src/app.css. -->
+		<meta
+			name="theme-color"
+			data-theme="light"
+			media="(prefers-color-scheme: light)"
+			content="#f1f6f3"
+		/>
+		<meta
+			name="theme-color"
+			data-theme="dark"
+			media="(prefers-color-scheme: dark)"
+			content="#120e26"
+		/>
+		<script>
+			// Applies the saved Appearance choice before anything is painted, so a reload never
+			// flashes the other theme. The key and values match src/lib/ui/appearance.ts.
+			try {
+				const appearance = localStorage.getItem('appearance');
+				if (appearance === 'light' || appearance === 'dark') {
+					document.documentElement.dataset.theme = appearance;
+					for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+						meta.media = meta.dataset.theme === appearance ? 'all' : 'not all';
+					}
+				}
+			} catch {
+				// Storage is blocked, so follow the device.
+			}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import puppeteer, { type Browser, type Page } from 'puppeteer-core';
+import puppeteer, { type Browser, type ElementHandle, type Page } from 'puppeteer-core';
 import { expect, vi } from 'vitest';
 import type { Server } from './server.ts';
 
@@ -14,13 +14,27 @@ const CHROME_PATH = [
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true };
 const WAIT = { timeout: 20_000, interval: 50 };
 /** Long enough for a panel to finish sliding in. */
-const UNCOVERED_WAIT = { timeout: 5_000, interval: 50 };
+const TAPPABLE_WAIT = { timeout: 5_000, interval: 50 };
+
+/** The first one restores the setup from before the last change. */
+export const RESTORE_BUTTON = 'form[action="?/restore"] button';
 
 export interface Account {
 	username: string;
 	email: string;
 	password: string;
 }
+
+/** Whether it moves from one frame to the next, as in a panel that's sliding in. A tap could miss it. */
+const isMoving = (target: ElementHandle) =>
+	target.evaluate(async (element) => {
+		const nextFrame = () => new Promise(requestAnimationFrame);
+		await nextFrame();
+		const before = element.getBoundingClientRect();
+		await nextFrame();
+		const after = element.getBoundingClientRect();
+		return before.top !== after.top || before.left !== after.left;
+	});
 
 /** Someone using Ironaut on a phone. They only do what the screens let them. */
 export class Person {
@@ -75,20 +89,23 @@ export class Person {
 		await input!.type(text);
 	}
 
-	/** Scrolls to the first match and taps it. Fails if something on the screen covers it. */
+	/** Scrolls to the first match and taps it once it's still. Fails if something covers it. */
 	private async tap(selector: string) {
 		const target = await this.page.waitForSelector(selector, { visible: true });
 		// Puppeteer doesn't scroll to what's behind the bottom bar, because it's in the window.
 		await target!.evaluate((element) => element.scrollIntoView({ block: 'center' }));
 		await vi.waitFor(async () => {
-			const isUncovered = await target!.evaluate((element) => {
+			if (await isMoving(target!)) throw new Error(`${selector} is still moving`);
+			const coveringText = await target!.evaluate((element) => {
 				const { left, top, width, height } = element.getBoundingClientRect();
 				const topmost = document.elementFromPoint(left + width / 2, top + height / 2);
 				// A label can cover its own input, because tapping it does the same.
-				return element.contains(topmost) || topmost?.closest('label')?.control === element;
+				const isUncovered =
+					element.contains(topmost) || topmost?.closest('label')?.control === element;
+				return isUncovered ? null : (topmost?.textContent.trim() ?? '');
 			});
-			if (!isUncovered) throw new Error(`Something covers ${selector}`);
-		}, UNCOVERED_WAIT);
+			if (coveringText !== null) throw new Error(`"${coveringText}" covers ${selector}`);
+		}, TAPPABLE_WAIT);
 		await target!.tap();
 	}
 
@@ -141,10 +158,14 @@ export class Person {
 		await this.sees('Accepted. Your setup is updated.');
 	}
 
-	/** Undoes the last setup change with one tap, on the Setup screen that's already open. */
+	/**
+	 * Taps once to undo the last setup change, on the Setup screen that's already open. It uses the
+	 * Undo in the message at the foot of the screen, if there is one, and otherwise Restore.
+	 */
 	async undoLastChange() {
-		await this.tap('form[action="?/restore"] button');
-		await this.sees('Restored.');
+		const undoInMessage = '[role="status"] ::-p-aria([name="Undo"][role="button"])';
+		const hasUndoInMessage = (await this.page.$(undoInMessage)) !== null;
+		await this.tap(hasUndoInMessage ? undoInMessage : RESTORE_BUTTON);
 	}
 
 	/** Starts a workout from Today, and picks a weight for its first exercise, which has no history. */

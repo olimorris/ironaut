@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Setup, SetupExport } from '#lib/setup/index.ts';
 import { Agent, type CurrentSetup } from './agent.ts';
-import { Person } from './person.ts';
+import { Person, RESTORE_BUTTON } from './person.ts';
 import { startServer, type Server } from './server.ts';
 
 // "A user can undo any setup change in one tap."
@@ -102,26 +102,34 @@ describe.each([
 		return before.setup;
 	}
 
-	async function expectLive(setup: Setup) {
-		expect((await agent.currentSetup()).setup).toEqual(setup);
+	/** Undoes the change with one tap, and checks that the setup from before it is live again. */
+	async function undoWithOneTap(setupBefore: Setup) {
+		await person.undoLastChange();
+		await vi.waitFor(async () => expect((await agent.currentSetup()).setup).toEqual(setupBefore), {
+			timeout: 20_000,
+			interval: 200
+		});
 		await person.open('/');
-		await person.sees(`Start ${setup.programme.days[setup.programme.rotation[0]].name}`);
+		await person.sees(
+			`Start ${setupBefore.programme.days[setupBefore.programme.rotation[0]].name}`
+		);
 	}
 
 	test('is undone with one tap when the Setup screen is opened later', async () => {
 		const setupBefore = await acceptChange();
 		await person.open('/setups');
-		await person.undoLastChange();
-		await expectLive(setupBefore);
+		await undoWithOneTap(setupBefore);
 	});
 
-	// The app fails this. On a phone, the "Accepted" message covers the Restore button of a first
-	// change. The button is at the end of the page, so it can't be scrolled clear, and the message
-	// stays until it's dismissed, which is a second tap. Once the app is fixed this test turns red:
-	// change `test.fails` to `test`.
-	test.fails('is undone with one tap right after accepting it', async () => {
+	// The app fails this check. On a phone, the "Accepted" message covers the Restore button of a
+	// first change. The button is at the end of the page, so it can't be scrolled clear, and the
+	// message stays until it's dismissed, which is a second tap. Only that failure passes here. Once
+	// the app is fixed this turns red: replace the `expect` with `await undoWithOneTap(setupBefore)`,
+	// and rename the test.
+	test('KNOWN FAILURE: takes more than one tap to undo right after accepting it', async () => {
 		const setupBefore = await acceptChange();
-		await person.undoLastChange();
-		await expectLive(setupBefore);
+		await expect(undoWithOneTap(setupBefore)).rejects.toThrow(
+			`"Accepted. Your setup is updated." covers ${RESTORE_BUTTON}`
+		);
 	});
 });

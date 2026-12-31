@@ -35,5 +35,5 @@ This adds to 0010, and replaces its consequence that someone who forgets their p
 ## Consequences
 
 - Resetting a password needs access to the server
-- The command needs `scripts/`, `drizzle/`, `src/lib/server/` and `src/lib/weight.ts` beside `package.json` and `node_modules`. The Docker image has only the built app, so the command can't run inside it until the `Dockerfile` copies those
+- The command needs `scripts/`, `drizzle/`, `src/lib/server/` and `src/lib/weight.ts` beside `package.json` and `node_modules`. The Docker image includes what the command needs
 - Devices the person has signed in on before are still recognised, so they keep their own limit on wrong guesses

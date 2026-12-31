@@ -25,6 +25,14 @@ DATABASE_PATH=ironaut.db ORIGIN=http://localhost:3000 bun run start
 
 ### Resetting a forgotten password
 
+With Docker Compose, in the folder with `compose.yaml`, while the app is running:
+
+```sh
+docker compose exec app node scripts/reset-password.ts <email or username>
+```
+
+Running from source:
+
 ```sh
 DATABASE_PATH=ironaut.db node scripts/reset-password.ts <email or username>
 ```

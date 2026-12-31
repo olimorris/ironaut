@@ -25,6 +25,11 @@ COPY package.json ./
 # The app applies these migrations when it starts.
 COPY drizzle ./drizzle
 COPY docker/entrypoint.sh ./docker/
+# The commands run from the server, such as scripts/reset-password.ts, and the source they import.
+# Node runs the TypeScript as it is.
+COPY scripts ./scripts
+COPY src/lib/server ./src/lib/server
+COPY src/lib/weight.ts ./src/lib/
 # The folders for the database and its backups. A new volume mounted on one gets the same owner.
 RUN mkdir /data /backups && chown node:node /data /backups
 USER node

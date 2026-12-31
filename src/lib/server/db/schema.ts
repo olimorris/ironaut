@@ -132,6 +132,20 @@ export const signInLimits = sqliteTable('sign_in_limits', {
 	waitUntil: integer('wait_until', { mode: 'timestamp_ms' })
 });
 
+/**
+ * Links that each let one person create an account. Kept once they stop working, so that the page
+ * can say why. No row says who used one, so removing a person leaves nothing of theirs here.
+ */
+export const invites = sqliteTable('invites', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	/** The database never holds the token itself, so a copy of it can't be used to join. */
+	tokenHash: text('token_hash').notNull().unique(),
+	createdAt: createdAt(),
+	expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+	usedAt: integer('used_at', { mode: 'timestamp_ms' }),
+	cancelledAt: integer('cancelled_at', { mode: 'timestamp_ms' })
+});
+
 /** Exercises a person added. The built-in ones are in `src/lib/exercises/library.ts`. */
 export const customExercises = sqliteTable(
 	'custom_exercises',

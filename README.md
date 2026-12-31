@@ -1,6 +1,6 @@
 # Ironaut
 
-Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far you can only create the admin account, sign in and change your settings. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
+Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far you can only create the admin account, invite people, sign in and change your settings. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
 
 ## Development
 

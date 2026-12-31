@@ -95,6 +95,13 @@ test('the page has the units, Appearance, the links to equipment and password, a
 	}
 });
 
+test('only the admin sees the link to People', async () => {
+	const admin = await addAccount(db, 'Cara', 'admin');
+
+	expect(await openSettings(signedInDevice(db, admin))).toContain('href="/settings/people"');
+	expect(await openSettings(signedInDevice(db, ann))).not.toContain('/settings/people');
+});
+
 describe('the weight unit', () => {
 	test('is kg for a new account', async () => {
 		expect(await selectedUnit(signedInDevice(db, ann))).toEqual(['kg']);

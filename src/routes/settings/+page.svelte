@@ -58,6 +58,9 @@
 
 <Card rows>
 	<ListRow title="Equipment" href="/settings/equipment" />
+	{#if data.isAdmin}
+		<ListRow title="People" detail="Invite and remove people" href="/settings/people" />
+	{/if}
 	<ListRow title="Change password" href="/settings/password" />
 	<ListRow
 		title="Two-factor sign-in"

@@ -1,8 +1,8 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { openDatabase, type Db } from './index.ts';
 import { recordInstallation } from './installation.ts';
 import { installation, knownDevices, sessions, users } from './schema.ts';
@@ -49,9 +49,13 @@ describe('the accounts migration', () => {
 
 	beforeEach(() => {
 		dir = mkdtempSync(join(tmpdir(), 'ironaut-'));
+		vi.stubEnv('BACKUPS_PATH', join(dir, 'backups'));
+		vi.spyOn(console, 'log').mockImplementation(() => {});
 	});
 
 	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
 		rmSync(dir, { recursive: true });
 	});
 
@@ -79,7 +83,7 @@ describe('the accounts migration', () => {
 		db.$client.close();
 	});
 
-	test('works on a database from before accounts, and keeps its data', () => {
+	test('works on a database from before accounts, which is backed up first and keeps its data', () => {
 		const path = join(dir, 'old.db');
 		const before = openDatabase(path, migrationsBeforeAccounts());
 		recordInstallation(before);
@@ -90,6 +94,9 @@ describe('the accounts migration', () => {
 		const after = openDatabase(path);
 		const id = addPerson(after, 'ann');
 
+		expect(readdirSync(join(dir, 'backups'))).toEqual([
+			expect.stringMatching(/^pre-upgrade-.*\.db$/)
+		]);
 		expect(after.select().from(installation).all()).toEqual(saved);
 		expect(ownersOf(after, sessions)).toEqual([id]);
 		after.$client.close();

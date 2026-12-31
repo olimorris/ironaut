@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -9,12 +9,14 @@ import { getDb, type Db } from './lib/server/db/index.ts';
 import { installation } from './lib/server/db/schema.ts';
 import { createTestDb } from './lib/server/db/testing.ts';
 
-const env = vi.hoisted(() => ({ building: false }));
+const env = vi.hoisted(() => ({ building: false, dev: true }));
 /** Used in place of the database at `DATABASE_PATH`, in the tests that set it. */
 let testDb: Db | undefined;
 
 vi.mock('$app/env', () => ({
-	dev: true,
+	get dev() {
+		return env.dev;
+	},
 	get building() {
 		return env.building;
 	}
@@ -27,6 +29,7 @@ vi.mock(import('./lib/server/db/index.ts'), async (original) => {
 afterEach(() => {
 	testDb = undefined;
 	env.building = false;
+	env.dev = true;
 });
 
 describe('starting', () => {
@@ -60,6 +63,20 @@ describe('starting', () => {
 		db.$client.close();
 		expect(rows).toEqual([{ id: 1, createdAt: expect.any(Date) }]);
 		expect(log.mock.calls.flat().join('\n')).toContain('enter this setup code');
+	});
+
+	test.each([
+		{ server: 'the built app', dev: false, scheduled: true },
+		{ server: 'the dev server', dev: true, scheduled: false }
+	])('nightly backups on $server: $scheduled', ({ dev, scheduled }) => {
+		env.dev = dev;
+		vi.stubEnv('BACKUPS_PATH', dir);
+		vi.spyOn(console, 'log').mockImplementation(() => {});
+		testDb = createTestDb();
+
+		init();
+
+		expect(existsSync(join(dir, 'next-nightly-due.txt'))).toBe(scheduled);
 	});
 });
 

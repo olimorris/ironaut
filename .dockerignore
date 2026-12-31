@@ -1,0 +1,18 @@
+.git
+.orbit
+
+# Secrets
+.env
+.env.*
+
+# Built or installed inside the image
+node_modules
+.svelte-kit
+build
+
+# Local databases
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+**/.DS_Store

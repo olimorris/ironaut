@@ -1,0 +1,4 @@
+# Caddy gets the certificate for the domain from Let's Encrypt.
+{$DOMAIN} {
+	reverse_proxy app:4766
+}

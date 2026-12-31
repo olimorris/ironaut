@@ -194,7 +194,10 @@ test('Claude can connect, use /mcp, be listed and be disconnected', async () => 
 		resource: `${origin}/mcp`
 	});
 	const { access_token } = await reply.json();
-	expect(await listTools(access_token)).toContain('"tools":[]');
+	const toolList = await listTools(access_token);
+	for (const name of ['get_schema', 'get_setup', 'search_exercises', 'read_history']) {
+		expect(toolList).toContain(`"name":"${name}"`);
+	}
 	expect(output).not.toContain(access_token);
 
 	const list = await (await see('/settings/connections')).text();

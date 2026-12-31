@@ -33,8 +33,10 @@ test('Chrome finds nothing in the way of installing, and the manifest needs no s
 	const session = await page.createCDPSession();
 	const { installabilityErrors } = await session.send('Page.getInstallabilityErrors');
 	const { url, errors, data } = await session.send('Page.getAppManifest');
-	const touchIcon = await page.$eval('link[rel="apple-touch-icon"]', (link) =>
-		(link as HTMLLinkElement).getAttribute('href')
+	// The whole address, because SvelteKit writes it out in full once the page has started.
+	const touchIcon = await page.$eval(
+		'link[rel="apple-touch-icon"]',
+		(link) => (link as HTMLLinkElement).href
 	);
 	await page.close();
 
@@ -52,8 +54,9 @@ test('Chrome finds nothing in the way of installing, and the manifest needs no s
 			{ sizes: '512x512', purpose: 'maskable' }
 		]
 	});
-	for (const src of [touchIcon, ...manifest.icons.map((icon: { src: string }) => icon.src)]) {
-		const icon = await fetch(site.origin + src);
+	const manifestIcons = manifest.icons.map(({ src }: { src: string }) => site.origin + src);
+	for (const address of [touchIcon, ...manifestIcons]) {
+		const icon = await fetch(address);
 		expect([icon.status, icon.headers.get('content-type')]).toEqual([200, 'image/png']);
 	}
 });

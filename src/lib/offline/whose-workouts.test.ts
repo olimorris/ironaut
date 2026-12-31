@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import {
+	allConfirmed,
 	ann,
 	bob,
 	inPage,
@@ -39,7 +40,8 @@ test("Bob never sees or sends Ann's unsent set, and she still has it afterwards"
 	expect(await text()).not.toContain('not sent yet');
 	await startWorkout();
 	await logSet('Set 2 of 3');
-	await vi.waitFor(() => expect(setsOnServer(bob)).toHaveLength(1), SOON);
+	await allConfirmed(bob);
+	expect(setsOnServer(bob)).toHaveLength(1);
 	expect(setsOnServer(bob)[0].id).not.toBe(annsSet.id);
 
 	await site.set('stopped');

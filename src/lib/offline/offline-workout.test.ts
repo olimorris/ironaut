@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import {
+	allConfirmed,
 	ann,
 	logSet,
 	onDevice,
@@ -26,7 +27,8 @@ test('a workout carries on without a connection, and comes back when the app is 
 	await use();
 	await startWorkout();
 	await logSet('Set 2 of 3');
-	await vi.waitFor(() => expect(setsOnServer(ann)).toHaveLength(1), SOON);
+	await allConfirmed(ann);
+	expect(setsOnServer(ann)).toHaveLength(1);
 
 	await site.set('stopped');
 	await logSet('Set 3 of 3');

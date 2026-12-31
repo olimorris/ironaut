@@ -326,14 +326,23 @@ export async function logSet(nextSet: string) {
 	await see(nextSet);
 }
 
+/**
+ * Waits until the device knows that the server has every set this person logged. The server has a set
+ * slightly before that, and stopping it then would leave the set marked as not sent.
+ */
+export const allConfirmed = (userId: number) =>
+	vi.waitFor(async () => {
+		const { privateKeys, unsentSets } = await onDevice();
+		expect(privateKeys.join()).toContain('sets/');
+		expect(unsentSets.filter(({ account }) => account === String(userId))).toEqual([]);
+	}, SOON);
+
 /** Signs Ann in, and logs one set that reaches the server and one that doesn't. */
 export async function logSentAndUnsentSets() {
 	await use('Ann');
 	await startWorkout();
 	await logSet('Set 2 of 3');
-	await vi.waitFor(async () => {
-		expect((await onDevice()).privateKeys.join()).toContain('sets/');
-	}, SOON);
+	await allConfirmed(ann);
 	await site.set('stopped');
 	await logSet('Set 3 of 3');
 	await site.set('up');

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks that the Docker install works: the image builds, the app gets healthy without running as
-# root, the database outlives a rebuilt container, and /health answers the way compose.yaml (through
+# root, the database outlives a rebuilt container, the app can write backups, and /health answers the way compose.yaml (through
 # Caddy), compose.no-caddy.yaml and compose.proxy-network.yaml promise. CI runs it.
 #
 #     bash docker/smoke-test.sh
@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME=ironaut-smoke-test
 export PROXY_NETWORK=ironaut-smoke-test-proxy
 # What's in the shell could change what's being checked.
-unset PUBLISHED_PORT ORIGIN ADDRESS_HEADER XFF_DEPTH
+unset PUBLISHED_PORT ORIGIN ADDRESS_HEADER XFF_DEPTH BACKUPS_PATH TZ
 address=http://127.0.0.1:4766
 
 # What's in the shell beats .env, but .env could still set something this doesn't.
@@ -82,6 +82,10 @@ if [ "$user" = 0 ]; then
 	echo 'The app runs as root' >&2
 	exit 1
 fi
+
+echo '--- The app can write to the backups volume'
+# The app writes this file at startup. It only logs an error if it can't, and stays healthy.
+no_caddy exec -T app test -s /backups/next-nightly-due.txt
 
 echo '--- Rebuild the image and replace the container: the database is still there'
 before=$(first_started)

@@ -25,8 +25,8 @@ COPY package.json ./
 # The app applies these migrations when it starts.
 COPY drizzle ./drizzle
 COPY docker/entrypoint.sh ./docker/
-# The database's folder. A new volume mounted on it gets the same owner.
-RUN mkdir /data && chown node:node /data
+# The folders for the database and its backups. A new volume mounted on one gets the same owner.
+RUN mkdir /data /backups && chown node:node /data /backups
 USER node
 EXPOSE 4766
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \

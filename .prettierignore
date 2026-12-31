@@ -1,0 +1,8 @@
+.orbit/
+.svelte-kit/
+build/
+bun.lock
+docs/mockups/
+docs/adr/
+# Kept as it was written.
+docs/spec/

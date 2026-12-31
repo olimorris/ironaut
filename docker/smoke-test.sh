@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks that the Docker install works: the image builds, the app gets healthy without running as
-# root, the database outlives a rebuilt container, the app can write backups, and /health answers the way compose.yaml (through
-# Caddy), compose.no-caddy.yaml and compose.proxy-network.yaml promise. CI runs it.
+# root, the app can write backups, a password can be reset inside the container, the database outlives
+# a rebuilt container, and /health answers the way compose.yaml (through Caddy), compose.no-caddy.yaml
+# and compose.proxy-network.yaml promise. CI runs it.
 #
 #     bash docker/smoke-test.sh
 #
@@ -49,6 +50,14 @@ first_started() {
 		console.log(db.prepare("select created_at from installation").pluck().get());'
 }
 
+# The stored password hash of the account that the password reset is checked on.
+password_hash() {
+	no_caddy exec -T app node -e '
+		const Database = require("better-sqlite3");
+		const db = new Database(process.env.DATABASE_PATH, { readonly: true });
+		console.log(db.prepare("select password_hash from users where username_key = ?").pluck().get("smoke"));'
+}
+
 expect() {
 	if [ "$2" != "$3" ]; then
 		echo "$1: expected '$3', got '$2'" >&2
@@ -86,6 +95,19 @@ fi
 echo '--- The app can write to the backups volume'
 # The app writes this file at startup. It only logs an error if it can't, and stays healthy.
 no_caddy exec -T app test -s /backups/next-nightly-due.txt
+
+echo '--- The password reset command sets a new password'
+# The account only needs to exist, so its hash is a placeholder.
+no_caddy exec -T app node -e '
+	const Database = require("better-sqlite3");
+	const db = new Database(process.env.DATABASE_PATH);
+	db.prepare("insert into users (username, username_key, role, password_hash, created_at) values (?, ?, ?, ?, ?)")
+		.run("smoke", "smoke", "member", "old hash", Date.now());'
+echo 'a new password for the smoke test' | no_caddy exec -T app node scripts/reset-password.ts smoke
+if [ "$(password_hash)" = 'old hash' ]; then
+	echo "The password reset didn't change the stored hash" >&2
+	exit 1
+fi
 
 echo '--- Rebuild the image and replace the container: the database is still there'
 before=$(first_started)

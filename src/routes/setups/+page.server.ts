@@ -1,6 +1,7 @@
 import { fail, redirect, type Cookies } from '@sveltejs/kit';
 import { exercises as builtInExercises } from '#lib/exercises/index.ts';
 import { getDb } from '#lib/server/db/index.ts';
+import { toCurrentFormat } from '#lib/server/setups/current-format.ts';
 import { approveProposal, rejectProposal, restoreRevision } from '#lib/server/setups/decide.ts';
 import { parseWholeNumber } from '#lib/server/setups/http.ts';
 import {
@@ -12,6 +13,7 @@ import {
 	readRevision,
 	userExerciseNames
 } from '#lib/server/setups/index.ts';
+import type { Setup, SetupValidation } from '#lib/setup/index.ts';
 import { describeDays } from './describe-setup.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -26,17 +28,19 @@ export const load: PageServerLoad = ({ locals }) => {
 		...builtInExercises.map(({ id, name }) => [id, name] as const),
 		...userExerciseNames(db, userId)
 	]);
-	const setupOf = (revision: number) => readRevision(db, userId, revision)!.setup;
+	const currentSetup = toCurrentFormat(db, userId, current.setup);
+	const setupOf = (revision: number) =>
+		toCurrentFormat(db, userId, readRevision(db, userId, revision)!.setup);
 
 	const waitingProposals = listProposals(db, userId)
 		.filter(({ status }) => status === 'waiting')
-		.map(({ id, createdAt, baseRevision }) => {
-			const { setup } = readProposal(db, userId, id)!;
+		.map(({ id, createdAt, baseRevision, isOutOfDate }) => {
+			const setup = toCurrentFormat(db, userId, readProposal(db, userId, id)!.setup);
 			return {
 				id,
 				createdAt,
-				isOutOfDate: baseRevision !== current.revision,
-				changes: describeChanges(setupOf(baseRevision), setup, exerciseNames)
+				isOutOfDate,
+				changes: describeIfReadable(setupOf(baseRevision), setup, exerciseNames)
 			};
 		});
 
@@ -46,23 +50,41 @@ export const load: PageServerLoad = ({ locals }) => {
 			const setup = setupOf(revision);
 			// The first revision has nothing before it to compare with.
 			const changes =
-				revision === 1 ? null : describeChanges(setupOf(revision - 1), setup, exerciseNames);
-			return { revision, createdAt, name: setup.name, changes };
+				revision === 1 ? null : describeIfReadable(setupOf(revision - 1), setup, exerciseNames);
+			return { revision, createdAt, name: setup.ok ? setup.setup.name : null, changes };
 		});
 
 	return {
-		setup: {
-			name: current.setup.name,
-			minRestDays: current.setup.programme.minRestDays,
-			rotation: current.setup.programme.rotation.map(
-				(dayKey) => current.setup.programme.days[dayKey].name
-			),
-			days: describeDays(current.setup, exerciseNames)
-		},
+		/** Null if it's in an older format that can't be migrated. */
+		setup: currentSetup.ok ? describeSetup(currentSetup.setup, exerciseNames) : null,
 		waitingProposals,
 		earlierRevisions
 	};
 };
+
+function describeSetup(setup: Setup, exerciseNames: ReadonlyMap<string, string>) {
+	const { minRestDays, rotation, days } = setup.programme;
+	return {
+		name: setup.name,
+		minRestDays,
+		rotation: rotation.map((dayKey) => days[dayKey].name),
+		days: describeDays(setup, exerciseNames)
+	};
+}
+
+/** What changed between two setups, or one sentence saying why that can't be listed. */
+function describeIfReadable(
+	before: SetupValidation,
+	after: SetupValidation,
+	exerciseNames: ReadonlyMap<string, string>
+): string[] {
+	if (!before.ok || !after.ok) {
+		return [
+			"The changes can't be listed, because one of the two setups is in a format that this version of Ironaut can't read"
+		];
+	}
+	return describeChanges(before.setup, after.setup, exerciseNames);
+}
 
 /** Reads the number in a form's field, along with the cookies that say who sent it. */
 async function readDecision(
@@ -92,7 +114,7 @@ export const actions: Actions = {
 		if ('alreadyDecided' in result) return alreadyDecided(result.alreadyDecided);
 		if ('outOfDate' in result) {
 			const problem =
-				'Your setup has changed since this was proposed, so nothing was changed. You can reject it.';
+				"Your setup or Ironaut's setup format has changed since this was proposed, so nothing was changed. You can reject it.";
 			return fail(409, { problem });
 		}
 		return { done: 'Accepted. Your setup is updated.' };
@@ -117,6 +139,11 @@ export const actions: Actions = {
 		if ('notSignedIn' in result) redirect(303, '/sign-in');
 		if ('notFound' in result) return noSuchRevision();
 		if ('alreadyCurrent' in result) return { done: "That's already your setup." };
+		if ('errors' in result) {
+			const problem =
+				"That setup couldn't be restored, because this version of Ironaut can't read its format. Your setup is unchanged.";
+			return fail(409, { problem });
+		}
 		return { done: 'Restored. The setup you had before is under Earlier versions.' };
 	}
 };

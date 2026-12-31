@@ -47,7 +47,7 @@
 		width: 10px;
 		height: 10px;
 		border-radius: var(--radius-round);
-		background: var(--color-action);
+		background: var(--color-main);
 		box-shadow: 0 0 0 2px var(--color-card);
 	}
 </style>

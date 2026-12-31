@@ -68,7 +68,9 @@
 				<Card class="proposal">
 					<p class="quiet">Proposed {dateFormat.format(proposal.createdAt)}</p>
 					{#if proposal.isOutOfDate}
-						<WarningBox title="Your setup has changed since this was proposed">
+						<WarningBox
+							title="Your setup or Ironaut's setup format has changed since this was proposed"
+						>
 							It can't be accepted. The list shows what it would have changed at the time.
 						</WarningBox>
 					{/if}
@@ -96,22 +98,27 @@
 		{/each}
 
 		<section>
-			<h2>{data.setup.name}</h2>
-			<p class="quiet">
-				Days repeat in this order: {data.setup.rotation.join(', ')}.
-				{#if data.setup.minRestDays}
-					Rest at least {data.setup.minRestDays}
-					{data.setup.minRestDays === 1 ? 'day' : 'days'} between workouts.
-				{/if}
-			</p>
-			{#each data.setup.days as day, i (i)}
-				<h3>{day.name}</h3>
-				<Card as="ul" rows>
-					{#each day.exercises as exercise, j (j)}
-						<li><ListRow title={exercise.name} detail={exercise.target} /></li>
-					{/each}
-				</Card>
-			{/each}
+			{#if data.setup}
+				<h2>{data.setup.name}</h2>
+				<p class="quiet">
+					Days repeat in this order: {data.setup.rotation.join(', ')}.
+					{#if data.setup.minRestDays}
+						Rest at least {data.setup.minRestDays}
+						{data.setup.minRestDays === 1 ? 'day' : 'days'} between workouts.
+					{/if}
+				</p>
+				{#each data.setup.days as day, i (i)}
+					<h3>{day.name}</h3>
+					<Card as="ul" rows>
+						{#each day.exercises as exercise, j (j)}
+							<li><ListRow title={exercise.name} detail={exercise.target} /></li>
+						{/each}
+					</Card>
+				{/each}
+			{:else}
+				<h2>Your setup can't be shown</h2>
+				<p>This version of Ironaut can't read the format it's saved in.</p>
+			{/if}
 		</section>
 	{/snippet}
 
@@ -126,7 +133,7 @@
 				<Card class="revision">
 					<div>
 						<h3>{date}</h3>
-						<p class="quiet">{earlier.name}</p>
+						{#if earlier.name}<p class="quiet">{earlier.name}</p>{/if}
 					</div>
 					{#if earlier.changes === null}
 						<p>Your first setup.</p>

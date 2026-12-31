@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { startSession } from '#lib/server/auth/sessions.ts';
 import { addAccount, Device } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
+import { setupProposals, setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { currentRevision, proposeSetup } from '#lib/server/setups/index.ts';
 import { defaultSetup } from '#lib/setup/built-in/default.ts';
@@ -19,6 +20,13 @@ let device: Device;
 vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
 	...(await original()),
 	getDb: () => db
+}));
+
+// A made-up older format, which calls the setup's name `title`.
+vi.mock(import('#lib/setup/migrations.ts'), () => ({
+	formatMigrations: [
+		{ from: 'made-up/1', migrate: ({ title, ...rest }) => ({ ...rest, name: title }) }
+	]
 }));
 
 beforeEach(async () => {
@@ -61,6 +69,7 @@ const currentName = () => currentRevision(db, userId).setup.name;
 test('shows the active setup with exercise names, sets and rep ranges', async () => {
 	const { setup, waitingProposals, earlierRevisions } = await pageData();
 
+	if (!setup) throw new Error("The setup couldn't be read");
 	expect(setup).toMatchObject({ name: 'Push, Pull, Legs', rotation: ['Push', 'Pull', 'Legs'] });
 	expect(setup.days[0].exercises[0]).toEqual({
 		name: 'Barbell Bench Press',
@@ -128,11 +137,84 @@ test.each([
 	expect(await send(action, fields)).toMatchObject({ status: 404 });
 });
 
+/** A setup as an earlier version of Ironaut saved it. */
+function olderSetup(title: string): Setup {
+	const setup: Record<string, unknown> = structuredClone(defaultSetup);
+	delete setup.name;
+	return { ...setup, title, schema: 'made-up/1' } as unknown as Setup;
+}
+
+/** Has no migration, so it can't be read. */
+const unreadableSetup = { schema: 'made-up/unknown' } as unknown as Setup;
+
+/** Saves these as the person's revisions, oldest first. */
+function saveRevisions(...setups: Setup[]) {
+	const rows = setups.map((setup, index) => ({ userId, revision: index + 1, setup }));
+	db.insert(setupRevisions).values(rows).run();
+}
+
+function renderPage(data: Awaited<ReturnType<typeof pageData>>) {
+	const pageProps = { data: { ...data, hasWaitingProposal: true, user: null }, form: null };
+	return render(Page, { props: { ...pageProps, params: {} } as never }).body;
+}
+
+test('describes and restores a setup saved in an older format', async () => {
+	saveRevisions(olderSetup('First'), changedSetup('Second'), changedSetup('Third'));
+
+	expect((await pageData()).earlierRevisions).toMatchObject([
+		{
+			name: 'Second',
+			changes: expect.arrayContaining(['Barbell Bench Press: 3 sets becomes 5 sets'])
+		},
+		{ name: 'First', changes: null }
+	]);
+
+	await send('restore', { revision: '1' });
+
+	expect(currentName()).toBe('First');
+});
+
+test("says when an earlier setup can't be read or restored, and changes nothing", async () => {
+	saveRevisions(defaultSetup, unreadableSetup, changedSetup('Third'));
+
+	const data = await pageData();
+	expect(data.earlierRevisions[0]).toMatchObject({
+		name: null,
+		changes: [expect.stringContaining("can't be listed")]
+	});
+	expect(renderPage(data)).toContain("can't be listed");
+	expect(await send('restore', { revision: '2' })).toMatchObject({
+		status: 409,
+		data: { problem: expect.stringContaining("couldn't be restored") }
+	});
+	expect(currentRevision(db, userId)).toMatchObject({ revision: 3 });
+});
+
+test("the page still opens when the current setup can't be read", async () => {
+	saveRevisions(defaultSetup, unreadableSetup);
+
+	expect(renderPage(await pageData())).toContain("Your setup can't be shown");
+});
+
+test("a proposal in an older format can't be accepted", async () => {
+	const { revision: baseRevision } = currentRevision(db, userId);
+	const { id } = db
+		.insert(setupProposals)
+		.values({ userId, baseRevision, setup: olderSetup('Older') })
+		.returning()
+		.get();
+
+	const data = await pageData();
+	expect(data.waitingProposals).toMatchObject([{ id, isOutOfDate: true }]);
+	expect(renderPage(data)).not.toContain('?/accept');
+	expect(await send('accept', { proposalId: String(id) })).toMatchObject({ status: 409 });
+	expect(currentRevision(db, userId)).toMatchObject({ revision: 1 });
+});
+
 test("shows a proposal's words as text, never as HTML", async () => {
 	propose('<img src=x onerror=alert(1)>');
 
-	const data = { ...(await pageData()), hasWaitingProposal: true, user: null };
-	const { body } = render(Page, { props: { data, form: null, params: {} } as never });
+	const body = renderPage(await pageData());
 
 	expect(body).toContain('&lt;img src=x');
 	expect(body).not.toContain('<img');

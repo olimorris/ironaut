@@ -6,13 +6,17 @@ export const editable = (value: number | null) =>
 
 /**
  * The number typed in a field: null when it's blank, and NaN when it isn't a number of zero or
- * more. Commas are only accepted between thousands, so that 2,5 isn't read as 25.
+ * more. A comma followed by exactly three digits separates thousands, so 1,000 is a thousand. Any
+ * other single comma is a decimal point, for number pads that have no full stop: 82,5 is 82.5.
  */
 export function parseNumber(text: string): number | null {
 	const typed = text.trim();
 	if (!typed) return null;
-	if (!/^(\d{1,3}(,\d{3})+|\d*)(\.\d*)?$/.test(typed) || !/\d/.test(typed)) return NaN;
-	const value = Number(typed.replaceAll(',', ''));
+	const grouped = /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(typed);
+	if (!grouped && /,\d{3}(?!\d)/.test(typed)) return NaN;
+	const plain = grouped ? typed.replaceAll(',', '') : typed.replace(',', '.');
+	if (!/^\d*(\.\d*)?$/.test(plain) || !/\d/.test(plain)) return NaN;
+	const value = Number(plain);
 	return Number.isFinite(value) ? value : NaN;
 }
 

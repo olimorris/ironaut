@@ -40,7 +40,9 @@
 	<div class="warning" tabindex="-1" {@attach focusFromTop}>
 		<WarningBox title="Copy it now, because it's only shown once">
 			Until you revoke it, anyone who has it can read your setup, workout history, equipment and
-			exercises{canPropose ? ', and suggest changes to your setup' : ''}.
+			exercises{canPropose
+				? ', suggest changes to your setup, and add exercises and log workouts straight away'
+				: ''}.
 		</WarningBox>
 	</div>
 	<section>

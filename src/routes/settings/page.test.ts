@@ -79,13 +79,14 @@ test('Settings needs sign-in', async () => {
 	});
 });
 
-test('the page has the units, Appearance, the link to change the password, and signing out', async () => {
+test('the page has the units, Appearance, the links to equipment and password, and signing out', async () => {
 	const body = await openSettings(signedInDevice(db, ann));
 
 	for (const part of [
 		'aria-label="Weight unit"',
 		'aria-label="Appearance"',
 		'Match device',
+		'href="/settings/equipment"',
 		'href="/settings/password"',
 		'action="?/signOutEverywhere"'
 	]) {

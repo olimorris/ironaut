@@ -57,6 +57,7 @@
 </section>
 
 <Card rows>
+	<ListRow title="Equipment" href="/settings/equipment" />
 	<ListRow title="Change password" href="/settings/password" />
 </Card>
 

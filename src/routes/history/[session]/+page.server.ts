@@ -17,6 +17,14 @@ import type { Actions, PageServerLoad } from './$types';
 
 // `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
 
+interface ListedExercise {
+	/** Its place and its ID, which only together are unique in a workout. */
+	key: string;
+	position: number;
+	name: string;
+	sets: WorkoutSet[];
+}
+
 export const load: PageServerLoad = ({ locals, params }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
@@ -26,17 +34,20 @@ export const load: PageServerLoad = ({ locals, params }) => {
 	if (!workout) error(404, 'No such workout');
 
 	const exerciseName = exerciseNameReader(db, userId);
-	// An exercise done twice in one workout has two places in it, and is listed twice.
-	const exercises = new Map<number, { position: number; name: string; sets: WorkoutSet[] }>();
+	// An exercise done twice in one workout has two places in it, and is listed twice. Two exercises
+	// can also share a place, such as when one was swapped for the other.
+	const exercises = new Map<string, ListedExercise>();
 	for (const set of workout.sets) {
-		const { position } = set;
-		const listed = exercises.get(position) ?? {
+		const { position, exercise } = set;
+		const key = `${position} ${exercise}`;
+		const listed = exercises.get(key) ?? {
+			key,
 			position,
-			name: exerciseName(set.exercise),
+			name: exerciseName(exercise),
 			sets: []
 		};
 		listed.sets.push(set);
-		exercises.set(position, listed);
+		exercises.set(key, listed);
 	}
 
 	return {
@@ -54,10 +65,17 @@ function storedSet(userId: number, sessionId: string, setId: string): StoredSet 
 	return { set: current.set, isRemoved: current.isRemoved };
 }
 
-/** Logs the change as an edit made now, so it beats every edit that has already arrived. */
+/**
+ * Logs the change as an edit made now. If the version in use is from this same millisecond, the edit
+ * is dated just after it, because a tie would go to the higher random ID (docs/adr/0017).
+ */
 function saveEdit(userId: number, { set, isRemoved }: StoredSet) {
-	const edit = { id: randomUUID(), editedAt: new Date().toISOString(), isRemoved, set };
-	editSet(getDb(), userId, edit);
+	const db = getDb();
+	const now = Date.now();
+	const lastEditedAt = readSetVersions(db, userId, set.id)?.[0].editedAt;
+	const isSameMillisecond = lastEditedAt != null && Date.parse(lastEditedAt) === now;
+	const editedAt = new Date(isSameMillisecond ? now + 1 : now).toISOString();
+	editSet(db, userId, { id: randomUUID(), editedAt, isRemoved, set });
 }
 
 /** What was typed in the set's fields, as the set to store. */

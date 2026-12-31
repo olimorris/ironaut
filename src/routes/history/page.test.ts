@@ -4,16 +4,20 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { User } from '#lib/server/auth/accounts.ts';
 import { addAccount, Device } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
+import { setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { addSession, addSet, readHistory } from '#lib/server/history/index.ts';
 import { currentRevision } from '#lib/server/setups/index.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import type { WorkoutSession, WorkoutSet } from '#lib/history/index.ts';
+import { defaultSetup } from '#lib/setup/built-in/default.ts';
+import type { Setup } from '#lib/setup/index.ts';
 import { actions, load as loadWorkout } from './[session]/+page.server.ts';
 import WorkoutPage from './[session]/+page.svelte';
 import { load as loadList } from './+page.server.ts';
 import ListPage from './+page.svelte';
 import type { PageData as ListData } from './$types';
+import type { PageData as WorkoutData } from './[session]/$types';
 
 let db: Db;
 let ann: User;
@@ -24,11 +28,25 @@ vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
 	getDb: () => db
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), refreshAll: vi.fn() }));
+// The made-up format calls a programme's days `sessions`.
+vi.mock(import('#lib/setup/migrations.ts'), () => ({
+	formatMigrations: [
+		{
+			from: 'made-up/1',
+			migrate: (setup) => {
+				const { sessions, ...programme } = setup.programme as Record<string, unknown>;
+				return { ...setup, programme: { ...programme, days: sessions } };
+			}
+		}
+	]
+}));
 
 beforeEach(async () => {
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00.000Z') });
 	db = createTestDb();
 	ann = await addAccount(db, 'Ann');
 	ben = await addAccount(db, 'Ben');
+	return () => vi.useRealTimers();
 });
 
 const uuid = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
@@ -75,8 +93,8 @@ const openList = async (user: User, query = ''): Promise<ListData> =>
 		url: new URL(`http://localhost/history${query}`)
 	} as never)) as ListData;
 
-const openWorkout = async (user: User, session = earlier.id) =>
-	(await loadWorkout({ locals: locals(user), params: { session } } as never))!;
+const openWorkout = async (user: User, session = earlier.id): Promise<WorkoutData> =>
+	(await loadWorkout({ locals: locals(user), params: { session } } as never)) as WorkoutData;
 
 const listHtml = async (user: User, query = '') =>
 	render(ListPage, { props: { data: await openList(user, query) } as never }).body;
@@ -147,6 +165,56 @@ describe('the list', () => {
 		);
 	});
 
+	describe('with a setup revision in an older format', () => {
+		const [dayKey] = Object.keys(defaultSetup.programme.days);
+
+		function setupWithDayNamed(name: string): Setup {
+			const setup = structuredClone(defaultSetup);
+			setup.programme.days[dayKey].name = name;
+			return setup;
+		}
+
+		/** The same setup with its days where the current format doesn't have them. */
+		function inFormat(schema: string, setup: Setup): Setup {
+			const { days, ...programme } = setup.programme;
+			return { ...setup, schema, programme: { ...programme, sessions: days } } as unknown as Setup;
+		}
+
+		/** Stores the revisions, oldest first, and a workout trained under the first one. */
+		function trainUnderFirst(...setups: Setup[]) {
+			for (const [index, setup] of setups.entries()) {
+				db.insert(setupRevisions)
+					.values({ userId: ann.id, revision: index + 1, setup })
+					.run();
+			}
+			addSession(db, ann.id, { ...earlier, setupDay: dayKey });
+			addSet(db, ann.id, workoutSet(1));
+		}
+
+		test.each([
+			[
+				'migrates it to name the day',
+				[inFormat('made-up/1', setupWithDayNamed('Old name')), setupWithDayNamed('New name')],
+				'Old name'
+			],
+			[
+				"uses the current setup's name if it can't be migrated",
+				[inFormat('unknown/1', setupWithDayNamed('Old name')), setupWithDayNamed('New name')],
+				'New name'
+			],
+			[
+				"shows the day's key if the current setup can't be migrated either",
+				[inFormat('unknown/1', setupWithDayNamed('Old name'))],
+				dayKey
+			]
+		])('%s', async (_, setups, dayName) => {
+			trainUnderFirst(...setups);
+
+			expect((await openList(ann)).workouts[0].dayName).toBe(dayName);
+			expect((await openWorkout(ann)).dayName).toBe(dayName);
+		});
+	});
+
 	test("never shows another person's workouts", async () => {
 		store(ann.id, workoutSet(1));
 
@@ -190,6 +258,22 @@ describe('a workout', () => {
 		expect(body).toContain('2 partials · 1 rest-pause rep · Warm-up · Reached failure');
 	});
 
+	test('lists two exercises that share a position separately', async () => {
+		store(
+			ann.id,
+			workoutSet(1, { exercise: 'first' }),
+			workoutSet(2, { exercise: 'swapped-in' }),
+			workoutSet(3, { exercise: 'first' })
+		);
+
+		const { exercises } = await openWorkout(ann);
+
+		expect(exercises.map(({ sets }) => sets.map(({ id }) => id))).toEqual([
+			[uuid(101), uuid(103)],
+			[uuid(102)]
+		]);
+	});
+
 	test('a corrected set can be undone', async () => {
 		store(ann.id, workoutSet(1));
 
@@ -197,6 +281,7 @@ describe('a workout', () => {
 		expect(storedSets(ann)).toEqual([workoutSet(1, { fullReps: 10, isWarmup: true })]);
 
 		const { previous } = result as { previous: object };
+		vi.advanceTimersByTime(1000);
 		await send(ann, 'undo', { previous: JSON.stringify(previous) });
 
 		expect(storedSets(ann)).toEqual([workoutSet(1)]);
@@ -209,9 +294,24 @@ describe('a workout', () => {
 		expect(storedSets(ann)).toEqual([]);
 
 		const { previous } = result as { previous: object };
+		vi.advanceTimersByTime(1000);
 		await send(ann, 'undo', { previous: JSON.stringify(previous) });
 
 		expect(storedSets(ann)).toEqual([workoutSet(1)]);
+	});
+
+	test('an undo in the same millisecond as its change still wins', async () => {
+		// Edit IDs are random, so if they decided a tie, some of these would lose.
+		const sets = Array.from({ length: 10 }, (_, index) => workoutSet(index));
+		store(ann.id, ...sets);
+
+		for (const { id } of sets) {
+			const result = await send(ann, 'remove', { setId: id });
+			const { previous } = result as { previous: object };
+			await send(ann, 'undo', { previous: JSON.stringify(previous) });
+		}
+
+		expect(storedSets(ann)).toEqual(sets);
 	});
 
 	test('a weight typed in lb is stored in kg', async () => {

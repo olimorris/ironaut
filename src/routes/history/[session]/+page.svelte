@@ -111,7 +111,7 @@
 
 <p>{formatDate(data.date)}</p>
 
-{#each data.exercises as exercise (exercise.position)}
+{#each data.exercises as exercise (exercise.key)}
 	<section>
 		<h2>{exercise.name}</h2>
 		<Card as="ul" rows>

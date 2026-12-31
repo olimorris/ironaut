@@ -9,6 +9,7 @@ import type { Db } from '#lib/server/db/index.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { approveProposal } from '#lib/server/setups/decide.ts';
 import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
+import * as exportRoute from './active/export/+server.ts';
 import * as currentRoute from './current/+server.ts';
 import * as proposalsRoute from './proposals/+server.ts';
 import * as proposalRoute from './proposals/[id]/+server.ts';
@@ -195,6 +196,7 @@ test("replays the person's own proposal, and nobody else's", async () => {
 });
 
 const routes = {
+	'active/export/+server.ts': exportRoute,
 	'current/+server.ts': currentRoute,
 	'proposals/+server.ts': proposalsRoute,
 	'proposals/[id]/+server.ts': proposalRoute,
@@ -223,6 +225,7 @@ describe('access', () => {
 
 		expect(files.sort()).toEqual(Object.keys(routes).sort());
 		expect(handlers.map(({ name }) => name).sort()).toEqual([
+			'GET active/export/+server.ts',
 			'GET current/+server.ts',
 			'GET proposals/+server.ts',
 			'GET proposals/[id]/+server.ts',

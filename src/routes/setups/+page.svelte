@@ -107,6 +107,19 @@
 						{data.setup.minRestDays === 1 ? 'day' : 'days'} between workouts.
 					{/if}
 				</p>
+				<!-- A full page load, so that the browser downloads the file the server sends. -->
+				<form
+					class="export"
+					method="GET"
+					action="/api/v1/setups/active/export"
+					data-sveltekit-reload
+				>
+					<Button type="submit" variant="outlined">Export setup</Button>
+					<p class="quiet">
+						A file you can share, with your setup and its custom exercises. It leaves out your
+						history, weights and equipment.
+					</p>
+				</form>
 				{#each data.setup.days as day, i (i)}
 					<h3>{day.name}</h3>
 					<Card as="ul" rows>
@@ -198,6 +211,13 @@
 	.quiet {
 		color: var(--color-quiet);
 		font-size: var(--text-second);
+	}
+
+	.export {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-2);
 	}
 
 	.decisions {

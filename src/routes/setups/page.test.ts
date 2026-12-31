@@ -79,6 +79,13 @@ test('shows the active setup with exercise names, sets and rep ranges', async ()
 	expect(earlierRevisions).toEqual([]);
 });
 
+test('offers to export the active setup', async () => {
+	const body = renderPage(await pageData());
+
+	expect(body).toContain('action="/api/v1/setups/active/export"');
+	expect(body).toContain('Export setup');
+});
+
 test('accepting makes a proposal live, and restoring can be undone', async () => {
 	const id = propose('Heavier');
 
@@ -193,7 +200,10 @@ test("says when an earlier setup can't be read or restored, and changes nothing"
 test("the page still opens when the current setup can't be read", async () => {
 	saveRevisions(defaultSetup, unreadableSetup);
 
-	expect(renderPage(await pageData())).toContain("Your setup can't be shown");
+	const body = renderPage(await pageData());
+
+	expect(body).toContain("Your setup can't be shown");
+	expect(body).not.toContain('Export setup');
 });
 
 test("a proposal in an older format can't be accepted", async () => {

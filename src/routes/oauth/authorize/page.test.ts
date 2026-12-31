@@ -53,6 +53,16 @@ test("says for both levels that the app can't approve a change to the setup", ()
 	expect(show()).toContain(readAndPropose);
 });
 
+test('says that Read and propose adds exercises and workouts without waiting for approval', () => {
+	const [readOnly, readAndPropose] = ACCESS_LEVELS.map(({ meaning }) => meaning);
+	const addsStraightAway =
+		'It can also add exercises and log workouts, and both take effect straight away.';
+
+	expect(readAndPropose).toContain(addsStraightAway);
+	expect(readOnly).not.toContain(addsStraightAway);
+	expect(show()).toContain(addsStraightAway);
+});
+
 test('says who is asking, whose account it is and where the person goes next', () => {
 	const body = show();
 

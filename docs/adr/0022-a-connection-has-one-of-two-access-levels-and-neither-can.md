@@ -2,6 +2,7 @@
 date: 2026-12-31
 topics: ["connected-apps", "setup"]
 paths: ["src/lib/server/oauth/**", "src/lib/server/mcp/**", "src/routes/oauth/**"]
+amended_by: [31]
 ---
 
 # A connection has one of two access levels, and neither can approve a setup change

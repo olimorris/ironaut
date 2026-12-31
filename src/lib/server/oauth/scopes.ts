@@ -2,8 +2,9 @@
 export const READ = 'ironaut:read';
 
 /**
- * Lets an app suggest changes to the person's setup. It's never given without `READ`. No scope lets
- * an app approve a change: only the person can, in Ironaut (ADR 0014).
+ * Lets an app add exercises and log workouts, which take effect straight away, and suggest changes
+ * to the person's setup. It's never given without `READ`. No scope lets an app approve a change to
+ * the setup: only the person can, in Ironaut (ADR 0014).
  */
 export const PROPOSE = 'ironaut:propose';
 
@@ -30,7 +31,7 @@ export const ACCESS_LEVELS: readonly AccessLevel[] = [
 		scope: `${READ} ${PROPOSE}`,
 		label: 'Read and propose',
 		meaning:
-			"It can also suggest changes to your setup. They do nothing until you approve them in Ironaut. It can't approve them itself."
+			"It can also add exercises and log workouts, and both take effect straight away. It can suggest changes to your setup too. They do nothing until you approve them in Ironaut. It can't approve them itself."
 	}
 ];
 

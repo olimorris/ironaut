@@ -116,6 +116,7 @@ describe('proposing', () => {
 			baseRevision: 1,
 			createdAt: expect.any(Date),
 			decidedAt: null,
+			isOutOfDate: false,
 			setup: named('Changed'),
 			changes: ['Setup name: "Push, Pull, Legs" becomes "Changed"']
 		});
@@ -193,6 +194,7 @@ describe('approving', () => {
 		const current = change(ann, 'Second');
 		const before = stored();
 
+		expect(readProposal(db, ann.id, id)).toMatchObject({ isOutOfDate: true });
 		expect(approveProposal(db, ann.device.cookies, id)).toEqual({ outOfDate: current });
 		expect(stored()).toEqual(before);
 		expect(rejectProposal(db, ann.device.cookies, id)).toEqual({ rejected: true });

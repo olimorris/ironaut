@@ -86,6 +86,7 @@ test('reads the setup, and proposes against it', async () => {
 			baseRevision: 1,
 			createdAt: expect.any(String),
 			decidedAt: null,
+			isOutOfDate: false,
 			setup: proposed,
 			changes: ['Setup name: "Push, Pull, Legs" becomes "Changed"']
 		}

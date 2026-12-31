@@ -1,6 +1,7 @@
 export { defaultSetup } from './built-in/default';
 export { fiveByFiveExampleSetup } from './built-in/five-by-five';
 export { heavyDutyExampleSetup } from './built-in/heavy-duty';
+export { currentFormat, migrateSetup, type SetupMigration } from './migrate';
 export { setupJsonSchema } from './schema';
 export type {
 	Day,

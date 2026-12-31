@@ -39,8 +39,13 @@ export function replayProposal(
 		const proposal = readProposal(db, userId, proposalId);
 		if (!proposal) return undefined;
 
+		// An imported setup can use exercises that aren't added until it's approved.
+		const { exercisesToAdd } = proposal;
+		const pendingIds = exercisesToAdd.map(({ id }) => id);
+		const exercises = [...listUserExercises(db, userId), ...exercisesToAdd];
+
 		const active = toCurrentFormat(db, userId, currentRevision(db, userId).setup);
-		const proposed = toCurrentFormat(db, userId, proposal.setup);
+		const proposed = toCurrentFormat(db, userId, proposal.setup, pendingIds);
 		if (!active.ok || !proposed.ok) return unreadableSetup();
 
 		return replaySetups({
@@ -49,7 +54,7 @@ export function replayProposal(
 			sessions: readHistory(db, userId, ALL_DATES),
 			equipment: listEquipment(db, userId),
 			equipmentNames: equipmentNames(db, userId),
-			exerciseNames: new Map(listUserExercises(db, userId).map(({ id, name }) => [id, name])),
+			exerciseNames: new Map(exercises.map(({ id, name }) => [id, name])),
 			unit
 		});
 	});

@@ -1,0 +1,1 @@
+ALTER TABLE `setup_proposals` ADD `imported_exercises` text;

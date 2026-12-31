@@ -15,6 +15,7 @@ import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
 import * as exportRoute from './active/export/+server.ts';
 import * as currentRoute from './current/+server.ts';
+import * as importRoute from './import/+server.ts';
 import * as proposalsRoute from './proposals/+server.ts';
 import * as proposalRoute from './proposals/[id]/+server.ts';
 import * as replayRoute from './proposals/[id]/replay/+server.ts';
@@ -98,7 +99,8 @@ test('reads the setup, and proposes against it', async () => {
 			decidedAt: null,
 			isOutOfDate: false,
 			setup: proposed,
-			changes: ['Setup name: "Push, Pull, Legs" becomes "Changed"']
+			changes: ['Setup name: "Push, Pull, Legs" becomes "Changed"'],
+			exercisesToAdd: []
 		}
 	});
 
@@ -255,6 +257,7 @@ test.each([
 const routes = {
 	'active/export/+server.ts': exportRoute,
 	'current/+server.ts': currentRoute,
+	'import/+server.ts': importRoute,
 	'proposals/+server.ts': proposalsRoute,
 	'proposals/[id]/+server.ts': proposalRoute,
 	'proposals/[id]/replay/+server.ts': replayRoute,
@@ -289,6 +292,7 @@ describe('access', () => {
 			'GET proposals/[id]/replay/+server.ts',
 			'GET revisions/+server.ts',
 			'GET revisions/[revision]/+server.ts',
+			'POST import/+server.ts',
 			'POST proposals/+server.ts'
 		]);
 	});

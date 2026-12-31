@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import type { Weights } from '../../equipment/index.ts';
 import type { EquipmentType, Muscle } from '../../exercises/exercise.ts';
+import type { SetupExport } from '../../setup/export.ts';
 import type { Setup } from '../../setup/schema.ts';
 import { WEIGHT_UNITS } from '../../weight.ts';
 
@@ -256,6 +257,13 @@ export const setupProposals = sqliteTable(
 		baseRevision: integer('base_revision').notNull(),
 		/** The whole proposed setup, not only what differs. */
 		setup: text('setup', { mode: 'json' }).$type<Setup>().notNull(),
+		/**
+		 * The custom exercises that came with an imported setup, under the IDs that `setup` uses.
+		 * Approving adds the ones the person doesn't have. Null if the proposal isn't an import.
+		 */
+		importedExercises: text('imported_exercises', { mode: 'json' }).$type<
+			SetupExport['exercises']
+		>(),
 		status: text('status', { enum: ['waiting', 'approved', 'rejected'] })
 			.notNull()
 			.default('waiting'),

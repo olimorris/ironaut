@@ -17,7 +17,7 @@ Ironaut is [malleable software](https://www.inkandswitch.com/essay/malleable-sof
 ## :sparkles: What it does today
 
 - :busts_in_silhouette: Keeps a separate account, setup and history for each person you invite
-- :clipboard: Starts you on a Push, Pull, Legs setup, shows it, and exports it as a file to share
+- :clipboard: Starts you on a Push, Pull, Legs setup, shows it, and exports it as a file to share or imports one from another server
 - :books: Lists the built-in exercises, and lets you add your own
 - :mechanical_arm: Stores your equipment and the weights you can load, in kg or lb
 - :lock: Has optional two-factor sign-in, and sends no usage statistics. The [privacy page](docs/privacy.md) says what can leave your server
@@ -29,7 +29,6 @@ For version 1:
 - Logging workouts, with warm-ups, timers and targets for next time
 - Workouts without a connection
 - Connecting your own AI agent through MCP, to propose changes to your setup
-- Importing a setup
 
 Later: built-in AI chat, an iPhone app, Concept2 import and a gallery of shared setups.
 
@@ -56,6 +55,8 @@ Read https://raw.githubusercontent.com/olimorris/ironaut/main/docs/guide/README.
 ## :mag: How it works
 
 Ironaut is one SvelteKit app, written in TypeScript, built with Bun, and run on Node. Docker Compose builds and runs it on your server. Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy. Everything is in one SQLite database, and the app saves a full copy every night.
+
+If you run the app from source instead of with Docker, set `BODY_SIZE_LIMIT=2M` when you start it. The server's default of 512 KB would refuse setup files that the app accepts, up to 1 MB. The Docker image sets it for you.
 
 ## :scroll: Licence
 

@@ -190,7 +190,8 @@ describe('removing someone', () => {
 		installation: 'about this copy of Ironaut',
 		users: 'the account itself, which is deleted',
 		sign_in_limits: 'has only hashes, and `removePerson` deletes the person’s',
-		invites: "doesn't say who used one"
+		invites: "doesn't say who used one",
+		connection_tokens: 'belong to a connection, and are deleted with it'
 	};
 	const personalTables = allTables.filter((table) => !(getTableName(table) in notPersonal));
 
@@ -211,6 +212,25 @@ describe('removing someone', () => {
 		db.insert(schema.recoveryCodes).values({ userId, codeHash: 'code' }).run();
 		db.insert(schema.pendingSignIns)
 			.values({ userId, tokenHash: `pending-${userId}` })
+			.run();
+		db.insert(schema.connections)
+			.values({
+				id: `connection-${userId}`,
+				userId,
+				appId: 'app',
+				appName: 'Claude',
+				scope: 'ironaut:read',
+				lastUsedAt: now
+			})
+			.run();
+		db.insert(schema.connectionTokens)
+			.values({
+				tokenHash: `token-${userId}`,
+				connectionId: `connection-${userId}`,
+				kind: 'refresh',
+				expiresAt: now,
+				details: {}
+			})
 			.run();
 		db.insert(schema.customExercises)
 			.values({
@@ -284,6 +304,14 @@ describe('removing someone', () => {
 			.map(({ key }) => key)
 			.sort();
 
+	/** The tokens of everyone's connected apps. */
+	const tokenHashes = () =>
+		db
+			.select()
+			.from(schema.connectionTokens)
+			.all()
+			.map(({ tokenHash }) => tokenHash);
+
 	test('every table of personal data is deleted along with its user', () => {
 		for (const table of personalTables) {
 			const cascadesFromUser = getTableConfig(table).foreignKeys.some((key) => {
@@ -307,12 +335,14 @@ describe('removing someone', () => {
 			expect(rows, `addData has to add a row to ${table}`).not.toEqual([]);
 		}
 		expect(limitKeys()).toHaveLength(11);
+		expect(tokenHashes()).toHaveLength(2);
 
 		expect(await remove(annsDevice, ben.id)).toMatchObject({ redirectedTo: '/settings/people' });
 
 		expect(db.select().from(users).all()).toEqual([admin]);
 		expect(rowsOf(ben).flatMap(([, rows]) => rows)).toEqual([]);
 		expect(rowsOf(admin)).toEqual(annsRows);
+		expect(tokenHashes()).toEqual([`token-${admin.id}`]);
 		expect(limitKeys()).toEqual([...annsLimits, sharedAddress].sort());
 	});
 

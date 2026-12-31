@@ -66,6 +66,20 @@ describe('starting', () => {
 	});
 
 	test.each([
+		['without ORIGIN', undefined, true],
+		['with ORIGIN', 'https://ironaut.example.com', false]
+	])('%s, the log says that connecting apps is off: %s', (_, origin, isSaid) => {
+		vi.stubEnv('ORIGIN', origin);
+		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+		testDb = createTestDb();
+
+		init();
+
+		const said = log.mock.calls.flat().join('\n').includes("is off, because ORIGIN isn't set");
+		expect(said).toBe(isSaid);
+	});
+
+	test.each([
 		{ server: 'the built app', dev: false, scheduled: true },
 		{ server: 'the dev server', dev: true, scheduled: false }
 	])('nightly backups on $server: $scheduled', ({ dev, scheduled }) => {
@@ -133,9 +147,20 @@ describe('requests', () => {
 			});
 		});
 
+		test("an app's request to connect is kept for after signing in", async () => {
+			const { reached, redirectedTo } = await send(new Device(), '/oauth/authorize?state=a%26b');
+
+			expect(reached).toBe(false);
+			const { pathname, searchParams } = new URL(redirectedTo!, 'http://localhost');
+			expect(pathname).toBe('/sign-in');
+			expect(searchParams.get('return')).toBe('/oauth/authorize?state=a%26b');
+		});
+
 		test.each([
 			'/',
 			'/sign-in/more',
+			'/mcp/more',
+			'/oauth/token/more',
 			'/setup-2',
 			'/invite/more',
 			'/health/more',
@@ -160,7 +185,18 @@ describe('requests', () => {
 			expect((await send(new Device(), '/sign-in', { remote: true })).reached).toBe(false);
 		});
 
-		test.each(['/setup', '/sign-in', '/invite', '/health'])('%s is open', async (path) => {
+		test.each([
+			'/setup',
+			'/sign-in',
+			'/invite',
+			'/health',
+			'/mcp',
+			'/.well-known/oauth-protected-resource',
+			'/.well-known/oauth-protected-resource/mcp',
+			'/.well-known/oauth-authorization-server',
+			'/oauth/token',
+			'/oauth/revoke'
+		])('%s is open', async (path) => {
 			expect(await send(new Device(), path)).toMatchObject({ reached: true, cacheControl: null });
 		});
 
@@ -189,6 +225,46 @@ describe('requests', () => {
 			const { cacheControl } = await send(await signedInDevice(), '/', { reply });
 
 			expect(cacheControl).toBe('max-age=60');
+		});
+	});
+
+	describe('forms from other sites', () => {
+		const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'];
+		const CLOSED = ['/', '/sign-in', '/setup', '/mcp', '/oauth/authorize', '/oauth/token/more'];
+
+		let device: Device;
+		beforeEach(async () => {
+			device = await signedInDevice();
+		});
+
+		/** Sends a form as someone signed in, from a page on `origin`. Returns the reply's status. */
+		async function post(path: string, type: string, origin?: string, isRemoteRequest = false) {
+			const event = device.event(path);
+			const headers = { 'content-type': type, ...(origin && { origin }) };
+			const request = new Request(event.url, { method: 'POST', headers, body: 'a=b' });
+			const response = await handle({
+				event: { ...event, request, isRemoteRequest } as typeof event,
+				resolve: async () => new Response()
+			});
+			return response.status;
+		}
+
+		test.each([...CLOSED, '/api/made-up'])('are refused at %s', async (path) => {
+			for (const type of FORM_TYPES) {
+				expect(await post(path, type, 'https://evil.example'), type).toBe(403);
+				expect(await post(path, type), `${type} with no origin`).toBe(403);
+				expect(await post(path, type, 'http://localhost'), `${type} from here`).toBe(200);
+			}
+		});
+
+		test.each(['/oauth/token', '/oauth/revoke'])('are let through at %s', async (path) => {
+			expect(await post(path, FORM_TYPES[0], 'https://evil.example')).toBe(200);
+			expect(await post(path, FORM_TYPES[0])).toBe(200);
+		});
+
+		// SvelteKit takes a remote call's path from a header, so anyone can say it came from there.
+		test('are refused to a remote function that says it was called from /oauth/token', async () => {
+			expect(await post('/oauth/token', FORM_TYPES[0], 'https://evil.example', true)).toBe(403);
 		});
 	});
 

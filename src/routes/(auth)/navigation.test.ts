@@ -13,7 +13,7 @@ function frameAt(routeId: string) {
 	return render(RootLayout, { props: { children } }).body;
 }
 
-test.each(['/(auth)/setup', '/(auth)/sign-in', '/(auth)/invite'])(
+test.each(['/(auth)/setup', '/(auth)/sign-in', '/(auth)/invite', '/oauth/authorize'])(
 	"%s doesn't show the app's navigation",
 	(route) => {
 		expect(frameAt(route)).toContain('<p>Content</p>');

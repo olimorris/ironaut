@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { endAllSessions } from '#lib/server/auth/sessions.ts';
 import { getDb } from '#lib/server/db/index.ts';
+import { listConnections } from '#lib/server/oauth/connections.ts';
 import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
 import { setWeightUnit, weightUnit } from '#lib/server/weight/unit.ts';
 import { WEIGHT_UNITS } from '#lib/weight.ts';
@@ -11,7 +12,11 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = ({ locals }) => ({
 	weightUnit: weightUnit(getDb(), locals.user!.id),
 	twoFactorOn: hasTwoFactor(getDb(), locals.user!.id),
-	isAdmin: locals.user!.role === 'admin'
+	isAdmin: locals.user!.role === 'admin',
+	/** Each app's name once, however many times it's connected. */
+	connectedApps: [
+		...new Set(listConnections(getDb(), locals.user!.id).map(({ appName }) => appName))
+	]
 });
 
 export const actions: Actions = {

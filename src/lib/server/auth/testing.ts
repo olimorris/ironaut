@@ -3,6 +3,8 @@ import { isRedirect } from '@sveltejs/kit';
 import type { Db } from '../db/index.ts';
 import {
 	authenticators,
+	connections,
+	connectionTokens,
 	customExercises,
 	equipment,
 	installation,
@@ -102,6 +104,8 @@ const tables = [
 	pendingSignIns,
 	signInLimits,
 	invites,
+	connections,
+	connectionTokens,
 	customExercises,
 	equipment,
 	setupRevisions,

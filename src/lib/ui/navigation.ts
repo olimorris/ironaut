@@ -24,7 +24,8 @@ export const navLinks: NavLink[] = [
 export const pagesWithoutNavigation: PageRouteId[] = [
 	'/(auth)/setup',
 	'/(auth)/sign-in',
-	'/(auth)/invite'
+	'/(auth)/invite',
+	'/oauth/authorize'
 ];
 
 export const hasNavigation = (routeId: string | null) =>

@@ -15,6 +15,8 @@
 	let weightUnit = $derived(data.weightUnit);
 	let message = $state.raw<Shown | null>(null);
 
+	let connectedApps = $derived(new Intl.ListFormat('en-GB').format(data.connectedApps));
+
 	const [kg, lb] = WEIGHT_UNITS.map((unit) => ({ value: unit, label: unit }));
 
 	const saveWeightUnit = enhance(() => {
@@ -66,6 +68,11 @@
 		title="Two-factor sign-in"
 		detail={data.twoFactorOn ? 'On' : 'Off'}
 		href="/settings/two-factor"
+	/>
+	<ListRow
+		title="Connections"
+		detail={connectedApps || 'Nothing is connected'}
+		href="/settings/connections"
 	/>
 </Card>
 

@@ -64,7 +64,8 @@ async function send(
 	if (body !== undefined) {
 		event.request = new Request('http://localhost/api/v1/setups', {
 			method: 'POST',
-			headers: { 'content-type': contentType },
+			// A browser always says which site a request like this was sent from.
+			headers: { 'content-type': contentType, origin: 'http://localhost' },
 			body: typeof body === 'string' ? body : JSON.stringify(body)
 		});
 	}

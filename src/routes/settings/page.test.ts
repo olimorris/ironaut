@@ -12,6 +12,7 @@ import {
 import type { Db } from '#lib/server/db/index.ts';
 import { users } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
+import { startConnection } from '#lib/server/oauth/connections.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
 import type { PageData } from './$types';
 import { actions, load } from './+page.server.ts';
@@ -89,6 +90,8 @@ test('the page has the units, Appearance, the links to equipment and password, a
 		'href="/settings/equipment"',
 		'href="/settings/password"',
 		'href="/settings/two-factor"',
+		'href="/settings/connections"',
+		'Nothing is connected',
 		'action="?/signOutEverywhere"'
 	]) {
 		expect(body).toContain(part);
@@ -100,6 +103,19 @@ test('only the admin sees the link to People', async () => {
 
 	expect(await openSettings(signedInDevice(db, admin))).toContain('href="/settings/people"');
 	expect(await openSettings(signedInDevice(db, ann))).not.toContain('/settings/people');
+});
+
+test("names the person's connected apps once each, and nobody else's", async () => {
+	const connect = (user: User, appName: string) =>
+		startConnection(db, { userId: user.id, appId: 'app', appName, scope: 'ironaut:read' });
+	connect(ann, 'Claude');
+	connect(ann, 'Claude');
+	connect(ben, "Ben's app");
+
+	const body = await openSettings(signedInDevice(db, ann));
+
+	expect(body.match(/Claude/g)).toHaveLength(1);
+	expect(body).not.toContain("Ben's app");
 });
 
 describe('the weight unit', () => {

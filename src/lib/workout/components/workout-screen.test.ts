@@ -17,7 +17,27 @@ const values: WorkoutValues = {
 	nextWeightUp: 85,
 	reps: 7,
 	partials: 2,
-	restPauseReps: 3
+	restPauseReps: 3,
+	previousSessions: [
+		{
+			date: '2026-12-28',
+			sets: [
+				{ weight: 80, reps: 8 },
+				{ weight: 80, reps: 7, partials: 1 },
+				{ weight: 75, reps: 6, restPauseReps: 2 }
+			]
+		},
+		{ date: '2026-12-21', sets: [{ weight: 77.5, reps: 8 }] },
+		{ date: '2026-12-14', sets: [{ weight: 75, reps: 8 }] }
+	],
+	warmupSets: [
+		{ weight: 40, reps: 8 },
+		{ weight: 57.5, reps: 4 }
+	],
+	cueMessage: 'Finish with a rep still in you.',
+	nextExercise: 'Lat pulldown',
+	lastSetSavedAt: null,
+	timerStartPressedAt: {}
 };
 
 const ignore = () => {};
@@ -26,6 +46,7 @@ const changes: WorkoutChanges = {
 	onRepsChange: ignore,
 	onPartialsChange: ignore,
 	onRestPauseRepsChange: ignore,
+	onTimerStart: ignore,
 	onDone: ignore
 };
 
@@ -50,6 +71,8 @@ function partsOf(body: string) {
 		.split('class="part')
 		.slice(1)
 		.map((part) => {
+			const guidance = part.match(/class="panel (last-time|warmup-list|timer|cue|up-next)\b/);
+			if (guidance) return guidance[1];
 			if (/class="target/.test(part)) return 'target';
 			const label = Object.keys(names).find((name) => part.includes(`aria-label="${name}"`));
 			return label ? names[label] : 'done-button';
@@ -84,11 +107,23 @@ describe('drawing a setup', () => {
 	});
 
 	test.each([
-		['default', defaultSetup, ['target', 'weight-stepper', 'rep-stepper', 'done-button']],
-		['Heavy Duty', heavyDutyExampleSetup, ['target', 'rep-stepper', 'extra-reps', 'done-button']],
-		['5x5', fiveByFiveExampleSetup, ['weight-stepper', 'rep-stepper', 'done-button']]
-	])('the %s setup draws, without the components still to be built', (_, setup, parts) => {
-		expect(partsOf(draw(setup.screens.workout))).toEqual(parts);
+		[
+			'default',
+			defaultSetup,
+			'target last-time warmup-list cue weight-stepper rep-stepper timer up-next done-button'
+		],
+		[
+			'Heavy Duty',
+			heavyDutyExampleSetup,
+			'target last-time warmup-list cue rep-stepper extra-reps timer done-button'
+		],
+		[
+			'5x5',
+			fiveByFiveExampleSetup,
+			'cue weight-stepper rep-stepper done-button timer last-time warmup-list up-next'
+		]
+	])('every component in the %s setup draws', (_, setup, parts) => {
+		expect(partsOf(draw(setup.screens.workout))).toEqual(parts.split(' '));
 	});
 
 	test.each(['target', 'weight-stepper', 'rep-stepper', 'done-button'])(

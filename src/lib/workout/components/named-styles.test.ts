@@ -57,6 +57,13 @@ describe.each(['light', 'dark'] as const)('in the %s theme', (theme) => {
 	});
 });
 
+test.each(colourNames)('words on a %s button that is not the done button have 4.5:1', (name) => {
+	const { icon, button } = colourTokens[name];
+
+	expect(contrast(icon, button, 'light')).toBeGreaterThanOrEqual(4.5);
+	expect(contrast(icon, button, 'dark')).toBeGreaterThanOrEqual(4.5);
+});
+
 test('every token a size or colour uses is in app.css', () => {
 	const tokens = [...Object.values(sizeTokens), ...Object.values(colourTokens)].flatMap((roles) =>
 		Object.values(roles)

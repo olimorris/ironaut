@@ -86,6 +86,29 @@
 		min-width: 0;
 	}
 
+	/* A component with nothing to show leaves no gap, and no empty strip at the bottom. */
+	.part:not(:has(:global(*))),
+	.bottom:not(:has(.part > :global(*))) {
+		display: none;
+	}
+
+	/* The box the guidance components draw in. */
+	.part :global(:where(.panel)) {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-card);
+		background: var(--part-surface);
+		color: var(--part-text);
+		overflow-wrap: anywhere;
+	}
+
+	.part :global(.panel-label) {
+		margin: 0;
+		color: var(--part-quiet);
+		font-size: var(--text-label);
+		font-weight: 600;
+	}
+
 	/*
 	 * Sticky and not fixed, so it stays inside this screen when it's shown as a preview. It reaches
 	 * down through the safe area, or parts of the controls behind it would show below the button.

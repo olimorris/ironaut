@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import {
 	check,
@@ -8,6 +9,7 @@ import {
 	text,
 	unique
 } from 'drizzle-orm/sqlite-core';
+import type { Weights } from '../../equipment/index.ts';
 import type { EquipmentType, Muscle } from '../../exercises/exercise.ts';
 
 // These build new columns on each call, because a Drizzle column belongs to one table.
@@ -107,4 +109,27 @@ export const customExercises = sqliteTable(
 		createdAt: createdAt()
 	},
 	(table) => [unique('custom_exercises_user_request').on(table.userId, table.requestId)]
+);
+
+/**
+ * The weights each person can load. Only `src/lib/server/equipment/` reads and writes it. Setups
+ * never hold equipment, so that they're safe to share.
+ */
+export const equipment = sqliteTable(
+	'equipment',
+	{
+		/** History holds it, so it's never reused. */
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => randomUUID()),
+		userId: userId(),
+		name: text('name').notNull(),
+		/** No check constraint, so that a new type in the library needs no migration. */
+		type: text('type').$type<EquipmentType>().notNull(),
+		weights: text('weights', { mode: 'json' }).$type<Weights>().notNull(),
+		createdAt: createdAt(),
+		/** When it was removed. The row stays, to keep its name for history. */
+		removedAt: integer('removed_at', { mode: 'timestamp_ms' })
+	},
+	(table) => [index('equipment_user').on(table.userId)]
 );

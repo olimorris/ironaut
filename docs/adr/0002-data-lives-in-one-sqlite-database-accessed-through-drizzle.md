@@ -2,6 +2,7 @@
 date: 2026-12-31
 topics: ["database"]
 paths: ["src/lib/server/db/**", "src/hooks.server.ts", "drizzle/**", "drizzle.config.ts", "scripts/check-migrations/**"]
+amended_by: [8]
 ---
 
 # Data lives in one SQLite database, accessed through Drizzle

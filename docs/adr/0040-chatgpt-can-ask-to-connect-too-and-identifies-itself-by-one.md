@@ -3,7 +3,7 @@ date: 2026-12-31
 topics: ["connected-apps", "sign-in"]
 paths: ["src/lib/server/oauth/apps.ts", "src/lib/server/oauth/provider.ts", "src/lib/server/oauth/endpoints.ts"]
 amends: [26]
-amended_by: [36]
+amended_by: [42]
 ---
 
 # ChatGPT can ask to connect too, and identifies itself by one fixed ID

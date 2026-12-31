@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createInvite, inviteState } from '../invites/index.ts';
 import { openDatabase, type Db } from './index.ts';
 import { recordInstallation } from './installation.ts';
 import { installation, knownDevices, sessions, users } from './schema.ts';
@@ -44,7 +45,7 @@ test("deleting a person deletes their rows, and leaves another person's", () => 
 	expect(ownersOf(db, knownDevices)).toEqual([ben]);
 });
 
-describe('the accounts migration', () => {
+describe('upgrading', () => {
 	let dir: string;
 
 	beforeEach(() => {
@@ -59,17 +60,17 @@ describe('the accounts migration', () => {
 		rmSync(dir, { recursive: true });
 	});
 
-	/** Copies the migrations from before accounts, and returns the folder they're in. */
-	function migrationsBeforeAccounts() {
+	/** Copies the migrations from before the named one, and returns the folder they're in. */
+	function migrationsBefore(name: string) {
 		const folder = join(dir, 'migrations');
 		cpSync('drizzle', folder, { recursive: true });
 		const journalPath = join(folder, 'meta', '_journal.json');
 		const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
 			entries: { tag: string }[];
 		};
-		const accounts = journal.entries.findIndex(({ tag }) => tag.endsWith('_accounts'));
-		expect(accounts).toBeGreaterThan(0);
-		const entries = journal.entries.slice(0, accounts);
+		const position = journal.entries.findIndex(({ tag }) => tag.endsWith(`_${name}`));
+		expect(position).toBeGreaterThan(0);
+		const entries = journal.entries.slice(0, position);
 		writeFileSync(journalPath, JSON.stringify({ ...journal, entries }));
 		return folder;
 	}
@@ -85,7 +86,7 @@ describe('the accounts migration', () => {
 
 	test('works on a database from before accounts, which is backed up first and keeps its data', () => {
 		const path = join(dir, 'old.db');
-		const before = openDatabase(path, migrationsBeforeAccounts());
+		const before = openDatabase(path, migrationsBefore('accounts'));
 		recordInstallation(before);
 		const saved = before.select().from(installation).all();
 		expect(() => addPerson(before, 'ann')).toThrow();
@@ -99,6 +100,23 @@ describe('the accounts migration', () => {
 		]);
 		expect(after.select().from(installation).all()).toEqual(saved);
 		expect(ownersOf(after, sessions)).toEqual([id]);
+		after.$client.close();
+	});
+	test('a database from before invites keeps its accounts, and can hold invites', () => {
+		const path = join(dir, 'old.db');
+		const before = openDatabase(path, migrationsBefore('invites'));
+		addPerson(before, 'ann');
+		addPerson(before, 'ben');
+		const accountRows = (db: Db) =>
+			[users, sessions, knownDevices].map((table) => db.select().from(table).all());
+		const saved = accountRows(before);
+		expect(() => createInvite(before)).toThrow();
+		before.$client.close();
+
+		const after = openDatabase(path);
+
+		expect(accountRows(after)).toEqual(saved);
+		expect(inviteState(after, createInvite(after).token)).toBe('open');
 		after.$client.close();
 	});
 });

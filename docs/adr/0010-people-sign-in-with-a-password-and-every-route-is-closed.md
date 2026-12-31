@@ -2,7 +2,7 @@
 date: 2026-12-31
 topics: ["database", "sign-in"]
 paths: ["src/hooks.server.ts", "src/lib/server/auth/**", "src/routes/(auth)/**", "src/lib/server/db/schema.ts"]
-amended_by: [19, 20]
+amended_by: [19, 20, 21]
 ---
 
 # People sign in with a password, and every route is closed unless listed

@@ -133,15 +133,20 @@ describe('requests', () => {
 			});
 		});
 
-		test.each(['/', '/sign-in/more', '/setup-2', '/health/more', '/%73ign-in', '/apiary'])(
-			'%s is closed',
-			async (path) => {
-				expect(await send(new Device(), path)).toMatchObject({
-					reached: false,
-					redirectedTo: '/sign-in'
-				});
-			}
-		);
+		test.each([
+			'/',
+			'/sign-in/more',
+			'/setup-2',
+			'/invite/more',
+			'/health/more',
+			'/%73ign-in',
+			'/apiary'
+		])('%s is closed', async (path) => {
+			expect(await send(new Device(), path)).toMatchObject({
+				reached: false,
+				redirectedTo: '/sign-in'
+			});
+		});
 
 		test('a form action is closed', async () => {
 			expect(await send(new Device(), '/?/signOut', { form: {} })).toMatchObject({
@@ -155,7 +160,7 @@ describe('requests', () => {
 			expect((await send(new Device(), '/sign-in', { remote: true })).reached).toBe(false);
 		});
 
-		test.each(['/setup', '/sign-in', '/health'])('%s is open', async (path) => {
+		test.each(['/setup', '/sign-in', '/invite', '/health'])('%s is open', async (path) => {
 			expect(await send(new Device(), path)).toMatchObject({ reached: true, cacheControl: null });
 		});
 

@@ -64,6 +64,13 @@
 			"when": 1798743948656,
 			"tag": "0008_two_factor",
 			"breakpoints": true
+		},
+		{
+			"idx": 9,
+			"version": "6",
+			"when": 1798744686197,
+			"tag": "0009_invites",
+			"breakpoints": true
 		}
 	]
 }

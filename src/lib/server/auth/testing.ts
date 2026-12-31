@@ -6,12 +6,18 @@ import {
 	customExercises,
 	equipment,
 	installation,
+	invites,
 	knownDevices,
 	pendingSignIns,
 	recoveryCodes,
 	sessions,
+	setupProposals,
+	setupRevisions,
 	signInLimits,
-	users
+	users,
+	workoutSessions,
+	workoutSets,
+	workoutSetVersions
 } from '../db/schema.ts';
 import { createAccount, type User } from './accounts.ts';
 import { finishSignIn } from './sign-in.ts';
@@ -20,9 +26,9 @@ import { finishSignIn } from './sign-in.ts';
 
 export const PASSWORD = 'correct horse battery';
 
-export async function addAccount(db: Db, username = 'Ann') {
+export async function addAccount(db: Db, username = 'Ann', role: User['role'] = 'member') {
 	const account = { username, email: `${username}@example.com`, password: PASSWORD } as const;
-	const result = await createAccount(db, { ...account, role: 'member' }, () => true);
+	const result = await createAccount(db, { ...account, role }, () => true);
 	if (!('user' in result)) throw new Error('The test account was refused');
 	return result.user;
 }
@@ -86,17 +92,24 @@ export function signedInDevice(db: Db, user: User) {
 	return device;
 }
 
+const tables = [
+	installation,
+	users,
+	sessions,
+	knownDevices,
+	authenticators,
+	recoveryCodes,
+	pendingSignIns,
+	signInLimits,
+	invites,
+	customExercises,
+	equipment,
+	setupRevisions,
+	setupProposals,
+	workoutSessions,
+	workoutSets,
+	workoutSetVersions
+];
+
 /** Every row in the database, to show what a change left alone. */
-export const everyRow = (db: Db) =>
-	[
-		installation,
-		users,
-		sessions,
-		knownDevices,
-		signInLimits,
-		customExercises,
-		equipment,
-		authenticators,
-		recoveryCodes,
-		pendingSignIns
-	].map((table) => db.select().from(table).all());
+export const everyRow = (db: Db) => tables.map((table) => db.select().from(table).all());

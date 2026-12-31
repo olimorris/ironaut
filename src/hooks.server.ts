@@ -9,7 +9,7 @@ import { recordInstallation } from './lib/server/db/installation.ts';
 import { migrateCurrentSetups } from './lib/server/setups/migrate-current.ts';
 
 /** The only paths that work without signing in. Everything else is closed. */
-const publicPaths = ['/setup', '/sign-in', '/health'];
+const publicPaths = ['/setup', '/sign-in', '/invite', '/health'];
 
 // The server waits for this before it listens. If it throws, the app exits.
 export const init: ServerInit = () => {

@@ -13,10 +13,13 @@ function frameAt(routeId: string) {
 	return render(RootLayout, { props: { children } }).body;
 }
 
-test.each(['/(auth)/setup', '/(auth)/sign-in'])("%s doesn't show the app's navigation", (route) => {
-	expect(frameAt(route)).toContain('<p>Content</p>');
-	expect(frameAt(route)).not.toContain('<nav');
-});
+test.each(['/(auth)/setup', '/(auth)/sign-in', '/(auth)/invite'])(
+	"%s doesn't show the app's navigation",
+	(route) => {
+		expect(frameAt(route)).toContain('<p>Content</p>');
+		expect(frameAt(route)).not.toContain('<nav');
+	}
+);
 
 test('the front page does', () => {
 	expect(frameAt('/')).toContain('<nav');

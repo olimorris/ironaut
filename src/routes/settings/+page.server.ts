@@ -10,7 +10,8 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => ({
 	weightUnit: weightUnit(getDb(), locals.user!.id),
-	twoFactorOn: hasTwoFactor(getDb(), locals.user!.id)
+	twoFactorOn: hasTwoFactor(getDb(), locals.user!.id),
+	isAdmin: locals.user!.role === 'admin'
 });
 
 export const actions: Actions = {

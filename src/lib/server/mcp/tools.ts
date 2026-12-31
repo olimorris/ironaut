@@ -1,4 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server';
+import { getSchema } from './get-schema.ts';
+import { getSetup } from './get-setup.ts';
+import { readHistory } from './read-history.ts';
+import { searchExercises } from './search-exercises.ts';
 
 /** Whose data a request to `/mcp` may use, and what it may do. Both come from its access token. */
 export interface Caller {
@@ -8,9 +12,10 @@ export interface Caller {
 
 /**
  * Adds one tool to the server that answers a caller's request. The tool uses the caller's data only,
- * whatever the app sends, and checks that the caller has the scopes it needs.
+ * whatever the app sends, and checks that the caller has the scopes it needs. Make one with
+ * `defineTool`.
  */
 export type AddTool = (server: McpServer, caller: Caller) => void;
 
 /** Every tool that apps are offered. */
-export const tools: readonly AddTool[] = [];
+export const tools: readonly AddTool[] = [getSchema, getSetup, searchExercises, readHistory];

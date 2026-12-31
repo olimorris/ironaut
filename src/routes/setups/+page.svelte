@@ -59,6 +59,20 @@
 		return `${exercise.name}: ${exercise.equipment}. Works ${main}${also}`;
 	}
 
+	let undoForm: HTMLFormElement;
+
+	function undo() {
+		// A second tap before the first is answered would restore twice.
+		if (!isSending) undoForm.requestSubmit();
+	}
+
+	// Without the page's script the Undo button would do nothing, so it isn't offered.
+	let change = $derived(
+		reply?.done
+			? { text: reply.done, undo: isInBrowser && reply.undoRevision ? undo : undefined }
+			: null
+	);
+
 	function dismiss() {
 		reply = null;
 		sendProblem = null;
@@ -221,11 +235,12 @@
 	{/snippet}
 </TwoPanes>
 
-<Notice
-	change={reply?.done ? { text: reply.done } : null}
-	problem={sendProblem ?? reply?.problem}
-	ondismiss={dismiss}
-/>
+<!-- What the message's Undo sends. -->
+<form method="POST" action="?/restore" hidden bind:this={undoForm} {@attach send}>
+	<input type="hidden" name="revision" value={reply?.undoRevision} />
+</form>
+
+<Notice {change} problem={sendProblem ?? reply?.problem} ondismiss={dismiss} />
 
 <style>
 	section,

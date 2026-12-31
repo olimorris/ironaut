@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Setup, SetupExport } from '#lib/setup/index.ts';
 import { Agent, type CurrentSetup } from './agent.ts';
-import { Person, RESTORE_BUTTON } from './person.ts';
+import { Person } from './person.ts';
 import { startServer, type Server } from './server.ts';
 
 // "A user can undo any setup change in one tap."
@@ -121,15 +121,17 @@ describe.each([
 		await undoWithOneTap(setupBefore);
 	});
 
-	// The app fails this check. On a phone, the "Accepted" message covers the Restore button of a
-	// first change. The button is at the end of the page, so it can't be scrolled clear, and the
-	// message stays until it's dismissed, which is a second tap. Only that failure passes here. Once
-	// the app is fixed this turns red: replace the `expect` with `await undoWithOneTap(setupBefore)`,
-	// and rename the test.
-	test('KNOWN FAILURE: takes more than one tap to undo right after accepting it', async () => {
+	test('is undone with one tap right after accepting it', async () => {
 		const setupBefore = await acceptChange();
-		await expect(undoWithOneTap(setupBefore)).rejects.toThrow(
-			`"Accepted. Your setup is updated." covers ${RESTORE_BUTTON}`
-		);
+		await undoWithOneTap(setupBefore);
+	});
+
+	test('stays live, and the page says so, when the undo fails', async () => {
+		await acceptChange();
+		const accepted = await agent.currentSetup();
+		await person.loseRestores();
+		await person.undoLastChange();
+		await person.sees("Couldn't save. Check your connection and try again.");
+		expect(await agent.currentSetup()).toEqual(accepted);
 	});
 });

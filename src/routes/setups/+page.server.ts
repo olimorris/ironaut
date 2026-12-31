@@ -144,7 +144,11 @@ export const actions: Actions = {
 				"Your setup or Ironaut's setup format has changed since this was proposed, so nothing was changed. You can reject it.";
 			return fail(409, { problem });
 		}
-		return { done: 'Accepted. Your setup is updated.' };
+		return {
+			done: 'Accepted. Your setup is updated.',
+			// What to restore to undo this. Each change adds one revision.
+			undoRevision: result.current.revision - 1
+		};
 	},
 
 	async reject(event) {

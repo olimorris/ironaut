@@ -1,0 +1,26 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { endAllSessions } from '#lib/server/auth/sessions.ts';
+import { getDb } from '#lib/server/db/index.ts';
+import { setWeightUnit, weightUnit } from '#lib/server/weight/unit.ts';
+import { WEIGHT_UNITS } from '#lib/weight.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+// `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
+
+export const load: PageServerLoad = ({ locals }) => ({
+	weightUnit: weightUnit(getDb(), locals.user!.id)
+});
+
+export const actions: Actions = {
+	async weightUnit({ request, locals }) {
+		const value = (await request.formData()).get('weightUnit');
+		const unit = WEIGHT_UNITS.find((unit) => unit === value);
+		if (!unit) return fail(400);
+		setWeightUnit(getDb(), locals.user!.id, unit);
+	},
+
+	signOutEverywhere({ cookies, locals }) {
+		endAllSessions(getDb(), cookies, locals.user!.id);
+		redirect(303, '/sign-in');
+	}
+};

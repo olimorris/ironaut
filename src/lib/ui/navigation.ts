@@ -14,7 +14,8 @@ export interface NavLink {
  */
 export const navLinks: NavLink[] = [
 	{ href: '/', label: 'Today', icon: 'today' },
-	{ href: '/exercises', label: 'Exercises', icon: 'search' }
+	{ href: '/exercises', label: 'Exercises', icon: 'search' },
+	{ href: '/settings', label: 'Settings', icon: 'settings' }
 ];
 
 /** Pages with no navigation in any layout. To hide it on a page, add the page's route ID here. */

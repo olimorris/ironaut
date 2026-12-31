@@ -1,0 +1,80 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import AppearanceSwitch from '#lib/ui/AppearanceSwitch.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import ListRow from '#lib/ui/ListRow.svelte';
+	import Message, { type Shown } from '#lib/ui/Message.svelte';
+	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
+	import { WEIGHT_UNITS } from '#lib/weight.ts';
+
+	let { data } = $props();
+
+	let weightUnitForm: HTMLFormElement;
+	let weightUnit = $derived(data.weightUnit);
+	let message = $state.raw<Shown | null>(null);
+
+	const [kg, lb] = WEIGHT_UNITS.map((unit) => ({ value: unit, label: unit }));
+
+	const saveWeightUnit = enhance(() => {
+		message = null;
+		return async ({ result, update }) => {
+			if (result.type === 'success' || result.type === 'redirect') {
+				return update({ reset: false });
+			}
+			weightUnit = data.weightUnit;
+			message = {
+				text: "The weight unit wasn't saved. Check your connection, then try again.",
+				problem: true
+			};
+		};
+	});
+</script>
+
+<svelte:head>
+	<title>Settings - Ironaut</title>
+</svelte:head>
+
+<PageHeader title="Settings" />
+
+<section>
+	<h2>Weight unit</h2>
+	<form method="POST" action="?/weightUnit" bind:this={weightUnitForm} {@attach saveWeightUnit}>
+		<Switch
+			label="Weight unit"
+			name="weightUnit"
+			options={[kg, lb]}
+			bind:value={weightUnit}
+			onchange={() => weightUnitForm.requestSubmit()}
+		/>
+	</form>
+</section>
+
+<section>
+	<h2>Appearance</h2>
+	<AppearanceSwitch />
+</section>
+
+<Card rows>
+	<ListRow title="Change password" href="/settings/password" />
+</Card>
+
+<!-- A full page load, so that nothing of theirs stays in the browser's memory. -->
+<form class="sign-out" method="POST" action="?/signOutEverywhere">
+	<Button type="submit" variant="outlined">Sign out of all devices</Button>
+</form>
+
+<Message {message} ondismiss={() => (message = null)} />
+
+<style>
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: var(--gap-cards);
+	}
+
+	.sign-out {
+		display: grid;
+	}
+</style>

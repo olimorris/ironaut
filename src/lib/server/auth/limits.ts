@@ -1,6 +1,6 @@
 import { and, eq, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
-import { signInLimits } from '../db/schema.ts';
+import { knownDevices, signInLimits, users } from '../db/schema.ts';
 import { sha256 } from './tokens.ts';
 
 const SECOND = 1000;
@@ -103,6 +103,23 @@ export function startGuess(db: Db, limits: Limit[]): { wait: number } | Guess {
 		},
 		{ behavior: 'immediate' }
 	);
+}
+
+/** Forgets the wrong guesses at an account, including those from its known devices. */
+export function clearAccountLimits(db: Db, user: typeof users.$inferSelect) {
+	const logins = user.email === null ? [user.usernameKey] : [user.usernameKey, user.email];
+	const devices = db
+		.select({ id: knownDevices.tokenHash })
+		.from(knownDevices)
+		.where(eq(knownDevices.userId, user.id))
+		.all();
+	const limits = [
+		...logins.map(accountLimit),
+		...devices.map(({ id }) => deviceLimit(id, user.id))
+	];
+	for (const { key } of limits) {
+		db.delete(signInLimits).where(eq(signInLimits.key, key)).run();
+	}
 }
 
 /** How to tell someone about a wait, given in milliseconds. */

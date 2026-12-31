@@ -61,6 +61,12 @@ export function signedInUser(db: Db, cookies: Cookies): App.Locals['user'] {
 	return found.user;
 }
 
+/** How this device's session is stored, or undefined if it has none. */
+export function sessionHash(cookies: Cookies) {
+	const token = readCookie(cookies, 'session');
+	return token ? sha256(token) : undefined;
+}
+
 /** Signs this device out. */
 export function endSession(db: Db, cookies: Cookies) {
 	const token = readCookie(cookies, 'session');
@@ -68,6 +74,12 @@ export function endSession(db: Db, cookies: Cookies) {
 	db.delete(sessions)
 		.where(eq(sessions.tokenHash, sha256(token)))
 		.run();
+	deleteCookie(cookies, 'session');
+}
+
+/** Signs a person out on every device, this one included. */
+export function endAllSessions(db: Db, cookies: Cookies, userId: number) {
+	db.delete(sessions).where(eq(sessions.userId, userId)).run();
 	deleteCookie(cookies, 'session');
 }
 

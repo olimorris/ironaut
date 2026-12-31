@@ -1,4 +1,10 @@
-import type { DeviceSession, WorkoutStorage } from './storage.ts';
+import {
+	isUndone,
+	type DeviceSession,
+	type DeviceSet,
+	type UndoneSet,
+	type WorkoutStorage
+} from './storage.ts';
 
 type Fetch = typeof globalThis.fetch;
 
@@ -34,11 +40,11 @@ export async function sendWaitingSets(storage: WorkoutStorage, fetch: Fetch = gl
 
 async function sendSession(
 	storage: WorkoutStorage,
-	{ session, isConfirmed, sets }: DeviceSession,
+	{ session, isConfirmed, sets, undoneSets }: DeviceSession,
 	fetch: Fetch
 ) {
-	const waitingSets = sets.filter((set) => !set.isConfirmed);
-	if (waitingSets.length === 0) return;
+	const waiting = [...sets, ...undoneSets].filter((entry) => !entry.isConfirmed);
+	if (waiting.length === 0) return;
 
 	const post = (path: string, body: unknown) => postAs(storage.accountId, path, body, fetch);
 	const postSession = async () => {
@@ -48,14 +54,22 @@ async function sendSession(
 	};
 
 	if (!isConfirmed && !(await postSession())) return;
-	for (const { set } of waitingSets) {
-		let response = await post('/api/v1/sets', set);
+	for (const entry of waiting) {
+		const { path, body } = requestFor(entry);
+		let response = await post(path, body);
 		// The server no longer has the session, such as after a backup was restored.
 		if (response.status === 409 && (await postSession())) {
-			response = await post('/api/v1/sets', set);
+			response = await post(path, body);
 		}
-		if (response.ok) storage.saveSet(set, { isConfirmed: true });
+		if (response.ok) storage.confirmSent(entry);
 	}
+}
+
+/** The server takes a removal whether or not the set has arrived, and in either order. */
+function requestFor(entry: DeviceSet | UndoneSet): { path: string; body: unknown } {
+	if (!isUndone(entry)) return { path: '/api/v1/sets', body: entry.set };
+	const body = { ...entry.removal, isRemoved: true, set: entry.set };
+	return { path: '/api/v1/sets/edits', body };
 }
 
 /**

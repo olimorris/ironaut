@@ -7,7 +7,6 @@ import {
 	nextWeightUp,
 	type Equipment
 } from '#lib/equipment/index.ts';
-import type { EquipmentType } from '#lib/exercises/index.ts';
 import {
 	readWorkoutSet,
 	toPastSessions,
@@ -15,6 +14,7 @@ import {
 	type WorkoutSet
 } from '#lib/history/index.ts';
 import { nextTarget } from '#lib/rules/index.ts';
+import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import { parseNumber } from '#lib/ui/number.ts';
 import { fillMessage } from '#lib/voice/index.ts';
 import { workOutWarmupSets } from '#lib/warmups/index.ts';
@@ -27,12 +27,13 @@ import {
 } from './components/index.ts';
 import { pickEquipment } from './equipment.ts';
 import { mergeHistory } from './merge-history.ts';
-import { exercisesOf, findCurrentSet } from './progress.ts';
+import { countSetsLeft, exercisesOf, findCurrentSet } from './progress.ts';
 import type { EnteredSet, WorkoutInProgress, WorkoutStorage } from './storage.ts';
 
 export interface WorkoutData {
 	weightUnit: WeightUnit;
-	exercises: readonly { id: string; name: string; equipment: EquipmentType }[];
+	/** Hidden ones too, because the setup and history can use them. */
+	exercises: readonly PickableExercise[];
 	equipment: readonly Equipment[];
 	/** Everything the server has, oldest first. */
 	history: readonly SessionWithSets[];
@@ -51,30 +52,36 @@ export class ActiveWorkout {
 
 	#workout: WorkoutInProgress = $state.raw()!;
 	#savedSets: readonly WorkoutSet[] = $state.raw([]);
-	#isEndedElsewhere = $state(false);
+	/** Finished early, or in another tab. */
+	#isEnded = $state(false);
 	/** Why the set or starting weight couldn't be used. */
 	problem = $state<string | null>(null);
 	unsentSetCount = $state(0);
 
+	readonly loggedSetCount = $derived.by(() => this.#savedSets.length);
+	readonly setsLeft = $derived.by(() => countSetsLeft(this.#workout, this.#savedSets));
+
 	/** Null once every programmed set is done. */
 	readonly currentSet = $derived.by(() => findCurrentSet(this.#workout, this.#savedSets));
-	readonly isFinished = $derived.by(() => this.#isEndedElsewhere || this.currentSet === null);
+	readonly isFinished = $derived.by(() => this.#isEnded || this.currentSet === null);
 
 	/** Sessions before this one, with those that are only on the device, oldest first. */
 	#pastSessions: readonly SessionWithSets[] = $state.raw([]);
 
 	/** Includes this workout's sets, so an exercise stays on the equipment it was started with. */
 	readonly #equipment = $derived.by(() => {
-		const id = this.#exerciseId;
-		const type = this.#data.exercises.find((exercise) => exercise.id === id)?.equipment;
+		const id = this.exerciseId;
+		const type = this.#equipmentType;
 		const thisSession = { ...this.#workout.session, sets: [...this.#savedSets] };
-		return pickEquipment({ id, equipment: type }, this.#data.equipment, [
-			...this.#pastSessions,
-			thisSession
-		]);
+		return pickEquipment(
+			{ id, equipment: type },
+			this.#data.equipment,
+			[...this.#pastSessions, thisSession],
+			this.#workout.pickedEquipmentIds[id]
+		);
 	});
 
-	readonly #startingWeightKey = $derived.by(() => `${this.#exerciseId} ${this.#equipment.id}`);
+	readonly #startingWeightKey = $derived.by(() => `${this.exerciseId} ${this.#equipment.id}`);
 
 	readonly #target: Target | null = $derived.by(() => {
 		if (!this.currentSet) return null;
@@ -97,6 +104,13 @@ export class ActiveWorkout {
 		() => this.currentSet !== null && this.#target === null
 	);
 
+	/** The last set done here with the same exercise and equipment. A swap or new equipment has none. */
+	readonly #previousSet = $derived.by(() =>
+		this.#savedSets.findLast(
+			(set) => set.position === this.currentSet?.position && this.#isSameLift(set)
+		)
+	);
+
 	/** What's entered for this set, or what it starts at until something is. */
 	readonly #entered: EnteredSet = $derived.by(() => {
 		const position = this.currentSet?.position ?? 0;
@@ -104,11 +118,10 @@ export class ActiveWorkout {
 		const { enteredSet, setup } = this.#workout;
 		if (enteredSet?.position === position && enteredSet.setNumber === setNumber) return enteredSet;
 
-		const previousSet = this.#savedSets.findLast((set) => set.position === position);
 		return {
 			position,
 			setNumber,
-			weightKg: previousSet?.weightKg ?? this.#target?.weightKg ?? null,
+			weightKg: this.#previousSet?.weightKg ?? this.#target?.weightKg ?? null,
 			fullReps: startingReps(setup.screens.workout, this.#target?.aimReps ?? null),
 			partialReps: 0,
 			restPauseReps: 0
@@ -116,10 +129,8 @@ export class ActiveWorkout {
 	});
 
 	readonly #previousSessions: PreviousSession[] = $derived.by(() => {
-		const isSameLift = (set: WorkoutSet) =>
-			!set.isWarmup && set.exercise === this.#exerciseId && set.equipment === this.#equipment.id;
 		return this.#pastSessions
-			.map(({ date, sets }) => ({ date, sets: sets.filter(isSameLift) }))
+			.map(({ date, sets }) => ({ date, sets: sets.filter(this.#isSameLift) }))
 			.filter(({ sets }) => sets.length > 0)
 			.reverse()
 			.map(({ date, sets }) => ({
@@ -203,7 +214,31 @@ export class ActiveWorkout {
 	}
 
 	get exerciseName(): string {
-		return this.#nameOf(this.#exerciseId);
+		return this.#nameOf(this.exerciseId);
+	}
+
+	get exerciseId(): string {
+		return this.currentSet?.exercise.exercise ?? '';
+	}
+
+	get equipmentId(): string {
+		return this.#equipment.id;
+	}
+
+	/** Null when the person has no equipment of the exercise's type, and hasn't picked any. */
+	get equipmentName(): string | null {
+		return this.#data.equipment.find(({ id }) => id === this.#equipment.id)?.name ?? null;
+	}
+
+	/** All of the person's equipment, with the exercise's own type first. */
+	get equipmentChoices(): Equipment[] {
+		const isOwnType = ({ type }: Equipment) => type === this.#equipmentType;
+		const { equipment } = this.#data;
+		return [...equipment.filter(isOwnType), ...equipment.filter((piece) => !isOwnType(piece))];
+	}
+
+	get exercisesToSwapTo(): PickableExercise[] {
+		return this.#data.exercises.filter(({ id }) => id !== this.exerciseId);
 	}
 
 	get screen() {
@@ -237,6 +272,69 @@ export class ActiveWorkout {
 		this.#keep({ startingWeightsKg, typedStartingWeight: null });
 	}
 
+	/** Takes back the last set, and returns to it with what was logged filled in. */
+	undoLastSet() {
+		const set = this.#savedSets.at(-1);
+		if (!set || this.isFinished) return;
+		try {
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
+			this.#storage.undoSet(set, new Date());
+		} catch (error) {
+			console.error("Couldn't undo the set on this device", error);
+			this.problem =
+				"This device couldn't undo the set. Free up some space on it, then press Undo again.";
+			return;
+		}
+		this.problem = null;
+		this.#readSavedSets();
+
+		const { exercise, equipment, position, weightKg, fullReps, partialReps, restPauseReps } = set;
+		const { swappedInExerciseIds, pickedEquipmentIds } = this.#workout;
+		const setsStillDone = this.#savedSets.filter((saved) => saved.position === position);
+		this.#keep({
+			// The exercise or equipment may have been changed since the set was done.
+			swappedInExerciseIds: { ...swappedInExerciseIds, [position]: exercise },
+			pickedEquipmentIds: { ...pickedEquipmentIds, [exercise]: equipment },
+			enteredSet: {
+				position,
+				setNumber: setsStillDone.length + 1,
+				weightKg,
+				fullReps,
+				partialReps,
+				restPauseReps
+			}
+		});
+		this.#sendWaitingSets();
+	}
+
+	/** Replaces the current exercise for the sets that are left, in this workout only. */
+	swapExercise(exerciseId: string) {
+		if (!this.currentSet || exerciseId === this.exerciseId) return;
+		const { position } = this.currentSet;
+		this.problem = null;
+		this.#keep({
+			swappedInExerciseIds: { ...this.#workout.swappedInExerciseIds, [position]: exerciseId },
+			enteredSet: null
+		});
+	}
+
+	/** Uses this equipment for the current exercise, for the rest of the workout. */
+	useEquipment(equipmentId: string) {
+		if (!this.currentSet || equipmentId === this.#equipment.id) return;
+		this.problem = null;
+		this.#keep({
+			pickedEquipmentIds: { ...this.#workout.pickedEquipmentIds, [this.exerciseId]: equipmentId },
+			enteredSet: null
+		});
+	}
+
+	/** Ends the workout with sets left. Every set that was logged is kept. */
+	finishEarly() {
+		this.#storage.endWorkout();
+		this.#isEnded = true;
+		this.#sendWaitingSets();
+	}
+
 	/** Reads the device again, because a set was confirmed or another tab changed the workout. */
 	refresh() {
 		const stored = this.#storage.readWorkout();
@@ -244,12 +342,15 @@ export class ActiveWorkout {
 		if (isThisWorkout) this.#workout = stored;
 		this.#readSavedSets();
 		// This tab only ends a workout once its sets are done.
-		if (!isThisWorkout && this.currentSet !== null) this.#isEndedElsewhere = true;
+		if (!isThisWorkout && this.currentSet !== null) this.#isEnded = true;
 	}
 
-	get #exerciseId(): string {
-		return this.currentSet?.exercise.exercise ?? '';
+	get #equipmentType() {
+		return this.#data.exercises.find(({ id }) => id === this.exerciseId)?.equipment;
 	}
+
+	#isSameLift = (set: WorkoutSet) =>
+		!set.isWarmup && set.exercise === this.exerciseId && set.equipment === this.#equipment.id;
 
 	#saveSet() {
 		if (!this.currentSet || this.needsStartingWeight) return;
@@ -281,7 +382,7 @@ export class ActiveWorkout {
 		}
 
 		try {
-			this.#storage.saveSet(checked.value, { isConfirmed: false });
+			this.#storage.saveSet(checked.value);
 		} catch (error) {
 			console.error("Couldn't save the set on this device", error);
 			this.problem =
@@ -307,9 +408,10 @@ export class ActiveWorkout {
 			.flatMap(({ sets }) => sets)
 			.filter(({ isConfirmed }) => !isConfirmed).length;
 
-		const onDevice = sessions.map(({ session, sets }) => ({
+		const onDevice = sessions.map(({ session, sets, undoneSets }) => ({
 			...session,
-			sets: sets.map(({ set }) => set)
+			sets: sets.map(({ set }) => set),
+			undoneSetIds: undoneSets.map(({ set }) => set.id)
 		}));
 		this.#pastSessions = mergeHistory(this.#data.history, onDevice).filter(
 			(session) => session.id !== id
@@ -349,8 +451,8 @@ export class ActiveWorkout {
 		if (!this.#target) return null;
 		const { voice } = this.#workout.setup;
 		const { flag, weightKg, aimReps } = this.#target;
-		// The flag explains the new target, so it's only news on the first set.
-		const isFirstSet = this.currentSet?.setNumber === 1;
+		// The flag explains the new target, so it's only news on the first set with it.
+		const isFirstSet = this.#previousSet === undefined;
 		const messages = [isFirstSet && flag ? voice[flag] : undefined, voice.beforeSet];
 		const values = { weightKg, aimReps, exercise: this.exerciseName };
 		const filled = messages.flatMap((message) =>

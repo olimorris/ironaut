@@ -37,21 +37,38 @@ export interface WorkoutInProgress {
 	enteredSet: EnteredSet | null;
 	/** When Start was last pressed on each kind of timer, as from `Date.now()`. */
 	timerStartPressedAt: Partial<Record<TimerKind, number>>;
+	/** The exercises swapped in for this workout only, by their place in it, from 1. */
+	swappedInExerciseIds: Record<number, string>;
+	/** The equipment the person picked for an exercise, by exercise ID. */
+	pickedEquipmentIds: Record<string, string>;
 }
 
 export interface DeviceSet {
 	set: WorkoutSet;
-	/** Whether the server has said that it stored the set. */
+	/** Whether the server has said that it stored the set, or its removal if it was undone. */
 	isConfirmed: boolean;
+}
+
+/** A set that was undone. The server may have it, so it's told about the removal. */
+export interface UndoneSet extends DeviceSet {
+	/** The edit that removes it. The ID stays the same however often it's sent. */
+	removal: { id: string; editedAt: string };
 }
 
 export interface DeviceSession {
 	session: WorkoutSession;
 	/** Whether the server has said that it stored the session. */
 	isConfirmed: boolean;
-	/** In the order they were done. */
+	/** In the order they were done, without those undone. */
 	sets: DeviceSet[];
+	undoneSets: UndoneSet[];
 }
+
+export const isUndone = (entry: DeviceSet | UndoneSet): entry is UndoneSet => 'removal' in entry;
+
+/** One started before exercises could be swapped doesn't have the last two fields. */
+type StoredWorkout = Omit<WorkoutInProgress, 'swappedInExerciseIds' | 'pickedEquipmentIds'> &
+	Partial<WorkoutInProgress>;
 
 const listeners = new Set<() => void>();
 
@@ -71,7 +88,10 @@ export class WorkoutStorage {
 		this.#save('last-working-setup', lastWorking);
 	}
 
-	readWorkout = () => this.#read<WorkoutInProgress>('workout-in-progress');
+	readWorkout(): WorkoutInProgress | undefined {
+		const stored = this.#read<StoredWorkout>('workout-in-progress');
+		return stored && { swappedInExerciseIds: {}, pickedEquipmentIds: {}, ...stored };
+	}
 
 	saveWorkout(workout: WorkoutInProgress) {
 		this.#save('workout-in-progress', workout);
@@ -88,29 +108,56 @@ export class WorkoutStorage {
 	}
 
 	/** Each set has its own entry, so two open tabs can't overwrite each other's sets. */
-	saveSet(set: WorkoutSet, { isConfirmed }: { isConfirmed: boolean }) {
-		this.#save(`sets/${set.id}`, { set, isConfirmed });
+	saveSet(set: WorkoutSet) {
+		this.#save(`sets/${set.id}`, { set, isConfirmed: false });
+		announceChange();
+	}
+
+	/**
+	 * Marks the set as undone. It isn't deleted, even if it's not confirmed, because it may have reached
+	 * the server or be on its way there. It goes with its session, because until then an open page can
+	 * have history that still has it.
+	 */
+	undoSet(set: WorkoutSet, undoneAt: Date) {
+		const removal = { id: crypto.randomUUID(), editedAt: undoneAt.toISOString() };
+		this.#save(`sets/${set.id}`, { set, isConfirmed: false, removal });
+		announceChange();
+	}
+
+	/** Marks what was sent as stored on the server, unless the set was undone while it was sending. */
+	confirmSent(sent: DeviceSet | UndoneSet) {
+		const name = `sets/${sent.set.id}`;
+		const current = this.#read<DeviceSet | UndoneSet>(name);
+		if (!current || isUndone(current) !== isUndone(sent)) return;
+		this.#save(name, { ...current, isConfirmed: true });
 		announceChange();
 	}
 
 	/** Every session on the device, in any order. */
 	readSessions(): DeviceSession[] {
-		const sets = this.#readAll<DeviceSet>('sets/').sort((a, b) =>
+		const allSets = this.#readAll<DeviceSet | UndoneSet>('sets/').sort((a, b) =>
 			a.set.completedAt.localeCompare(b.set.completedAt)
 		);
-		return this.#readAll<Omit<DeviceSession, 'sets'>>('sessions/').map((entry) => ({
-			...entry,
-			sets: sets.filter(({ set }) => set.sessionId === entry.session.id)
-		}));
+		return this.#readAll<Pick<DeviceSession, 'session' | 'isConfirmed'>>('sessions/').map(
+			(entry) => {
+				const itsSets = allSets.filter(({ set }) => set.sessionId === entry.session.id);
+				return {
+					...entry,
+					sets: itsSets.filter((set) => !isUndone(set)),
+					undoneSets: itsSets.filter(isUndone)
+				};
+			}
+		);
 	}
 
 	readSets = (sessionId: string): DeviceSet[] =>
 		this.readSessions().find(({ session }) => session.id === sessionId)?.sets ?? [];
 
-	/** Removes a session that the server has all of. One with a set still to send is left alone. */
-	forgetSentSession({ session, isConfirmed, sets }: DeviceSession) {
-		if (!isConfirmed || sets.some((set) => !set.isConfirmed)) return;
-		for (const { set } of sets) localStorage.removeItem(`${this.#prefix}sets/${set.id}`);
+	/** Removes a session that the server has all of. One with anything still to send is left alone. */
+	forgetSentSession({ session, isConfirmed, sets, undoneSets }: DeviceSession) {
+		const allSets = [...sets, ...undoneSets];
+		if (!isConfirmed || allSets.some((set) => !set.isConfirmed)) return;
+		for (const { set } of allSets) localStorage.removeItem(`${this.#prefix}sets/${set.id}`);
 		localStorage.removeItem(`${this.#prefix}sessions/${session.id}`);
 	}
 

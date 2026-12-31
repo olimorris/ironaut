@@ -12,20 +12,22 @@ export interface EquipmentInUse {
 }
 
 /**
- * A setup doesn't name equipment, so this is what the person last used for the exercise, or else
- * their first piece of the right type.
+ * A setup doesn't name equipment, so this is what the person picked in this workout, or else what
+ * they last used for the exercise, or else their first piece of the right type.
  *
  * @param history oldest first
  */
 export function pickEquipment(
 	exercise: { id: string; equipment?: EquipmentType },
 	owned: readonly Equipment[],
-	history: readonly SessionWithSets[]
+	history: readonly SessionWithSets[],
+	pickedId?: string
 ): EquipmentInUse {
 	const lastSet = history
 		.flatMap(({ sets }) => sets)
 		.findLast((set) => set.exercise === exercise.id);
 	const piece =
+		owned.find(({ id }) => id === pickedId) ??
 		owned.find(({ id }) => id === lastSet?.equipment) ??
 		owned.find(({ type }) => type === exercise.equipment);
 	return piece

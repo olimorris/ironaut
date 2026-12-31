@@ -11,8 +11,17 @@ export interface CurrentSet {
 	setNumber: number;
 }
 
-export const exercisesOf = ({ setup, session }: WorkoutInProgress): readonly ExerciseInDay[] =>
-	setup.programme.days[session.setupDay].exercises;
+/**
+ * The day's exercises, with any swaps made for this workout. A swapped-in exercise takes over the
+ * sets, rep range and rules of the one it replaces, and the sets already done there still count.
+ */
+export function exercisesOf(workout: WorkoutInProgress): readonly ExerciseInDay[] {
+	const { setup, session, swappedInExerciseIds } = workout;
+	return setup.programme.days[session.setupDay].exercises.map((programmed, index) => ({
+		...programmed,
+		exercise: swappedInExerciseIds[index + 1] ?? programmed.exercise
+	}));
+}
 
 /**
  * Worked out from the sets saved in the workout, so it's the same after a reload. Null once every
@@ -28,6 +37,12 @@ export function findCurrentSet(
 		if (doneCount < exercise.sets) return { exercise, position, setNumber: doneCount + 1 };
 	}
 	return null;
+}
+
+/** How many programmed sets haven't been done. */
+export function countSetsLeft(workout: WorkoutInProgress, savedSets: readonly WorkoutSet[]) {
+	const programmedCount = exercisesOf(workout).reduce((sum, { sets }) => sum + sets, 0);
+	return programmedCount - savedSets.filter((set) => !set.isWarmup).length;
 }
 
 export const isWorkoutComplete = (workout: WorkoutInProgress, savedSets: readonly WorkoutSet[]) =>

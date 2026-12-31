@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { ActiveWorkout } from '#lib/workout/active-workout.svelte.ts';
 	import { WorkoutScreen } from '#lib/workout/components/index.ts';
+	import WorkoutControls from '#lib/workout/WorkoutControls.svelte';
 	import UnsentSets from '#lib/workout/UnsentSets.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -41,11 +42,12 @@
 				<PageHeader title={workout.exerciseName} />
 				<p>{workout.dayName} · Set {currentSet.setNumber} of {currentSet.exercise.sets}</p>
 			</div>
+			<WorkoutControls {workout} />
 			<UnsentSets count={workout.unsentSetCount} />
 		{/snippet}
 		{#snippet second()}
-			<!-- Drawn afresh only for a new exercise. Between sets, Done keeps the focus. -->
-			{#key currentSet.position}
+			<!-- Drawn afresh only for a new exercise or equipment. Between sets, Done keeps the focus. -->
+			{#key `${currentSet.position} ${workout.exerciseId} ${workout.equipmentId}`}
 				<div {@attach scrollToTop}>
 					{#if workout.needsStartingWeight}
 						<form onsubmit={giveStartingWeight}>

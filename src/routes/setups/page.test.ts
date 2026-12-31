@@ -100,8 +100,10 @@ test('accepting makes a proposal live, and restoring can be undone', async () =>
 	);
 	expect(await hasWaitingMark()).toEqual({ hasWaitingProposal: true });
 
-	await send('accept', { proposalId: String(id) });
+	const accepted = await send('accept', { proposalId: String(id) });
 
+	// The revision that the message's Undo restores.
+	expect(accepted).toMatchObject({ undoRevision: 1 });
 	expect(currentName()).toBe('Heavier');
 	expect(await hasWaitingMark()).toEqual({ hasWaitingProposal: false });
 

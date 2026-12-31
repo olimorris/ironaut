@@ -17,7 +17,7 @@ const WAIT = { timeout: 20_000, interval: 50 };
 const TAPPABLE_WAIT = { timeout: 5_000, interval: 50 };
 
 /** The first one restores the setup from before the last change. */
-export const RESTORE_BUTTON = 'form[action="?/restore"] button';
+const RESTORE_BUTTON = 'form[action="?/restore"] button';
 
 export interface Account {
 	username: string;
@@ -166,6 +166,17 @@ export class Person {
 		const undoInMessage = '[role="status"] ::-p-aria([name="Undo"][role="button"])';
 		const hasUndoInMessage = (await this.page.$(undoInMessage)) !== null;
 		await this.tap(hasUndoInMessage ? undoInMessage : RESTORE_BUTTON);
+	}
+
+	/** From now on, a restore never reaches the server, as if the connection had dropped. */
+	async loseRestores() {
+		// The service worker sends requests itself, where they can't be intercepted.
+		await this.page.setBypassServiceWorker(true);
+		await this.page.setRequestInterception(true);
+		this.page.on('request', (request) => {
+			if (request.url().includes('?/restore')) void request.abort('internetdisconnected');
+			else void request.continue();
+		});
 	}
 
 	/** Starts a workout from Today, and picks a weight for its first exercise, which has no history. */

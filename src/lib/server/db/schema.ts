@@ -165,6 +165,28 @@ export const connectionTokens = sqliteTable(
 	]
 );
 
+/** Keys a person has made for agents that can't sign in, such as Claude Code. Each opens `/mcp`. */
+export const keys = sqliteTable(
+	'keys',
+	{
+		/** Random, but not a secret: it opens nothing. */
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => randomUUID()),
+		userId: userId(),
+		/** What the person called it. */
+		name: text('name').notNull(),
+		/** The key itself is shown once and never stored, so a copy of the database opens nothing. */
+		tokenHash: text('token_hash').notNull().unique(),
+		/** What it's allowed to do, in the same form as a connection's. */
+		scope: text('scope').notNull(),
+		createdAt: createdAt(),
+		/** Null until it's used. */
+		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })
+	},
+	(table) => [index('keys_user').on(table.userId)]
+);
+
 /** Wrong guesses at passwords and codes, counted per account, visitor address or known device. */
 export const signInLimits = sqliteTable('sign_in_limits', {
 	/** A hash, so that what people type into the sign-in form isn't kept. */

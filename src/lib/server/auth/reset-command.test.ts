@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { openDatabase, type Db } from '../db/index.ts';
-import { sessions } from '../db/schema.ts';
+import { connections, keys, sessions } from '../db/schema.ts';
+import { createKey } from '../keys/keys.ts';
+import { startConnection } from '../oauth/connections.ts';
 import { checkPassword } from './sign-in.ts';
 import { addAccount, Device, everyRow, PASSWORD, signedInDevice } from './testing.ts';
 
@@ -76,6 +78,20 @@ test.each(['ANN', 'ann@example.com'])('resets the password of %s', async (login)
 	expect(await check(new Device(), 'ann@example.com', NEW_PASSWORD)).toHaveProperty('user');
 	expect(await check(device, 'ann', NEW_PASSWORD)).toHaveProperty('user');
 	expect(await check(new Device(), 'ben', PASSWORD)).toHaveProperty('user');
+});
+
+test("ends the person's keys and connections, and nobody else's", async () => {
+	const ann = await addAccount(db, 'Ann');
+	const ben = await addAccount(db, 'Ben');
+	for (const { id: userId } of [ann, ann, ben]) {
+		createKey(db, { userId, name: 'Laptop', scope: 'ironaut:read' });
+		startConnection(db, { userId, appId: 'app', appName: 'Claude', scope: 'ironaut:read' });
+	}
+
+	expect(reset('ann', NEW_PASSWORD).status).toBe(0);
+
+	expect(db.select().from(keys).all()).toMatchObject([{ userId: ben.id }]);
+	expect(db.select().from(connections).all()).toMatchObject([{ userId: ben.id }]);
 });
 
 test.each([

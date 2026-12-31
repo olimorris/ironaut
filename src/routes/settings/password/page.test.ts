@@ -14,8 +14,10 @@ import {
 	signedInDevice
 } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
-import { sessions, users } from '#lib/server/db/schema.ts';
+import { connections, keys, sessions, users } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
+import { createKey } from '#lib/server/keys/keys.ts';
+import { startConnection } from '#lib/server/oauth/connections.ts';
 import { actions } from './+page.server.ts';
 import Page from './+page.svelte';
 
@@ -91,6 +93,20 @@ test("this device stays signed in, and only the person's other sessions end", as
 	expect(signedInUser(db, device.cookies)?.id).toBe(ann.id);
 	expect(signedInUser(db, other.cookies)).toBeNull();
 	expect(signedInUser(db, bens.cookies)?.id).toBe(ben.id);
+});
+
+test("it ends the person's keys and connections, and nobody else's", async () => {
+	for (const { id: userId } of [ann, ann, ben]) {
+		createKey(db, { userId, name: 'Laptop', scope: 'ironaut:read' });
+		startConnection(db, { userId, appId: 'app', appName: 'Claude', scope: 'ironaut:read' });
+	}
+
+	await changePassword({ currentPassword: 'wrong' });
+	expect(db.select().from(keys).all()).toHaveLength(3);
+
+	await changePassword();
+	expect(db.select().from(keys).all()).toMatchObject([{ userId: ben.id }]);
+	expect(db.select().from(connections).all()).toMatchObject([{ userId: ben.id }]);
 });
 
 test.each([

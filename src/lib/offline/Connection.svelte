@@ -1,15 +1,15 @@
 <!--
-	Says when there's no connection, and puts things right once it's back. Keeps what a workout needs to
-	be opened offline. In every page.
+	Says when there's no connection, and puts things right once it's back. Refreshes what the device keeps
+	for doing workouts offline. In every page.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import type { WorkoutData } from '#lib/workout/active-workout.svelte.ts';
-	import { WorkoutStorage } from '#lib/workout/storage.ts';
+	import { hasNavigation } from '#lib/ui/navigation.ts';
 	import { askWho } from './ask-who.ts';
 	import { connection, openAgain } from './connection.svelte.ts';
+	import { refreshSavedData } from './refresh.ts';
 
 	/** How often to try the server. */
 	const TRY_EVERY_MS = 5000;
@@ -60,15 +60,24 @@
 		if (!page.error) tryNow();
 	});
 
-	// The page's data is what the workout is drawn from, so it's kept for as long as the workout is.
+	// Runs when the app opens, when the connection returns and whenever a page gets new data, which is
+	// also what happens after something is changed, such as the setup.
 	$effect(() => {
-		if (page.route.id !== '/workout' || page.error) return;
-		const { accountId, weightUnit, exercises, equipment, history } = page.data as WorkoutData & {
-			accountId: number;
-		};
-		const received: WorkoutData = { weightUnit, exercises, equipment, history };
-		new WorkoutStorage(accountId).saveWorkoutData(received);
+		void page.data;
+		refreshIfOnline();
 	});
+
+	function refreshIfOnline() {
+		// Nobody has to be signed in on the pages without navigation.
+		if (connection.isOffline || !hasNavigation(page.route.id)) return;
+		void refreshSavedData();
+	}
+
+	/** A phone can keep the app open in the background for days. */
+	function onVisibilityChange() {
+		tryNow();
+		if (document.visibilityState === 'visible') refreshIfOnline();
+	}
 
 	onMount(() => {
 		if (!navigator.onLine) lostConnection();
@@ -76,7 +85,7 @@
 </script>
 
 <svelte:window onoffline={lostConnection} ononline={() => tryNow()} />
-<svelte:document onvisibilitychange={() => tryNow()} />
+<svelte:document onvisibilitychange={onVisibilityChange} />
 
 <!-- Always here, because screen readers only announce changes to a region they know about. -->
 <div role="status">

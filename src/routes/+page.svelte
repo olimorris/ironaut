@@ -2,7 +2,12 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
-	import { openToday, receiveTodayData, startWorkout, type TodayView } from '#lib/workout/today.ts';
+	import {
+		openToday,
+		receiveTodayData,
+		tryToStartWorkout,
+		type TodayView
+	} from '#lib/workout/today.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Today from '#lib/workout/Today.svelte';
@@ -23,15 +28,8 @@
 	});
 
 	function start(dayKey: string) {
-		try {
-			startWorkout(storage, view!.setupForNewWorkouts, dayKey, new Date());
-		} catch (error) {
-			console.error("Couldn't save the new workout on this device", error);
-			problem =
-				"This device can't save a workout. Free up some space on it, or leave private browsing, then try again.";
-			return;
-		}
-		goto(resolve('/workout'));
+		problem = tryToStartWorkout(storage, view!.setupForNewWorkouts, dayKey, new Date());
+		if (problem === null) goto(resolve('/workout'));
 	}
 </script>
 

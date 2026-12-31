@@ -35,8 +35,13 @@ export interface WorkoutData {
 	/** Hidden ones too, because the setup and history can use them. */
 	exercises: readonly PickableExercise[];
 	equipment: readonly Equipment[];
-	/** Everything the server has, oldest first. */
+	/** From the server, oldest first: all of it, or what the targets need. */
 	history: readonly SessionWithSets[];
+	/**
+	 * The sets that the server had confirmed before the device asked for this. If `history` lacks one,
+	 * it was removed or isn't needed. The page's own data doesn't have this.
+	 */
+	setIdsConfirmedBefore?: readonly string[];
 }
 
 interface Target {
@@ -413,9 +418,11 @@ export class ActiveWorkout {
 			sets: sets.map(({ set }) => set),
 			undoneSetIds: undoneSets.map(({ set }) => set.id)
 		}));
-		this.#pastSessions = mergeHistory(this.#data.history, onDevice).filter(
-			(session) => session.id !== id
-		);
+		this.#pastSessions = mergeHistory(
+			this.#data.history,
+			onDevice,
+			this.#data.setIdsConfirmedBefore
+		).filter((session) => session.id !== id);
 	}
 
 	#enter(change: Partial<EnteredSet>) {

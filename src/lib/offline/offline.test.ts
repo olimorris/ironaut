@@ -38,7 +38,7 @@ test('after one visit, Today opens in the usual layout with the server stopped',
 	await reopen();
 
 	await see("There's no connection.");
-	await see('Starting a workout needs a connection.');
+	await see('Next workout');
 	expect(await heading()).toBe('Today');
 	expect(await page.title()).toBe('Today · Ironaut');
 	const current = await page.$$eval('nav a[aria-current="page"]', (links) =>
@@ -67,8 +67,7 @@ test('every other page is named, says it needs a connection, and can be tried ag
 		'/settings/connections': 'Connections',
 		'/settings/connections/new-key': 'Connections',
 		'/oauth/authorize?client_id=x': 'Connect an app',
-		'/sign-in': 'Sign in',
-		'/workout': 'Workout'
+		'/sign-in': 'Sign in'
 	};
 	for (const [path, title] of Object.entries(titles)) {
 		await open(path);
@@ -77,6 +76,10 @@ test('every other page is named, says it needs a connection, and can be tried ag
 		expect(await text(), path).toContain('Try again');
 		expect(await text(), path).toContain('Go to Today');
 	}
+
+	await open('/workout');
+	await see("There's no workout in progress. Start one from Today.");
+	expect(await heading()).toBe('Workout');
 
 	// From the navigation.
 	await open('/');
@@ -91,7 +94,7 @@ test('every other page is named, says it needs a connection, and can be tried ag
 	}
 	await see('So does signing out.');
 	await pressNamed('Go to Today');
-	await see('Starting a workout needs a connection.');
+	await see('Next workout');
 
 	await open('/settings');
 	await site.set('up');
@@ -114,7 +117,7 @@ test('no answer in 10 seconds counts as offline', async () => {
 	await site.set('silent');
 	const started = Date.now();
 	await reopen();
-	await see('Starting a workout needs a connection.');
+	await see('Next workout');
 	const took = Date.now() - started;
 	expect(took).toBeGreaterThan(9000);
 	expect(took).toBeLessThan(15_000);
@@ -124,7 +127,7 @@ test("a proxy's 502 counts as offline, and Ironaut's own error is shown as it is
 	await use();
 	await site.set(502);
 	await reopen();
-	await see('Starting a workout needs a connection.');
+	await see('Next workout');
 	await press('nav a[href="/history"]');
 	await see('Seeing your past workouts needs a connection.');
 

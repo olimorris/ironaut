@@ -4,7 +4,13 @@ import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
 import type { WorkoutSession } from '#lib/history/index.ts';
 import { isWorkoutComplete } from './progress.ts';
 import { fullDaysBetween, localDate, nextDay } from './rotation.ts';
-import type { SetupRevision, WorkoutInProgress, WorkoutStorage } from './storage.ts';
+import type {
+	DeviceSession,
+	DeviceSet,
+	SetupRevision,
+	WorkoutInProgress,
+	WorkoutStorage
+} from './storage.ts';
 
 export interface TodayData {
 	/** The person's setup as the server sent it, which might be broken. */
@@ -12,6 +18,8 @@ export interface TodayData {
 	exercises: readonly { id: string; name: string }[];
 	/** Every session the server has. One with no sets left doesn't count as a workout. */
 	sessions: readonly (WorkoutSession & { hasSets: boolean })[];
+	/** See `WorkoutData`. */
+	setIdsConfirmedBefore?: readonly string[];
 }
 
 export interface DayChoice {
@@ -42,6 +50,28 @@ export interface TodayView {
 export function receiveTodayData(storage: WorkoutStorage, data: TodayData) {
 	forgetSentWorkouts(storage, data);
 	keepWorkingSetup(storage, data);
+}
+
+/** What to show Today from without a connection. Undefined if nothing has been downloaded. */
+export function savedTodayData(storage: WorkoutStorage): TodayData | undefined {
+	const saved = storage.readSavedData();
+	if (!saved) return undefined;
+	const { exercises, history, setIdsConfirmedBefore, brokenSetupRevision } = saved;
+	return {
+		received: latestSetup(storage.readLastWorkingSetup(), brokenSetupRevision),
+		exercises,
+		sessions: history.map(({ sets, ...session }) => ({ ...session, hasSets: sets.length > 0 })),
+		setIdsConfirmedBefore
+	};
+}
+
+/** A broken setup isn't kept, so null stands in for it. `openToday` then says so and falls back. */
+function latestSetup(
+	lastWorking: SetupRevision | undefined,
+	brokenRevision: number | null
+): TodayData['received'] {
+	if (lastWorking && lastWorking.revision >= (brokenRevision ?? 0)) return lastWorking;
+	return { revision: brokenRevision ?? 1, setup: null };
 }
 
 /** Works out what to show. */
@@ -107,6 +137,17 @@ export function startWorkout(
 	});
 }
 
+/** Starts a workout as `startWorkout` does. Returns why it couldn't, or null if it did. */
+export function tryToStartWorkout(...args: Parameters<typeof startWorkout>): string | null {
+	try {
+		startWorkout(...args);
+		return null;
+	} catch (error) {
+		console.error("Couldn't save the new workout on this device", error);
+		return "This device can't save a workout. Free up some space on it, or leave private browsing, then try again.";
+	}
+}
+
 /** Ends a workout whose last set was saved just before the page closed. */
 function readUnfinishedWorkout(storage: WorkoutStorage): WorkoutInProgress | undefined {
 	const workout = storage.readWorkout();
@@ -117,19 +158,38 @@ function readUnfinishedWorkout(storage: WorkoutStorage): WorkoutInProgress | und
 	return undefined;
 }
 
-/** Once the server's history has a finished workout, the device's copy isn't needed. */
+/**
+ * Once the server's history has a finished workout, the device's own record of it isn't needed. It
+ * stays until the saved data takes it into account too, or it would be missing offline.
+ */
 function forgetSentWorkouts(storage: WorkoutStorage, { sessions }: TodayData) {
 	const workout = readUnfinishedWorkout(storage);
 	const receivedIds = new Set(sessions.map(({ id }) => id));
 	for (const entry of storage.readSessions()) {
 		const { id } = entry.session;
-		if (receivedIds.has(id) && id !== workout?.session.id) storage.forgetSentSession(entry);
+		const isFinished = id !== workout?.session.id;
+		if (receivedIds.has(id) && isFinished && isInSavedData(entry, storage)) {
+			storage.forgetSentSession(entry);
+		}
 	}
 }
 
-function validateReceived({ received, exercises }: TodayData) {
-	return validateSetup(received.setup, new Set(exercises.map(({ id }) => id)));
+/** Also true if nothing has been downloaded yet, because the first download will have it. */
+function isInSavedData({ sets, undoneSets }: DeviceSession, storage: WorkoutStorage): boolean {
+	const saved = storage.readSavedData();
+	if (!saved) return true;
+	const knownIds = new Set([
+		...saved.setIdsConfirmedBefore,
+		...saved.history.flatMap((session) => session.sets.map(({ id }) => id))
+	]);
+	return [...sets, ...undoneSets].every(({ set }) => knownIds.has(set.id));
 }
+
+const validateReceived = ({ received, exercises }: TodayData) =>
+	validateWith(exercises, received.setup);
+
+const validateWith = (exercises: readonly { id: string }[], setup: unknown) =>
+	validateSetup(setup, new Set(exercises.map(({ id }) => id)));
 
 /** Keeps the setup that arrived if it works, unless another tab has already kept a newer one. */
 function keepWorkingSetup(storage: WorkoutStorage, data: TodayData) {
@@ -137,6 +197,10 @@ function keepWorkingSetup(storage: WorkoutStorage, data: TodayData) {
 	const validation = validateReceived(data);
 	const kept = storage.readLastWorkingSetup();
 	if (!validation.ok || (kept && kept.revision > revision)) return;
+	// Offline it's checked against the saved exercises. If it uses one that isn't there yet, the next
+	// refresh brings both, and until then the setup that's kept is the one that works.
+	const saved = storage.readSavedData();
+	if (saved && !validateWith(saved.exercises, validation.setup).ok) return;
 	try {
 		storage.saveLastWorkingSetup({ revision, setup: validation.setup });
 	} catch (error) {
@@ -158,8 +222,7 @@ function chooseSetup(
 
 	const lastWorking = storage.readLastWorkingSetup();
 	// It can have stopped working since, such as when an update changes the setup format.
-	const exerciseIds = new Set(data.exercises.map(({ id }) => id));
-	const stillWorks = lastWorking && validateSetup(lastWorking.setup, exerciseIds).ok;
+	const stillWorks = lastWorking && validateWith(data.exercises, lastWorking.setup).ok;
 	// The server stores the default setup as everyone's revision 1 (docs/adr/0014).
 	const setupInUse = stillWorks ? lastWorking : { revision: 1, setup: defaultSetup };
 	return { setupInUse, isReceivedSetupBroken: true };
@@ -171,7 +234,10 @@ function chooseSetup(
  * removed those whose sets were all sent, which may since have been removed in History. One whose
  * sets were all undone doesn't count, even if the server hasn't been told.
  */
-function pastSessions(storage: WorkoutStorage, { sessions }: TodayData): WorkoutSession[] {
+function pastSessions(
+	storage: WorkoutStorage,
+	{ sessions, setIdsConfirmedBefore = [] }: TodayData
+): WorkoutSession[] {
 	const onDevice = storage.readSessions();
 	const undoneSessionIds = new Set(
 		onDevice
@@ -180,8 +246,9 @@ function pastSessions(storage: WorkoutStorage, { sessions }: TodayData): Workout
 	);
 	const onServer = sessions.filter(({ id, hasSets }) => hasSets && !undoneSessionIds.has(id));
 	const countedIds = new Set(onServer.map(({ id }) => id));
+	const isNewSinceDownload = ({ set }: DeviceSet) => !setIdsConfirmedBefore.includes(set.id);
 	const onlyOnDevice = onDevice
-		.filter(({ session, sets }) => sets.length > 0 && !countedIds.has(session.id))
+		.filter(({ session, sets }) => sets.some(isNewSinceDownload) && !countedIds.has(session.id))
 		.map(({ session }) => session);
 	return [...onServer, ...onlyOnDevice].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }

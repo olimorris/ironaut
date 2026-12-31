@@ -31,6 +31,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@types/better-sqlite3": "^9.6.0",
 		"@types/node": "^24",
+		"ajv": "^8.21.0",
 		"drizzle-kit": "^0.31.11",
 		"eslint": "^10.17.0",
 		"eslint-config-prettier": "^10.2.0",
@@ -47,6 +48,7 @@
 	},
 	"dependencies": {
 		"better-sqlite3": "^13.2.0",
-		"drizzle-orm": "^0.45.4"
+		"drizzle-orm": "^0.45.4",
+		"zod": "^4.6.7"
 	}
 }

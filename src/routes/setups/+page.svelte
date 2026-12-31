@@ -9,6 +9,7 @@
 	import TwoPanes from '#lib/ui/TwoPanes.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import ChangeList from './ChangeList.svelte';
+	import ProposalPreview from './ProposalPreview.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -78,6 +79,9 @@
 						<ChangeList changes={proposal.changes} />
 					{:else}
 						<p>Nothing would change.</p>
+					{/if}
+					{#if proposal.preview}
+						<ProposalPreview preview={proposal.preview} unit={data.unit} />
 					{/if}
 					<div class="decisions">
 						{#if !proposal.isOutOfDate}

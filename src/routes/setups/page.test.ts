@@ -6,6 +6,9 @@ import { addAccount, Device } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { setupProposals, setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
+import { listEquipment } from '#lib/server/equipment/index.ts';
+import { addSession, addSet } from '#lib/server/history/index.ts';
+import * as previews from '#lib/server/preview/index.ts';
 import { currentRevision, proposeSetup } from '#lib/server/setups/index.ts';
 import { defaultSetup } from '#lib/setup/built-in/default.ts';
 import type { Setup } from '#lib/setup/index.ts';
@@ -218,4 +221,101 @@ test("shows a proposal's words as text, never as HTML", async () => {
 
 	expect(body).toContain('&lt;img src=x');
 	expect(body).not.toContain('<img');
+});
+
+/** Proposes the default setup after `edit` has changed it. */
+function proposeEdited(edit: (setup: Setup) => void) {
+	const setup = structuredClone(defaultSetup);
+	edit(setup);
+	const { revision: baseRevision } = currentRevision(db, userId);
+	const result = proposeSetup(db, userId, { setup, baseRevision });
+	if (!('proposal' in result)) throw new Error('The test proposal was refused');
+	return result.proposal.id;
+}
+
+const firstPreview = async () => (await pageData()).waitingProposals[0].preview;
+
+/** A push day of three sets of bench press on a day of December 2026. */
+function logBench(day: number, fullReps: number) {
+	const date = `2026-12-0${day}`;
+	const startedAt = `${date}T10:00:00.000Z`;
+	const sessionId = `session-${day}`;
+	addSession(db, userId, { id: sessionId, date, startedAt, setupDay: 'push' });
+	const equipment = listEquipment(db, userId).find(({ type }) => type === 'barbell')!.id;
+	for (const number of [1, 2, 3]) {
+		addSet(db, userId, {
+			id: `set-${day}-${number}`,
+			sessionId,
+			exercise: 'barbell-bench-press',
+			equipment,
+			position: 1,
+			weightKg: 80,
+			fullReps,
+			partialReps: 0,
+			restPauseReps: 0,
+			isWarmup: false,
+			reachedFailure: false,
+			setupRevision: 1,
+			completedAt: startedAt
+		});
+	}
+}
+
+test('a change to the rules shows the replay, with built-in exercises named', async () => {
+	logBench(1, 10);
+	logBench(8, 6);
+	proposeEdited((setup) => {
+		setup.programme.days.push.exercises[0].repRange = [6, 12];
+	});
+
+	expect(await firstPreview()).toMatchObject({ screen: null });
+	const body = renderPage(await pageData());
+	expect(body).toContain('What it would have done');
+	expect(body).toContain('Barbell Bench Press on 8 Dec 2026: this would have');
+	expect(body).not.toContain('barbell-bench-press on');
+	expect(body).not.toContain('Workout screen</h3>');
+});
+
+test('a change to the workout screen shows both layouts, out of reach', async () => {
+	proposeEdited((setup) => {
+		setup.screens.workout = setup.screens.workout.filter(
+			({ component }) => component !== 'up-next'
+		);
+	});
+
+	expect(await firstPreview()).toMatchObject({ replay: null });
+	const body = renderPage(await pageData());
+	expect(body.match(/class="picture[^"]*" inert="" aria-hidden="true"/g)).toHaveLength(2);
+	// Only the current layout still shows the next exercise.
+	expect(body.match(/Up next/g)).toHaveLength(1);
+	expect(body).not.toContain('What it would have done');
+});
+
+test('a change to neither shows no preview', async () => {
+	proposeEdited((setup) => {
+		setup.name = 'Renamed';
+		setup.programme.days.push.name = 'Chest';
+	});
+
+	expect(await firstPreview()).toEqual({ replay: null, screen: null });
+});
+
+test('says when the replay fails, and the change can still be accepted', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	const replay = vi.spyOn(previews, 'replayProposal').mockImplementation(() => {
+		throw new Error('Broken replay');
+	});
+	const id = proposeEdited((setup) => {
+		setup.name = 'Heavier';
+		setup.programme.days.push.exercises[0].sets = 5;
+	});
+
+	const body = renderPage(await pageData());
+
+	expect(body).toContain("The preview couldn't be worked out");
+	expect(body).toContain('?/accept');
+	expect(body).toContain('?/reject');
+	await send('accept', { proposalId: String(id) });
+	expect(currentName()).toBe('Heavier');
+	replay.mockRestore();
 });

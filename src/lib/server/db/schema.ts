@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import {
 	check,
+	foreignKey,
 	index,
 	integer,
 	primaryKey,
+	real,
 	sqliteTable,
 	text,
 	unique
@@ -170,5 +172,60 @@ export const setupProposals = sqliteTable(
 	(table) => [
 		index('setup_proposals_user').on(table.userId),
 		check('setup_proposals_status', sql`${table.status} in ('waiting', 'approved', 'rejected')`)
+	]
+);
+
+// History. Only `src/lib/server/history/` reads and writes these two tables. Exercises, equipment
+// and setup revisions are plain values with no foreign keys, so that changing or deleting one never
+// changes history.
+
+/** Workouts people did. Not to be confused with `sessions`, which holds who's signed in. */
+export const workoutSessions = sqliteTable(
+	'workout_sessions',
+	{
+		userId: userId(),
+		/** A UUID made on the device. Only unique for its person, so no one can block another's. */
+		id: text('id').notNull(),
+		/** The calendar date where the person was, as YYYY-MM-DD. */
+		date: text('date').notNull(),
+		startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
+		/** The day's key in the setup, such as `push`. */
+		setupDay: text('setup_day').notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.id] }),
+		index('workout_sessions_user_date').on(table.userId, table.date)
+	]
+);
+
+export const workoutSets = sqliteTable(
+	'workout_sets',
+	{
+		userId: userId(),
+		/** A UUID made on the device, like a session's. */
+		id: text('id').notNull(),
+		sessionId: text('session_id').notNull(),
+		exercise: text('exercise').notNull(),
+		equipment: text('equipment').notNull(),
+		/** The exercise's place in the workout, from 1. All sets of one exercise there share it. */
+		position: integer('position').notNull(),
+		weightKg: real('weight_kg').notNull(),
+		fullReps: integer('full_reps').notNull(),
+		partialReps: integer('partial_reps').notNull(),
+		restPauseReps: integer('rest_pause_reps').notNull(),
+		isWarmup: integer('is_warmup', { mode: 'boolean' }).notNull(),
+		reachedFailure: integer('reached_failure', { mode: 'boolean' }).notNull(),
+		setupRevision: integer('setup_revision').notNull(),
+		completedAt: integer('completed_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.id] }),
+		// Includes the person, so a set can't belong to someone else's session.
+		foreignKey({
+			columns: [table.userId, table.sessionId],
+			foreignColumns: [workoutSessions.userId, workoutSessions.id]
+		}).onDelete('cascade'),
+		index('workout_sets_user_session').on(table.userId, table.sessionId),
+		index('workout_sets_user_exercise').on(table.userId, table.exercise)
 	]
 );

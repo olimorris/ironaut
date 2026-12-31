@@ -1,4 +1,3 @@
-import { isHttpError } from '@sveltejs/kit';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Equipment } from '#lib/equipment/index.ts';
 import type { Db } from '#lib/server/db/index.ts';
@@ -44,14 +43,9 @@ async function send(
 		body: typeof body === 'string' ? body : JSON.stringify(body)
 	});
 	const locals = { user: userId === null ? null : { id: userId } };
-	try {
-		const response = (await handler({ locals, request, params: { id } } as never)) as Response;
-		const reply = response.status === 204 ? null : await response.json();
-		return { status: response.status, reply };
-	} catch (thrown) {
-		if (!isHttpError(thrown)) throw thrown;
-		return { status: thrown.status, reply: thrown.body };
-	}
+	const response = (await handler({ locals, request, params: { id } } as never)) as Response;
+	const reply = response.status === 204 ? null : await response.json();
+	return { status: response.status, reply };
 }
 
 const list = async (userId: number) => (await send(GET, userId)).reply.equipment as Equipment[];
@@ -93,16 +87,20 @@ test('bad input gets a 400 that names the field', async () => {
 });
 
 test('a body that is not sent as JSON is refused', async () => {
-	const reply = await send(POST, ann, { body: bar, contentType: 'text/plain' });
+	const refused = { status: 415, reply: { message: 'Send the body as application/json.' } };
+	const contentType = 'text/plain';
 
-	expect(reply.status).toBe(415);
+	expect(await send(POST, ann, { body: bar, contentType })).toEqual(refused);
+	expect(await send(PATCH, ann, { id: 'x', body: bar, contentType })).toEqual(refused);
 });
 
 test("another person's equipment is not found", async () => {
 	const [{ id }] = await list(ann);
 
-	expect((await send(PATCH, ben, { id, body: { name: 'Mine' } })).status).toBe(404);
-	expect((await send(DELETE, ben, { id })).status).toBe(404);
+	const notFound = { status: 404, reply: { message: 'No such equipment' } };
+
+	expect(await send(PATCH, ben, { id, body: { name: 'Mine' } })).toEqual(notFound);
+	expect(await send(DELETE, ben, { id })).toEqual(notFound);
 });
 
 test.each([
@@ -111,5 +109,8 @@ test.each([
 	['PATCH', PATCH],
 	['DELETE', DELETE]
 ])('%s needs sign-in', async (_, handler) => {
-	expect((await send(handler, null, { body: bar, id: 'x' })).status).toBe(401);
+	expect(await send(handler, null, { body: bar, id: 'x' })).toEqual({
+		status: 401,
+		reply: { message: 'Sign in first' }
+	});
 });

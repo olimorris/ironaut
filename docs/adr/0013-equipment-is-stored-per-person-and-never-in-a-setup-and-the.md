@@ -27,6 +27,7 @@ paths: ["src/lib/equipment/**", "src/lib/server/equipment/**", "src/routes/api/*
 - A route only reads and changes the signed-in person's data. Another person's item gets the same 404 as one that doesn't exist
 - Bodies and replies are JSON, and weights are in kg whatever unit the person views. A body without `Content-Type: application/json` gets a 415
 - An error is `{ "message": "..." }`, with a plain message that can be shown to the person. Bad input gets a 400 that also has `field`, the path of what's wrong, such as `weights.stepKg`, or `body` when the body as a whole is unusable. Unknown fields are refused
+- A route returns its errors with `json()` and never throws SvelteKit's `error()`, which sends HTML unless the client asks for JSON. SvelteKit's own replies, to an unknown path, an unsupported method or a crash, can still be HTML or plain text, so clients go by the status first
 - Creating answers 201 with the new item, and removing answers 204
 
 **Versions**

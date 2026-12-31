@@ -29,7 +29,7 @@ import { GET as getDownload } from '../../routes/api/v1/offline/+server.ts';
 import { load as loadWorkout } from '../../routes/workout/+page.server.ts';
 import { NOBODY } from './format.ts';
 import { refreshSavedData } from './refresh.ts';
-import { readOwner, updateOwner } from './store.ts';
+import { readOwner, updateOwner, writePrivateData } from './store.ts';
 
 let db: Db;
 let ann: User;
@@ -361,6 +361,26 @@ describe('a refresh', () => {
 		put.mockRestore();
 		await reopenApp();
 		expect(storage().readSavedData()).toEqual(before);
+	});
+
+	test('replaces a copy in format 1, which is ignored until then', async () => {
+		await refresh();
+		// Today looks in the copy for a finished workout that the server has.
+		logOneSetOffline({ isSent: true });
+		await workoutsSaved();
+		// As the version before wrote it.
+		const { changeIdsConfirmedBefore, ...rest } = storage().readSavedData()!;
+		const data = { ...rest, setIdsConfirmedBefore: changeIdsConfirmedBefore };
+		await writePrivateData(await readOwner(), (store) => {
+			store.put({ format: 1, data }, 'saved-data');
+		});
+		await reopenApp();
+
+		expect(storage().readSavedData()).toBeUndefined();
+		expect((await onlineToday()).nextDay.key).toBe('pull');
+		await refresh();
+		expect(storage().readSavedData()!.history).toHaveLength(1);
+		expect(offlineToday().nextDay.key).toBe('pull');
 	});
 
 	test('changes no unsent set, and nothing about the workout in progress', async () => {

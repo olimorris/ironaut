@@ -3,6 +3,7 @@ date: 2026-12-31
 topics: ["offline", "history"]
 paths: ["src/lib/offline/**", "src/lib/server/offline/**", "src/routes/api/v1/offline/**", "src/lib/workout/*.ts"]
 amends: [28, 34]
+amended_by: [36]
 ---
 
 # The device keeps one downloaded copy of what workouts need, with history chosen by what the rules can count

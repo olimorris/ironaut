@@ -1,18 +1,21 @@
 <!--
-	Says when there's no connection, and puts things right once it's back. Refreshes what the device keeps
-	for doing workouts offline. In every page.
+	Says when there's no connection, and puts things right once it's back. Sends what's waiting on this
+	device, and refreshes what it keeps for doing workouts offline. In every page.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { afterNavigate, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { hasNavigation } from '#lib/ui/navigation.ts';
 	import { askWho } from './ask-who.ts';
-	import { connection, openAgain } from './connection.svelte.ts';
+	import { connection, openAgain, sending } from './connection.svelte.ts';
 	import { refreshSavedData } from './refresh.ts';
+	import { sendWaiting } from './send.ts';
 
 	/** How often to try the server. */
 	const TRY_EVERY_MS = 5000;
+	/** When to send again if the server answers, but couldn't take something. */
+	const SEND_AGAIN_AFTER_MS = 30_000;
 
 	const lostConnection = () => (connection.isOffline = true);
 	let tryNow = () => {};
@@ -45,10 +48,17 @@
 		};
 	});
 
+	/** Set on an offline page whose server is back. */
+	let canReopen = $state(false);
+
+	$effect(() => {
+		if (canReopen && page.error?.offline && !connection.keepPageOpen) openAgain(page.url);
+	});
+
 	function backOnline() {
 		connection.isOffline = false;
 		if (page.error?.offline) {
-			if (!connection.keepPageOpen) openAgain(page.url);
+			canReopen = true;
 		} else if (page.route.id === '/') {
 			// Other pages may have something typed in them.
 			void invalidateAll();
@@ -56,6 +66,7 @@
 	}
 
 	afterNavigate(() => {
+		canReopen = false;
 		// A page that opened shows that the server is back.
 		if (!page.error) tryNow();
 	});
@@ -64,19 +75,39 @@
 	// also what happens after something is changed, such as the setup.
 	$effect(() => {
 		void page.data;
-		refreshIfOnline();
+		sendAndRefresh();
 	});
 
-	function refreshIfOnline() {
+	function sendAndRefresh() {
 		// Nobody has to be signed in on the pages without navigation.
 		if (connection.isOffline || !hasNavigation(page.route.id)) return;
+		void sendWaiting();
 		void refreshSavedData();
 	}
+
+	// These pages show what the server has, so they load it again once it has more. Their data arriving
+	// also refreshes the device's copy. A workout keeps its own record of what was sent.
+	let timesSentWhenLoaded = 0;
+	$effect(() => {
+		if (sending.timesSent === timesSentWhenLoaded) return;
+		timesSentWhenLoaded = sending.timesSent;
+		const id = untrack(() => page.route.id);
+		if (id === '/' || id?.startsWith('/history')) void invalidateAll();
+	});
+
+	$effect(() => {
+		if (sending.timesLeftWaiting === 0) return;
+		const timer = setTimeout(() => {
+			// If the app isn't in front by then, coming back to it sends them.
+			if (document.visibilityState === 'visible' && !connection.isOffline) void sendWaiting();
+		}, SEND_AGAIN_AFTER_MS);
+		return () => clearTimeout(timer);
+	});
 
 	/** A phone can keep the app open in the background for days. */
 	function onVisibilityChange() {
 		tryNow();
-		if (document.visibilityState === 'visible') refreshIfOnline();
+		if (document.visibilityState === 'visible') sendAndRefresh();
 	}
 
 	onMount(() => {

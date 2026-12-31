@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
 import { badInput, errorReply, readJson, signInFirst } from '#lib/server/equipment/requests.ts';
 import { editSet, readSetVersions } from '#lib/server/history/index.ts';
-import { sendSessionFirst } from '#lib/server/history/replies.ts';
+import { refuseIfLoggedByAnother, sendSessionFirst } from '#lib/server/history/replies.ts';
 import { readSetEdit } from '#lib/server/history/set-edit.ts';
 import type { RequestHandler } from './$types';
 
@@ -27,6 +27,8 @@ export const GET: RequestHandler = ({ locals, url }) => {
  */
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.user) return signInFirst();
+	const refusal = refuseIfLoggedByAnother(request, locals.user.id);
+	if (refusal) return refusal;
 	const body = await readJson(request);
 	if ('refusal' in body) return body.refusal;
 	const input = readSetEdit(body.value);

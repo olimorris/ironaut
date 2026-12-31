@@ -116,6 +116,7 @@ test('a page for Ann that arrives after she signed out does not make the device 
 
 test('a set whose page closed too soon, and an earlier version, are moved out of localStorage', async () => {
 	await use('Ann');
+	site.blockedSender = ann;
 	await page.evaluate((account) => {
 		const session = {
 			id: '00000000-0000-4000-8000-000000000001',

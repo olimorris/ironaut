@@ -3,7 +3,7 @@ import { readWorkoutSet } from '#lib/history/index.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import { badInput, readJson, signInFirst } from '#lib/server/equipment/requests.ts';
 import { addSet } from '#lib/server/history/index.ts';
-import { sendSessionFirst } from '#lib/server/history/replies.ts';
+import { refuseIfLoggedByAnother, sendSessionFirst } from '#lib/server/history/replies.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -13,6 +13,8 @@ import type { RequestHandler } from './$types';
  */
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.user) return signInFirst();
+	const refusal = refuseIfLoggedByAnother(request, locals.user.id);
+	if (refusal) return refusal;
 	const body = await readJson(request);
 	if ('refusal' in body) return body.refusal;
 	const input = readWorkoutSet(body.value);

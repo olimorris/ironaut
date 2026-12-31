@@ -35,10 +35,7 @@
 			/** Null when nothing has been downloaded yet. */
 			view: data ? openToday(storage, data, new Date()) : null,
 			hasWorkout: storage.readWorkout() !== undefined,
-			unsentSetCount: storage
-				.readSessions()
-				.flatMap(({ sets }) => sets)
-				.filter(({ isConfirmed }) => !isConfirmed).length
+			unsentSetCount: storage.countWaitingSets()
 		};
 	}
 

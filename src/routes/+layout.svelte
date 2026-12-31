@@ -5,6 +5,7 @@
 	import { setContext, type Snippet } from 'svelte';
 	import Connection from '#lib/offline/Connection.svelte';
 	import OfflinePage from '#lib/offline/OfflinePage.svelte';
+	import WaitingSets from '#lib/offline/WaitingSets.svelte';
 	import BottomBar from '#lib/ui/BottomBar.svelte';
 	import { hasNavigation, navLinks, pagesWithoutNavigation } from '#lib/ui/navigation.ts';
 	import { IS_PROPOSAL_WAITING } from '#lib/ui/NavLinks.svelte';
@@ -37,6 +38,7 @@
 	{/if}
 	<div class="column">
 		<Connection />
+		<WaitingSets />
 		<main>
 			{#if isUnreachable}
 				<OfflinePage />

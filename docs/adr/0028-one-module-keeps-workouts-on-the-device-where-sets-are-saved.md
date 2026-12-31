@@ -2,7 +2,7 @@
 date: 2026-12-31
 topics: ["setup", "history"]
 paths: ["src/lib/workout/*.ts", "src/routes/workout/**", "src/routes/+page.svelte"]
-amended_by: [31, 34, 35]
+amended_by: [31, 34, 35, 36]
 ---
 
 # One module keeps workouts on the device, where sets are saved before they are sent

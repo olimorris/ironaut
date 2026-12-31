@@ -7,7 +7,9 @@ import type { SessionWithSets, WorkoutSession, WorkoutSet } from '#lib/history/i
 import type { Db } from '#lib/server/db/index.ts';
 import { users, workoutSessions, workoutSets } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
+import { LOGGED_BY_HEADER } from '#lib/offline/format.ts';
 import { POST as postSet } from '../sets/+server';
+import { POST as postEdit } from '../sets/edits/+server';
 import { GET, POST as postSession } from './+server';
 
 let db: Db;
@@ -311,4 +313,43 @@ test.each([
 		status: 401,
 		reply: { message: 'Sign in first' }
 	});
+});
+
+describe('a request that names the account that logged it', () => {
+	const sendLoggedBy = async (
+		handler: (event: never) => unknown,
+		loggedBy: string,
+		body: unknown
+	) => {
+		const request = new Request('http://localhost/', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', [LOGGED_BY_HEADER]: loggedBy },
+			body: JSON.stringify(body)
+		});
+		const reply = (await handler({ locals: { user: { id: ann } }, request } as never)) as Response;
+		return reply.status;
+	};
+	const edit = { id: uuid(500), editedAt: set.completedAt, isRemoved: true, set };
+
+	test('is stored if that account is signed in', async () => {
+		expect(await sendLoggedBy(postSession, String(ann), session)).toBe(201);
+		expect(await sendLoggedBy(postSet, String(ann), set)).toBe(201);
+		expect(await sendLoggedBy(postEdit, String(ann), edit)).toBe(201);
+	});
+
+	test.each([String(ben), '', 'ann'])(
+		'changes nothing if it names %j instead',
+		async (loggedBy) => {
+			expect(await sendLoggedBy(postSession, loggedBy, session)).toBe(403);
+			expect(await read(ann)).toEqual([]);
+
+			await sendSession(ann, session);
+			await sendSet(ann, set);
+			const another = { ...set, id: uuid(102) };
+			expect(await sendLoggedBy(postSet, loggedBy, another)).toBe(403);
+			expect(await sendLoggedBy(postEdit, loggedBy, edit)).toBe(403);
+			expect(await read(ann)).toEqual([{ ...session, sets: [set] }]);
+			expect(await read(ben)).toEqual([]);
+		}
+	);
 });

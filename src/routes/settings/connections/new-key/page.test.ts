@@ -145,7 +145,15 @@ test('offers both access levels, and keeps the one picked after a mistake', asyn
 
 	const made = await makeKey({ scope: READ_AND_PROPOSE });
 	expect(allKeys()).toMatchObject([{ scope: READ_AND_PROPOSE }]);
-	expect(await show(made)).toContain('suggest changes to your setup');
+	expect((await show(made)).replace(/\s+/g, ' ')).toContain(
+		'equipment and exercises, suggest changes to your setup, and add exercises and log workouts straight away.'
+	);
+});
+
+test('warns that a Read only key can only read', async () => {
+	const made = await makeKey({ scope: READ_ONLY });
+
+	expect((await show(made)).replace(/\s+/g, ' ')).toContain('equipment and exercises.');
 });
 
 test.each([

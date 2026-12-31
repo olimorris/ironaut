@@ -235,7 +235,7 @@ docker compose up -d --build
 
 Then [check it's running](#check-its-running). There are no numbered releases yet, so this gets the newest code on `main`.
 
-The app updates the database itself when it starts. If the database has to change, it [saves a backup](backups.md) first, and if that fails it stops without changing anything. `docker compose logs app` says why.
+The app updates the database itself when it starts. If the database's layout has to change, it [saves a backup](backups.md) first, and if that fails it stops without changing anything. `docker compose logs app` says why. If only the format of people's setups changes, it doesn't save a backup, but each person's earlier setups are kept.
 
 Your data and backups are on volumes, so they survive the upgrade. To go back to the old version, see [Undo an upgrade](backups.md#undo-an-upgrade).
 

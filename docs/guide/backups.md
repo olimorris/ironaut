@@ -3,7 +3,7 @@
 Ironaut backs up its database without any setup:
 
 - **Every night at 03:00** it saves a full copy and keeps the last 14, named `nightly-<date>T<time>Z.db`
-- **Before an upgrade that changes the database** it saves `pre-upgrade-<date>T<time>Z.db`. If that copy fails, the upgrade doesn't run and the app stops. These are kept until you delete them
+- **Before an upgrade that changes how the database is laid out** it saves `pre-upgrade-<date>T<time>Z.db`. If that copy fails, the upgrade doesn't run and the app stops. These are kept until you delete them
 
 The times in the names are UTC. Every copy is checked before it gets its name.
 
@@ -60,8 +60,10 @@ By default backups are on their own Docker volume. To put them in a folder on th
 2. Copy over the backups you already have:
 
    ```sh
-   docker compose exec -T app tar -C /backups -cf - . | sudo tar -C /srv/ironaut-backups -xf -
+   docker compose exec -T app tar -C /backups -cf - . | sudo tar -C /srv/ironaut-backups --no-overwrite-dir -xf -
    ```
+
+   `--no-overwrite-dir` keeps the permissions from step 1, so other users on the server can't read the backups
 
 3. In `.env`, set the full path:
 
@@ -97,10 +99,15 @@ This replaces everything in the database with what's in the backup. Anything rec
 3. Keep a copy of the current database, in case you picked the wrong backup:
 
    ```sh
-   docker compose run --rm --no-deps app sh -c 'mkdir -p /data/before-restore && cp /data/ironaut.db* /data/before-restore/'
+   docker compose run --rm --no-deps app sh -c 'cd /data && mkdir before-restore && { cp ironaut.db* before-restore/ || { rm -r before-restore; exit 1; }; }'
    ```
 
-   If there's no database to copy, this fails and you can carry on.
+   If it says `ironaut.db*` doesn't exist, there's no database to copy and you can carry on. If it says `File exists`, there's already a copy:
+
+   - If you're trying a second backup, that copy is your original database, so keep it and carry on
+   - If it's left from an earlier restore, delete it with `docker compose run --rm --no-deps app rm -r /data/before-restore`, then run this step again
+
+   After any other error, stop and fix it first.
 
 4. Put the backup in place. Change the name on the first line to the one you picked:
 
@@ -117,15 +124,29 @@ This replaces everything in the database with what's in the backup. Anything rec
    docker compose up -d
    ```
 
-6. Open Ironaut and check your data is there. Then delete the copy from step 3:
+6. Open Ironaut and check your data is there. If you picked the wrong backup, start again from step 1 with another, or [put the original database back](#put-the-original-database-back). Once you're happy, delete the copy from step 3:
 
    ```sh
    docker compose exec app rm -r /data/before-restore
    ```
 
+### Put the original database back
+
+This swaps the restored database for the copy from step 3. Anything recorded since the restore is lost.
+
+```sh
+docker compose stop app
+docker compose run --rm --no-deps app sh -c 'cd /data && test -f before-restore/ironaut.db && rm -f ironaut.db-wal ironaut.db-shm ironaut.db-journal && cp before-restore/ironaut.db* .'
+docker compose up -d
+```
+
+Check your data is there, then delete the copy as in step 6.
+
 ## Undo an upgrade
 
-Going back to older code doesn't undo the changes an upgrade made to the database. You also have to restore the `pre-upgrade` backup from that upgrade.
+Going back to older code doesn't undo the changes an upgrade made to the database. If the upgrade saved a `pre-upgrade` backup, you also have to restore it.
+
+An upgrade can also change the format of people's setups without saving a backup, and the older code can't read the new format. Everyone's earlier setups are kept, so they can go back to one.
 
 1. Find the commit you were on:
 
@@ -135,7 +156,7 @@ Going back to older code doesn't undo the changes an upgrade made to the databas
 
    Find the `pull` line from when you upgraded. The line below it starts with the commit you were on before
 
-2. Do steps 1 to 4 of [Restore a backup](#restore-a-backup), and pick the `pre-upgrade` backup from that upgrade. If the upgrade didn't make one, it didn't change the database, so only do step 1
+2. Do steps 1 to 4 of [Restore a backup](#restore-a-backup), and pick the `pre-upgrade` backup from that upgrade. If the upgrade didn't make one, only do step 1
 3. Go back to the old code, build it and start it:
 
    ```sh
@@ -143,7 +164,9 @@ Going back to older code doesn't undo the changes an upgrade made to the databas
    docker compose up -d --build
    ```
 
-4. Open Ironaut and check your data is there. If you restored a backup, delete the copy as in step 6 of [Restore a backup](#restore-a-backup)
+4. Open Ironaut and check your data is there. If you didn't restore a backup and the older code can't read someone's setup, they can open the **Setup** page and press **Restore** on the newest one under **Earlier versions** from before the upgrade. If that doesn't work, [restore a nightly backup](#restore-a-backup) from before the upgrade, which loses anything recorded since
+
+5. If you restored a backup, delete the copy as in step 6 of [Restore a backup](#restore-a-backup)
 
 When you're ready to upgrade again, run `git checkout main`, then [upgrade](install.md#upgrade).
 
@@ -213,13 +236,19 @@ ssh you@nas.local ls -l ironaut-backups
    age -d -i ironaut-key.txt Sat.tar.age | tar -C restored -xf -
    ```
 
-2. Send the backup you want to the Ironaut folder on the server. On a new server, first do steps 1, 5 and 6 of [Move to another server](#move-to-another-server)
+2. If this is a new server, set it up first:
+
+   - Do step 1 of [Move to another server](#move-to-another-server)
+   - Put [your saved settings](#keep-your-settings-too) in the Ironaut folder: `.env`, and any compose file you made. If you don't have them, fill in `.env` again as for [a new install](install.md#get-it), but don't start the app
+   - Do steps 5 to 7 of [Move to another server](#move-to-another-server)
+
+3. From your own computer, send the backup you want to the Ironaut folder on the server:
 
    ```sh
    scp restored/nightly-2026-12-31T030000Z.db you@your-server:ironaut/
    ```
 
-3. On the server, in the Ironaut folder, put it with the other backups:
+4. On the server, in the Ironaut folder, put it with the other backups:
 
    ```sh
    BACKUP=nightly-2026-12-31T030000Z.db
@@ -227,8 +256,9 @@ ssh you@nas.local ls -l ironaut-backups
    rm $BACKUP
    ```
 
-4. Follow [Restore a backup](#restore-a-backup)
-5. Delete the unencrypted `restored` folder from your computer
+5. Follow [Restore a backup](#restore-a-backup)
+6. Delete the unencrypted `restored` folder from your computer
+7. On a new server, set up [the off-site script](#copy-backups-off-the-server) again
 
 ## Move to another server
 
@@ -271,9 +301,9 @@ The new server has to run the same code as the old one, or newer. A fresh clone 
 
 7. Point your DNS, tunnel or proxy at the new server
 
-8. Do step 3 of [Restore from one of these copies](#restore-from-one-of-these-copies), with `BACKUP=move.db`
+8. Do step 4 of [Restore from one of these copies](#restore-from-one-of-these-copies), with `BACKUP=move.db`
 
-9. Follow [Restore a backup](#restore-a-backup) and pick `move.db`. There's no database on the new server yet, so step 3 fails and you can carry on. This copy is current, so there are no security changes to redo
+9. Follow [Restore a backup](#restore-a-backup) and pick `move.db`. There's no database on the new server yet, so step 3 says there's nothing to copy and you can carry on. This copy is current, so there are no security changes to redo
 
 10. Once you're happy, delete the copy, and set up [the off-site script](#copy-backups-off-the-server) again if you used it:
 

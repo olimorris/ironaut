@@ -29,7 +29,7 @@ The server's log, which `docker compose logs app` shows, has the setup code befo
 ## Backups
 
 - A full copy of the database is saved every night, and the last 14 are kept
-- Another is saved before an upgrade changes the database. These are kept until you delete them
+- Another is saved before an upgrade changes how the database is laid out. These are kept until you delete them
 - They're on your server: on a Docker volume called `backups`, or in the folder in `BACKUPS_PATH`. From source, they're in `backups/` next to the database
 - They aren't encrypted, and hold everything above for everyone
 

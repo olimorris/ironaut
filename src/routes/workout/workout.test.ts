@@ -11,7 +11,7 @@ import type { Db } from '#lib/server/db/index.ts';
 import { setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { listEquipment, removeEquipment } from '#lib/server/equipment/index.ts';
-import { addSession, addSet, readHistory } from '#lib/server/history/index.ts';
+import { addSession, addSet, editSet, readHistory } from '#lib/server/history/index.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import {
 	defaultSetup,
@@ -22,7 +22,13 @@ import {
 import { ActiveWorkout, type WorkoutData } from '#lib/workout/active-workout.svelte.ts';
 import { sendWaitingSets } from '#lib/workout/send.ts';
 import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
-import { openToday, startWorkout, type TodayData, type TodayView } from '#lib/workout/today.ts';
+import {
+	openToday,
+	receiveTodayData,
+	startWorkout,
+	type TodayData,
+	type TodayView
+} from '#lib/workout/today.ts';
 import { load as loadToday } from '../+page.server.ts';
 import { POST as postSession } from '../api/v1/sessions/+server.ts';
 import { POST as postSet } from '../api/v1/sets/+server.ts';
@@ -100,8 +106,12 @@ async function pageData<T>(load: (event: never) => unknown): Promise<T> {
 
 const storageOf = (user: User) => new WorkoutStorage(user.id);
 
-const today = async () =>
-	openToday(storageOf(signedIn), await pageData<TodayData>(loadToday), new Date());
+/** Loads Today, as opening the page does. */
+async function today() {
+	const data = await pageData<TodayData>(loadToday);
+	receiveTodayData(storageOf(signedIn), data);
+	return openToday(storageOf(signedIn), data, new Date());
+}
 
 const todayHtml = (view: TodayView) =>
 	render(Today, { props: { view, problem: null, onstart: () => {} } }).body;
@@ -303,6 +313,61 @@ describe('Today', () => {
 		addSession(db, ann.id, uuidSession('2026-12-31'));
 
 		expect((await today()).nextDay.key).toBe('push');
+	});
+
+	describe('when the server has a session but refused all its sets', () => {
+		beforeEach(async () => {
+			const programme = { ...defaultSetup.programme, minRestDays: 1 };
+			useSetup({ ...defaultSetup, programme }, 2);
+			intercept = (path) =>
+				path === '/api/v1/sets' ? new Response(null, { status: 500 }) : undefined;
+			start(await today());
+			await finish();
+		});
+
+		test('the workout still counts', async () => {
+			expect(readHistory(db, ann.id, EVERY_DATE)).toMatchObject([{ sets: [] }]);
+			const view = await today();
+			expect(view.nextDay.key).toBe('pull');
+			expect(view.shortRest).toEqual({ fullDaysRested: 0, minRestDays: 1 });
+		});
+
+		test('it still counts when its sets are confirmed while Today is open', async () => {
+			const data = await pageData<TodayData>(loadToday);
+			receiveTodayData(storageOf(ann), data);
+			intercept = () => undefined;
+			await sendWaitingSets(storageOf(ann), connection);
+
+			const view = openToday(storageOf(ann), data, new Date());
+			expect(view.unsentSetCount).toBe(0);
+			expect(view.nextDay.key).toBe('pull');
+		});
+
+		test('it stops counting once its sets are sent and then removed', async () => {
+			intercept = () => undefined;
+			await sendWaitingSets(storageOf(ann), connection);
+			const editedAt = new Date().toISOString();
+			for (const [index, set] of storedSets().entries()) {
+				editSet(db, ann.id, { id: uuid(index + 1), editedAt, isRemoved: true, set });
+			}
+
+			expect((await today()).nextDay.key).toBe('push');
+		});
+	});
+
+	test('two tabs with different revisions leave the newer one on the device', async () => {
+		useSetup(defaultSetup, 1);
+		const olderTab = await pageData<TodayData>(loadToday);
+		useSetup(fiveByFiveExampleSetup, 2);
+		const newerTab = await pageData<TodayData>(loadToday);
+		receiveTodayData(storageOf(ann), newerTab);
+		receiveTodayData(storageOf(ann), olderTab);
+		expect(storageOf(ann).readLastWorkingSetup()?.revision).toBe(2);
+
+		// Both tabs draw again when storage changes. Saving anything then would set off the other.
+		const save = vi.spyOn(localStorage, 'setItem');
+		for (const data of [olderTab, newerTab]) openToday(storageOf(ann), data, new Date());
+		expect(save).not.toHaveBeenCalled();
 	});
 
 	test('carries on from a day that was picked', async () => {

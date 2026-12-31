@@ -29,7 +29,7 @@ A set mustn't be lost when the connection drops, the server fails or the page re
 **The setup a workout uses**
 
 - Starting a workout copies the setup and its revision into it. The workout uses only that copy, and its sets record that revision, whatever becomes active later
-- Today validates the setup it receives. If it's broken, new workouts use the last working one on the device, or else the built-in default as revision 1 (see 0014)
+- Today validates the setup it receives, and keeps a working one only when page data arrives and only if it isn't older than the one kept. Saving in answer to a storage change would make two open tabs set each other off. If it's broken, new workouts use the last working one on the device, or else the built-in default as revision 1 (see 0014)
 - The current set is worked out from the sets saved, and isn't stored, so the two can't disagree
 
 ## Alternatives rejected

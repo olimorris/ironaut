@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
-	import { openToday, startWorkout, type TodayView } from '#lib/workout/today.ts';
+	import { openToday, receiveTodayData, startWorkout, type TodayView } from '#lib/workout/today.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Today from '#lib/workout/Today.svelte';
@@ -17,6 +17,7 @@
 
 	$effect(() => {
 		const show = () => (view = openToday(storage, data, new Date()));
+		receiveTodayData(storage, data);
 		show();
 		return onWorkoutStorageChange(show);
 	});

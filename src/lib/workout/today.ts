@@ -34,11 +34,19 @@ export interface TodayView {
 	unsentSetCount: number;
 }
 
-/** Works out what to show. It also tidies up what the server now has, and keeps a working setup. */
+/**
+ * Updates the device from data that has just arrived. Call it once for each load, and not when the
+ * device's storage changes: two open tabs would keep answering each other's saves, and older data
+ * can't say whether a set confirmed since then is in the server's history.
+ */
+export function receiveTodayData(storage: WorkoutStorage, data: TodayData) {
+	forgetSentWorkouts(storage, data);
+	keepWorkingSetup(storage, data);
+}
+
+/** Works out what to show. */
 export function openToday(storage: WorkoutStorage, data: TodayData, now: Date): TodayView {
 	const workout = readUnfinishedWorkout(storage);
-	forgetSentWorkouts(storage, data, workout);
-
 	const { setupInUse, isReceivedSetupBroken } = chooseSetup(storage, data);
 	const { programme } = setupInUse.setup;
 	const past = pastSessions(storage, data);
@@ -108,11 +116,8 @@ function readUnfinishedWorkout(storage: WorkoutStorage): WorkoutInProgress | und
 }
 
 /** Once the server's history has a finished workout, the device's copy isn't needed. */
-function forgetSentWorkouts(
-	storage: WorkoutStorage,
-	{ sessions }: TodayData,
-	workout: WorkoutInProgress | undefined
-) {
+function forgetSentWorkouts(storage: WorkoutStorage, { sessions }: TodayData) {
+	const workout = readUnfinishedWorkout(storage);
 	const receivedIds = new Set(sessions.map(({ id }) => id));
 	for (const entry of storage.readSessions()) {
 		const { id } = entry.session;
@@ -120,42 +125,57 @@ function forgetSentWorkouts(
 	}
 }
 
+function validateReceived({ received, exercises }: TodayData) {
+	return validateSetup(received.setup, new Set(exercises.map(({ id }) => id)));
+}
+
+/** Keeps the setup that arrived if it works, unless another tab has already kept a newer one. */
+function keepWorkingSetup(storage: WorkoutStorage, data: TodayData) {
+	const { revision } = data.received;
+	const validation = validateReceived(data);
+	const kept = storage.readLastWorkingSetup();
+	if (!validation.ok || (kept && kept.revision > revision)) return;
+	try {
+		storage.saveLastWorkingSetup({ revision, setup: validation.setup });
+	} catch (error) {
+		// Today can still be shown. Starting a workout says that the device can't save.
+		console.error("Couldn't keep the setup on this device", error);
+	}
+}
+
 /** The setup that arrived if it works, or else the last one that did, or else the built-in one. */
 function chooseSetup(
 	storage: WorkoutStorage,
-	{ received, exercises }: TodayData
+	data: TodayData
 ): { setupInUse: SetupRevision; isReceivedSetupBroken: boolean } {
-	const exerciseIds = new Set(exercises.map(({ id }) => id));
-	const validation = validateSetup(received.setup, exerciseIds);
+	const validation = validateReceived(data);
 	if (validation.ok) {
-		const setupInUse = { revision: received.revision, setup: validation.setup };
-		try {
-			storage.saveLastWorkingSetup(setupInUse);
-		} catch (error) {
-			// Today can still be shown. Starting a workout says that the device can't save.
-			console.error("Couldn't keep the setup on this device", error);
-		}
+		const setupInUse = { revision: data.received.revision, setup: validation.setup };
 		return { setupInUse, isReceivedSetupBroken: false };
 	}
 
 	const lastWorking = storage.readLastWorkingSetup();
 	// It can have stopped working since, such as when an update changes the setup format.
+	const exerciseIds = new Set(data.exercises.map(({ id }) => id));
 	const stillWorks = lastWorking && validateSetup(lastWorking.setup, exerciseIds).ok;
 	// The server stores the default setup as everyone's revision 1 (docs/adr/0014).
 	const setupInUse = stillWorks ? lastWorking : { revision: 1, setup: defaultSetup };
 	return { setupInUse, isReceivedSetupBroken: true };
 }
 
-/** Finished workouts from the server and those still on the device, oldest first. */
+/**
+ * Finished workouts from the server and those still on the device, oldest first. The server can have
+ * a session without its sets, so one on the device counts even then. `receiveTodayData` has already
+ * removed those whose sets were all sent, which may since have been removed in History.
+ */
 function pastSessions(storage: WorkoutStorage, { sessions }: TodayData): WorkoutSession[] {
-	const receivedIds = new Set(sessions.map(({ id }) => id));
+	const onServer = sessions.filter(({ hasSets }) => hasSets);
+	const countedIds = new Set(onServer.map(({ id }) => id));
 	const onlyOnDevice = storage
 		.readSessions()
-		.filter(({ session, sets }) => sets.length > 0 && !receivedIds.has(session.id))
+		.filter(({ session, sets }) => sets.length > 0 && !countedIds.has(session.id))
 		.map(({ session }) => session);
-	return [...sessions.filter(({ hasSets }) => hasSets), ...onlyOnDevice].sort((a, b) =>
-		a.startedAt.localeCompare(b.startedAt)
-	);
+	return [...onServer, ...onlyOnDevice].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }
 
 function findShortRest(

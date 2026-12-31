@@ -1,7 +1,7 @@
 // The only code that reads and writes the history tables. Every function takes the person's ID and
 // touches only their history. Callers check what they pass in with `src/lib/history/`.
 
-import { and, asc, between, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type {
 	HistoryFilter,
 	SessionWithSets,
@@ -9,7 +9,24 @@ import type {
 	WorkoutSet
 } from '../../history/index.ts';
 import type { Db } from '../db/index.ts';
-import { workoutSessions, workoutSets } from '../db/schema.ts';
+import { workoutSessions, workoutSets, workoutSetVersions } from '../db/schema.ts';
+import type { SetEdit } from './set-edit.ts';
+
+/** A set as it is now. */
+export interface StoredSet {
+	set: WorkoutSet;
+	/** True if the person removed it, which leaves it out of history. */
+	isRemoved: boolean;
+}
+
+/** One entry in a set's edit log. */
+export interface SetVersion extends StoredSet {
+	/**
+	 * When the edit was made, or when it arrived if the device's clock was ahead. Null for the set as
+	 * it was first sent.
+	 */
+	editedAt: string | null;
+}
 
 const sessionColumns = {
 	id: workoutSessions.id,
@@ -34,6 +51,23 @@ const setColumns = {
 	completedAt: workoutSets.completedAt
 };
 
+/** The same columns, from the edit log. */
+const versionSetColumns = {
+	id: workoutSetVersions.setId,
+	sessionId: workoutSetVersions.sessionId,
+	exercise: workoutSetVersions.exercise,
+	equipment: workoutSetVersions.equipment,
+	position: workoutSetVersions.position,
+	weightKg: workoutSetVersions.weightKg,
+	fullReps: workoutSetVersions.fullReps,
+	partialReps: workoutSetVersions.partialReps,
+	restPauseReps: workoutSetVersions.restPauseReps,
+	isWarmup: workoutSetVersions.isWarmup,
+	reachedFailure: workoutSetVersions.reachedFailure,
+	setupRevision: workoutSetVersions.setupRevision,
+	completedAt: workoutSetVersions.completedAt
+};
+
 /**
  * Stores a session. If the person already has one with this ID, that one is kept and returned, even
  * if it differs.
@@ -53,26 +87,70 @@ export function addSession(
 
 /**
  * Stores a set. If the person already has one with this ID, that one is kept and returned, even if
- * it differs. Nothing is stored if the person doesn't have the set's session.
+ * it differs or has been removed. Nothing is stored if the person doesn't have the set's session.
  */
 export function addSet(
 	db: Db,
 	userId: number,
 	set: WorkoutSet
-): { set: WorkoutSet; isNew: boolean } | { missingSessionId: string } {
+): (StoredSet & { isNew: boolean }) | { missingSessionId: string } {
 	return db.transaction(
 		() => {
 			const stored = findSet(db, userId, set.id);
-			if (stored) return { set: stored, isNew: false };
+			if (stored) {
+				// An edit can arrive before the first send, which then only belongs in the log.
+				if (hasEditLog(db, userId, set.id)) logFirstSend(db, userId, set);
+				return { ...stored, isNew: false };
+			}
 			if (!findSession(db, userId, set.sessionId)) return { missingSessionId: set.sessionId };
 
-			db.insert(workoutSets)
-				.values({ ...set, userId, completedAt: new Date(set.completedAt) })
-				.run();
-			return { set: findSet(db, userId, set.id)!, isNew: true };
+			insertSet(db, userId, set);
+			return { ...findSet(db, userId, set.id)!, isNew: true };
 		},
 		{ behavior: 'immediate' }
 	);
+}
+
+/**
+ * Logs an edit, removal or putting back of a set, and returns the set as it is now. That isn't what
+ * the edit says if a later one is already stored. `isNew` is false if the edit was sent before, and
+ * then nothing changes. If the set itself hasn't arrived yet, the edit creates it. Nothing is stored
+ * if the person doesn't have the session that the edit puts the set in.
+ */
+export function editSet(
+	db: Db,
+	userId: number,
+	edit: SetEdit
+): (StoredSet & { isNew: boolean }) | { missingSessionId: string } {
+	const { set } = edit;
+	return db.transaction(
+		() => {
+			if (hasEdit(db, userId, edit)) return { ...findSet(db, userId, set.id)!, isNew: false };
+			if (!findSession(db, userId, set.sessionId)) return { missingSessionId: set.sessionId };
+
+			const stored = findSet(db, userId, set.id);
+			if (!stored) {
+				insertSet(db, userId, set);
+			} else if (!hasEditLog(db, userId, set.id)) {
+				logFirstSend(db, userId, stored.set);
+			}
+			logEdit(db, userId, edit);
+			useLatestVersion(db, userId, set.id);
+			return { ...findSet(db, userId, set.id)!, isNew: true };
+		},
+		{ behavior: 'immediate' }
+	);
+}
+
+/**
+ * Every version of a set, with the one in use first and then from latest to earliest. Returns
+ * undefined if the person has no such set.
+ */
+export function readSetVersions(db: Db, userId: number, setId: string): SetVersion[] | undefined {
+	const stored = findSet(db, userId, setId);
+	if (!stored) return undefined;
+	const logged = loggedVersions(db, userId, setId);
+	return logged.length > 0 ? logged : [{ ...stored, editedAt: null }];
 }
 
 /**
@@ -91,12 +169,13 @@ function sessionsWithSets(db: Db, condition: SQL | undefined): SessionWithSets[]
 	const rows = db
 		.select({ session: sessionColumns, set: setColumns })
 		.from(workoutSessions)
-		// A session with no sets yet still has a row, with a null set.
+		// A session with no sets still has a row, with a null set.
 		.leftJoin(
 			workoutSets,
 			and(
 				eq(workoutSets.userId, workoutSessions.userId),
-				eq(workoutSets.sessionId, workoutSessions.id)
+				eq(workoutSets.sessionId, workoutSessions.id),
+				eq(workoutSets.isRemoved, false)
 			)
 		)
 		.where(condition)
@@ -127,13 +206,96 @@ function findSession(db: Db, userId: number, id: string): WorkoutSession | undef
 	return row && toSession(row);
 }
 
-function findSet(db: Db, userId: number, id: string): WorkoutSet | undefined {
+function findSet(db: Db, userId: number, id: string): StoredSet | undefined {
 	const row = db
-		.select(setColumns)
+		.select({ set: setColumns, isRemoved: workoutSets.isRemoved })
 		.from(workoutSets)
-		.where(and(eq(workoutSets.userId, userId), eq(workoutSets.id, id)))
+		.where(isSet(userId, id))
 		.get();
-	return row && toSet(row);
+	return row && { set: toSet(row.set), isRemoved: row.isRemoved };
+}
+
+function insertSet(db: Db, userId: number, set: WorkoutSet) {
+	db.insert(workoutSets)
+		.values({ ...set, userId, completedAt: new Date(set.completedAt) })
+		.run();
+}
+
+const hasEditLog = (db: Db, userId: number, setId: string) =>
+	loggedVersions(db, userId, setId).length > 0;
+
+function hasEdit(db: Db, userId: number, { id, set }: SetEdit): boolean {
+	const found = db
+		.select({ id: workoutSetVersions.id })
+		.from(workoutSetVersions)
+		.where(and(isVersionOf(userId, set.id), eq(workoutSetVersions.id, id)))
+		.get();
+	return found !== undefined;
+}
+
+/** Does nothing if the first send is already in the log. */
+function logFirstSend(db: Db, userId: number, set: WorkoutSet) {
+	db.insert(workoutSetVersions)
+		.values({ ...toVersionRow(userId, set), id: set.id, isRemoved: false })
+		.onConflictDoNothing()
+		.run();
+}
+
+function logEdit(db: Db, userId: number, { id, editedAt, isRemoved, set }: SetEdit) {
+	db.insert(workoutSetVersions)
+		.values({
+			...toVersionRow(userId, set),
+			id,
+			isRemoved,
+			editedAt: new Date(editedAt),
+			receivedAt: new Date()
+		})
+		.run();
+}
+
+/** Makes the stored set match the latest version in its log. */
+function useLatestVersion(db: Db, userId: number, setId: string) {
+	const [{ set, isRemoved }] = loggedVersions(db, userId, setId);
+	db.update(workoutSets)
+		.set({ ...set, completedAt: new Date(set.completedAt), isRemoved })
+		.where(isSet(userId, setId))
+		.run();
+}
+
+/** Latest first. This order decides which version of a set is in use. */
+function loggedVersions(db: Db, userId: number, setId: string): SetVersion[] {
+	// A device whose clock is ahead would otherwise win until everyone else's caught up.
+	const countsFrom = sql<
+		number | null
+	>`min(${workoutSetVersions.editedAt}, ${workoutSetVersions.receivedAt})`;
+	return db
+		.select({ set: versionSetColumns, isRemoved: workoutSetVersions.isRemoved, countsFrom })
+		.from(workoutSetVersions)
+		.where(isVersionOf(userId, setId))
+		.orderBy(
+			// Null for the first send, which SQLite puts last, so any edit beats it.
+			desc(countsFrom),
+			// Two edits from a clock that's ahead can arrive in the same millisecond.
+			desc(workoutSetVersions.editedAt),
+			// Edits made at the same time need an order that doesn't depend on which arrived first.
+			desc(workoutSetVersions.id)
+		)
+		.all()
+		.map(({ set, isRemoved, countsFrom }) => ({
+			set: toSet(set),
+			isRemoved,
+			editedAt: countsFrom === null ? null : new Date(countsFrom).toISOString()
+		}));
+}
+
+const isSet = (userId: number, id: string) =>
+	and(eq(workoutSets.userId, userId), eq(workoutSets.id, id));
+
+const isVersionOf = (userId: number, setId: string) =>
+	and(eq(workoutSetVersions.userId, userId), eq(workoutSetVersions.setId, setId));
+
+function toVersionRow(userId: number, { id: setId, completedAt, ...values }: WorkoutSet) {
+	return { ...values, userId, setId, completedAt: new Date(completedAt) };
 }
 
 const toSession = (row: Omit<WorkoutSession, 'startedAt'> & { startedAt: Date }) => ({

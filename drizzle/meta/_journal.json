@@ -50,6 +50,13 @@
 			"when": 1798742952483,
 			"tag": "0006_weight_unit",
 			"breakpoints": true
+		},
+		{
+			"idx": 7,
+			"version": "6",
+			"when": 1798743557722,
+			"tag": "0007_set_edits",
+			"breakpoints": true
 		}
 	]
 }

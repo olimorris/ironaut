@@ -178,7 +178,7 @@ export const setupProposals = sqliteTable(
 	]
 );
 
-// History. Only `src/lib/server/history/` reads and writes these two tables. Exercises, equipment
+// History. Only `src/lib/server/history/` reads and writes these three tables. Exercises, equipment
 // and setup revisions are plain values with no foreign keys, so that changing or deleting one never
 // changes history.
 
@@ -201,25 +201,33 @@ export const workoutSessions = sqliteTable(
 	]
 );
 
+/** What a set says was done. A stored set and each of its earlier versions hold the same. */
+const setValues = () => ({
+	sessionId: text('session_id').notNull(),
+	exercise: text('exercise').notNull(),
+	equipment: text('equipment').notNull(),
+	/** The exercise's place in the workout, from 1. All sets of one exercise there share it. */
+	position: integer('position').notNull(),
+	weightKg: real('weight_kg').notNull(),
+	fullReps: integer('full_reps').notNull(),
+	partialReps: integer('partial_reps').notNull(),
+	restPauseReps: integer('rest_pause_reps').notNull(),
+	isWarmup: integer('is_warmup', { mode: 'boolean' }).notNull(),
+	reachedFailure: integer('reached_failure', { mode: 'boolean' }).notNull(),
+	setupRevision: integer('setup_revision').notNull(),
+	completedAt: integer('completed_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/** Each set as it is now. */
 export const workoutSets = sqliteTable(
 	'workout_sets',
 	{
 		userId: userId(),
 		/** A UUID made on the device, like a session's. */
 		id: text('id').notNull(),
-		sessionId: text('session_id').notNull(),
-		exercise: text('exercise').notNull(),
-		equipment: text('equipment').notNull(),
-		/** The exercise's place in the workout, from 1. All sets of one exercise there share it. */
-		position: integer('position').notNull(),
-		weightKg: real('weight_kg').notNull(),
-		fullReps: integer('full_reps').notNull(),
-		partialReps: integer('partial_reps').notNull(),
-		restPauseReps: integer('rest_pause_reps').notNull(),
-		isWarmup: integer('is_warmup', { mode: 'boolean' }).notNull(),
-		reachedFailure: integer('reached_failure', { mode: 'boolean' }).notNull(),
-		setupRevision: integer('setup_revision').notNull(),
-		completedAt: integer('completed_at', { mode: 'timestamp_ms' }).notNull()
+		...setValues(),
+		/** Hidden from history. The row stays, so that the set can be put back. */
+		isRemoved: integer('is_removed', { mode: 'boolean' }).notNull().default(false)
 	},
 	(table) => [
 		primaryKey({ columns: [table.userId, table.id] }),
@@ -230,5 +238,32 @@ export const workoutSets = sqliteTable(
 		}).onDelete('cascade'),
 		index('workout_sets_user_session').on(table.userId, table.sessionId),
 		index('workout_sets_user_exercise').on(table.userId, table.exercise)
+	]
+);
+
+/**
+ * The edit log: every version of each set that has been edited, including the first send and the
+ * version in use. Rows never change. A set that has never been edited has none.
+ */
+export const workoutSetVersions = sqliteTable(
+	'workout_set_versions',
+	{
+		userId: userId(),
+		setId: text('set_id').notNull(),
+		/** The edit's ID, a UUID made on the device. For the first send, it's the set's own ID. */
+		id: text('id').notNull(),
+		...setValues(),
+		isRemoved: integer('is_removed', { mode: 'boolean' }).notNull(),
+		/** By the device's clock, so it can be in the future. Null for the first send. */
+		editedAt: integer('edited_at', { mode: 'timestamp_ms' }),
+		/** By the server's clock. Null for the first send. */
+		receivedAt: integer('received_at', { mode: 'timestamp_ms' })
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.setId, table.id] }),
+		foreignKey({
+			columns: [table.userId, table.setId],
+			foreignColumns: [workoutSets.userId, workoutSets.id]
+		}).onDelete('cascade')
 	]
 );

@@ -12,7 +12,10 @@ export interface NavLink {
  * Only pages that exist are listed. Add the rest in their place in the full order: Today, History,
  * Exercises, Setup, Settings.
  */
-export const navLinks: NavLink[] = [{ href: '/', label: 'Today', icon: 'today' }];
+export const navLinks: NavLink[] = [
+	{ href: '/', label: 'Today', icon: 'today' },
+	{ href: '/exercises', label: 'Exercises', icon: 'search' }
+];
 
 /** Pages with no navigation in any layout. To hide it on a page, add the page's route ID here. */
 export const pagesWithoutNavigation: PageRouteId[] = ['/(auth)/setup', '/(auth)/sign-in'];

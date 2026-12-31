@@ -1,8 +1,8 @@
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
-	import CopyText from '#lib/ui/CopyText.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
+	import CopyText from '../../CopyText.svelte';
 	import Screen from '../../Screen.svelte';
 	import { sendForm } from '../../send-form.ts';
 
@@ -26,9 +26,14 @@
 	back={{ href: '/settings/connections', label: 'Back to connections' }}
 >
 	<section>
-		<CopyText label="ID" showLabel text={data.app.id} copy="Copy ID" />
+		<CopyText label="ID" showLabel text={data.app.id} copyLabel="Copy ID" />
 		{#if data.mcpAddress}
-			<CopyText label="Ironaut's address" showLabel text={data.mcpAddress} copy="Copy address" />
+			<CopyText
+				label="Ironaut's address"
+				showLabel
+				text={data.mcpAddress}
+				copyLabel="Copy address"
+			/>
 		{/if}
 		<p class="quiet">
 			The secret was only shown when you added the app. If you've lost it, remove the app and add it

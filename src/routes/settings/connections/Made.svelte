@@ -2,8 +2,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Button from '#lib/ui/Button.svelte';
-	import CopyText from '#lib/ui/CopyText.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
+	import CopyText from './CopyText.svelte';
 	import Screen from './Screen.svelte';
 
 	interface Props {
@@ -29,9 +29,9 @@
 	</div>
 	<section>
 		<h2>{app.name}</h2>
-		<CopyText label="Secret" showLabel text={app.secret} copy="Copy secret" main />
-		<CopyText label="ID" showLabel text={app.id} copy="Copy ID" />
-		<CopyText label="Ironaut's address" showLabel text={mcpAddress} copy="Copy address" />
+		<CopyText label="Secret" showLabel text={app.secret} copyLabel="Copy secret" variant="filled" />
+		<CopyText label="ID" showLabel text={app.id} copyLabel="Copy ID" />
+		<CopyText label="Ironaut's address" showLabel text={mcpAddress} copyLabel="Copy address" />
 	</section>
 	<section>
 		<h2>What's next</h2>

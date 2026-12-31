@@ -2,7 +2,7 @@
 date: 2026-12-31
 topics: ["connected-apps", "sign-in"]
 paths: ["src/lib/server/oauth/**", "src/routes/oauth/authorize/**"]
-amends: [30, 31]
+amends: [31, 32]
 ---
 
 # Gemini is a built-in app, recognised by the shape of its ID, and keeps its refresh token
@@ -17,11 +17,11 @@ Gemini identifies itself with a client ID metadata document when a server says i
 
 ## Decision
 
-**Changes to 0030**
+**Changes to 0031**
 
 - "The list stays closed" and "the server still fetches only the listed documents" gain one exception: IDs of Gemini's shape. Claude and ChatGPT keep one fixed ID each, and the rejection of a pattern for ChatGPT stands
 
-**Changes to 0031**
+**Changes to 0032**
 
 - A refresh token that isn't replaced needed a secret as well. Gemini is the exception
 - The rules for added apps stay, and a Gemini someone added with an ID and secret is still an added app

@@ -15,6 +15,8 @@
 	/* The main button on a screen, and nothing else. */
 	--color-action: light-dark(#ff7f50, #ff8a6b);
 	--color-onaction: light-dark(#2e0e04, #2e0e04);
+	/* Around the main button where its own colour is too close to the page's. */
+	--color-actionedge: light-dark(#c2491d, #ff8a6b);
 	--color-track: light-dark(#e3ece7, #372e60);
 	--color-field: light-dark(#7c9186, #8478b4);
 	--color-danger: light-dark(#b3261e, #ff9c94);
@@ -85,6 +87,20 @@
 	--height-row: 3.75rem;
 	/* The bottom bar, without the home bar under it. */
 	--height-nav: 4.25rem;
+
+	/*
+	 * The sizes a setup can pick for a part of the workout screen. `control` is the height of its
+	 * buttons, and is never below --tap.
+	 */
+	--workout-small-control: var(--tap);
+	--workout-small-number: 1.25rem;
+	--workout-small-words: 1.0625rem;
+	--workout-medium-control: 3.5rem;
+	--workout-medium-number: 1.75rem;
+	--workout-medium-words: 1.375rem;
+	--workout-large-control: 4.5rem;
+	--workout-large-number: 2.5rem;
+	--workout-large-words: 2rem;
 
 	/* What a phone's status bar, home indicator and rounded corners cover. Usually nothing. */
 	--safe-top: env(safe-area-inset-top, 0px);

@@ -81,3 +81,15 @@ python3 docs/adr/adr.py find <paths>
 ```
 
 If you make a decision that's expensive to reverse, or replace an earlier one, record it in the same pull request with `python3 docs/adr/adr.py new`. `new --help` shows how.
+
+A new record is named after the task that adds it, so tasks built at the same time can't clash:
+
+| Record         | Reference | File name         |
+| -------------- | --------- | ----------------- |
+| A task's first | `T48`     | `T48-<title>.md`  |
+| Its second     | `T48b`    | `T48b-<title>.md` |
+| Its third      | `T48c`    | `T48c-<title>.md` |
+
+`new` reads the task from a branch such as `orbit/t48-name`. On any other branch, pass `--task T48`. If there's no task, pass `--number` to take the next free number. Numbered records keep their numbers.
+
+If `check` finds two records with the same reference, run `python3 docs/adr/adr.py renumber <file>` on the newer one, then `sync`. A numbered record gets the next free number, and a task record gets its task's next free letter.

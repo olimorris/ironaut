@@ -1,16 +1,28 @@
 import { render } from 'svelte/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { defaultSetup } from '#lib/setup/index.ts';
 import Page from './+page.svelte';
 
-test('the front page says Ironaut', () => {
-	const { head, body } = render(Page);
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
-	expect(head).toContain('<title>Ironaut</title>');
-	expect(body).toContain('<h1>Ironaut</h1>');
+const data = {
+	accountId: 1,
+	hasWaitingProposal: false,
+	received: { revision: 1, setup: defaultSetup },
+	exercises: [],
+	sessions: []
+};
+const props = { data, params: {}, form: null };
+
+test('the front page says Today', () => {
+	const { head, body } = render(Page, { props });
+
+	expect(head).toContain('<title>Today · Ironaut</title>');
+	expect(body).toMatch(/<h1[^>]*>Today<\/h1>/);
 });
 
 test('the front page has a button that signs out', () => {
-	const { body } = render(Page);
+	const { body } = render(Page, { props });
 
 	expect(body).toContain('action="?/signOut"');
 	expect(body).toContain('Sign out');

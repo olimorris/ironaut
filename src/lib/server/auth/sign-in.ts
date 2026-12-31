@@ -38,14 +38,30 @@ export async function checkPassword(
  * Signs someone in once their password or setup code has been accepted. With 2FA on they aren't
  * signed in yet: it returns `needsCode`, and `enterCode` does the rest. These two are the only ways to
  * a new session, so anything else that sign-in has to ask for goes here.
+ *
+ * Returns `wrong`, having changed nothing, if the account's password is no longer the one in `user`,
+ * or the account is gone. Otherwise someone who only knows the old password could get a session, or
+ * reach the code step, just after the change had ended the others.
  */
-export function finishSignIn(db: Db, cookies: Cookies, user: User): { needsCode: boolean } {
-	if (hasTwoFactor(db, user.id)) {
-		startPendingSignIn(db, cookies, user.id);
-		return { needsCode: true };
-	}
-	signIn(db, cookies, user.id);
-	return { needsCode: false };
+export function finishSignIn(
+	db: Db,
+	cookies: Cookies,
+	user: User
+): { needsCode: boolean } | { wrong: true } {
+	return db.transaction(
+		() => {
+			if (passwordHashOf(db, user.id) !== user.passwordHash) return { wrong: true };
+
+			if (hasTwoFactor(db, user.id)) {
+				startPendingSignIn(db, cookies, user.id);
+				return { needsCode: true };
+			}
+			signIn(db, cookies, user.id);
+			return { needsCode: false };
+		},
+		// `scripts/reset-password.ts` can change the password from another process.
+		{ behavior: 'immediate' }
+	);
 }
 
 /** The step after the password. `expired` means the password has to be entered again. */

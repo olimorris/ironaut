@@ -1,10 +1,13 @@
 // Does whole workouts, from Today to the end, with the real pages' data, routes and database. Only
 // the browser's storage and the connection are stand-ins.
 
+import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { IDBFactory } from 'fake-indexeddb';
 import { render } from 'svelte/server';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { WorkoutSet } from '#lib/history/index.ts';
+import { ACCOUNT_HEADER } from '#lib/offline/format.ts';
 import type { User } from '#lib/server/auth/accounts.ts';
 import { addAccount } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
@@ -21,7 +24,12 @@ import {
 } from '#lib/setup/index.ts';
 import { ActiveWorkout, type WorkoutData } from '#lib/workout/active-workout.svelte.ts';
 import { sendWaitingSets } from '#lib/workout/send.ts';
-import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
+import {
+	loadWorkouts,
+	onWorkoutStorageChange,
+	workoutsSaved,
+	WorkoutStorage
+} from '#lib/workout/storage.ts';
 import {
 	openToday,
 	receiveTodayData,
@@ -43,9 +51,9 @@ let ann: User;
 let ben: User;
 /** Who the browser's cookie belongs to. */
 let signedIn: User;
-/** What the device holds. */
+/** What the device's localStorage holds. */
 let device: Map<string, string>;
-/** What the device held when each request was made. */
+/** What localStorage held when each request was made. */
 let deviceAtRequests: { path: string; text: string }[];
 /** Answers in place of the server. Undefined lets the real route answer. */
 let intercept: (path: string, body: string) => Response | undefined;
@@ -79,7 +87,14 @@ beforeEach(async () => {
 			return device.size;
 		}
 	});
-	return () => {
+	vi.stubGlobal('indexedDB', new IDBFactory());
+	// Only asked who's signed in, when the device doesn't know whose it is.
+	vi.stubGlobal('fetch', async () => {
+		return new Response('ok', { headers: { [ACCOUNT_HEADER]: String(signedIn.id) } });
+	});
+	await loadWorkouts();
+	return async () => {
+		await workoutsSaved();
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
@@ -106,10 +121,17 @@ async function pageData<T>(load: (event: never) => unknown): Promise<T> {
 	return structuredClone(await load({ locals: { user: signedIn } } as never)) as T;
 }
 
+/** Closes the app, and opens it from what's on the device. */
+async function reopenApp() {
+	await workoutsSaved();
+	await loadWorkouts();
+}
+
 const storageOf = (user: User) => new WorkoutStorage(user.id);
 
 /** Loads Today, as opening the page does. */
 async function today() {
+	await reopenApp();
 	const data = await pageData<TodayData>(loadToday);
 	receiveTodayData(storageOf(signedIn), data);
 	return openToday(storageOf(signedIn), data, new Date());
@@ -123,6 +145,7 @@ const start = (view: TodayView, day = view.nextDay.key) =>
 
 /** Opens the workout page, which is also what a reload does. */
 async function openWorkout(): Promise<ActiveWorkout> {
+	await reopenApp();
 	const storage = storageOf(signedIn);
 	const data = await pageData<WorkoutData>(loadWorkout);
 	return new ActiveWorkout(storage, storage.readWorkout()!, data, () => {
@@ -726,10 +749,45 @@ describe('saving and sending', () => {
 		expect(storedSets(ben)).toHaveLength(programmedSetCount(defaultSetup, 'push'));
 		expect(storedSets(ann)).toEqual([]);
 
+		// Ben signing in removed the rest of Ann's workout, but never a set that wasn't sent.
 		signedIn = ann;
-		expect(await today()).toMatchObject({ dayInProgress: 'Push', unsentSetCount: 1 });
+		const annsToday = await today();
+		expect(annsToday).toMatchObject({ dayInProgress: null, unsentSetCount: 1 });
+		expect(annsToday.nextDay.key).toBe('pull');
+		start(annsToday);
 		await finish();
-		expect(storedSets(ann)).toHaveLength(programmedSetCount(defaultSetup, 'push'));
+		expect(storedSets(ann)).toHaveLength(1 + programmedSetCount(defaultSetup, 'pull'));
+		expect(storedSets(ben)).toHaveLength(programmedSetCount(defaultSetup, 'push'));
+	});
+
+	test('an undo that was not sent outlives someone else signing in, and is sent later', async () => {
+		const workout = await startedWorkout();
+		await pressDone(workout);
+		expect(storedSets(ann)).toHaveLength(1);
+		intercept = () => new Response(null, { status: 503 });
+		workout.undoLastSet();
+		await sending;
+
+		signedIn = ben;
+		intercept = () => undefined;
+		start(await today());
+		await finish();
+
+		signedIn = ann;
+		start(await today());
+		expect(
+			storageOf(ann)
+				.readSessions()
+				.flatMap(({ undoneSets }) => undoneSets)
+		).toHaveLength(1);
+		await sendWaitingSets(storageOf(ann), connection);
+		expect(storedSets(ann)).toEqual([]);
+		await reopenApp();
+		expect(
+			storageOf(ann)
+				.readSessions()
+				.flatMap(({ undoneSets }) => undoneSets)
+		).toMatchObject([{ isConfirmed: true }]);
 	});
 
 	test('the page hears when a set has been sent', async () => {

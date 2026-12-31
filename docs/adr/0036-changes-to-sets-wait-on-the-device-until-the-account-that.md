@@ -44,7 +44,7 @@ People log sets where there's no signal, and the answer to a send can be lost. T
 - 0028: Done isn't the only thing that sends, and a refused set isn't sent on every Done. The server now checks the account, which closes the gap it describes between the check and the send. A waiting edit counts in place of the server's version
 - 0031: undoing a set that was never sent deletes it, and no removal is sent
 - 0034: edits wait too, and History opens offline
-- 0035: the copy lists the last change to each set that was confirmed before it was asked for, not the sets' IDs
+- 0035: the copy lists the last change to each set that was confirmed before it was asked for, not the sets' IDs. `SAVED_DATA_FORMAT` is 2, so a copy from before is ignored until the next refresh
 
 ## Alternatives rejected
 

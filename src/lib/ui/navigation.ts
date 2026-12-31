@@ -14,6 +14,7 @@ export interface NavLink {
  */
 export const navLinks: NavLink[] = [
 	{ href: '/', label: 'Today', icon: 'today' },
+	{ href: '/history', label: 'History', icon: 'check' },
 	{ href: '/exercises', label: 'Exercises', icon: 'search' },
 	{ href: '/setups', label: 'Setup', icon: 'setup' },
 	{ href: '/settings', label: 'Settings', icon: 'settings' }

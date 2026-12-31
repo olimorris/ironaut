@@ -34,7 +34,13 @@ test.each(places)('the %s has every link of the one list, in its order', (place)
 });
 
 test('only pages that exist are listed', () => {
-	expect(navLinks.map(({ label }) => label)).toEqual(['Today', 'Exercises', 'Setup', 'Settings']);
+	expect(navLinks.map(({ label }) => label)).toEqual([
+		'Today',
+		'History',
+		'Exercises',
+		'Setup',
+		'Settings'
+	]);
 });
 
 test.each(places)('only the current page is marked in the %s', (place) => {

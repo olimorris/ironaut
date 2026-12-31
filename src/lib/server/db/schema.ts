@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import type { Weights } from '../../equipment/index.ts';
 import type { EquipmentType, Muscle } from '../../exercises/exercise.ts';
+import type { Setup } from '../../setup/schema.ts';
 
 // These build new columns on each call, because a Drizzle column belongs to one table.
 
@@ -132,4 +133,42 @@ export const equipment = sqliteTable(
 		removedAt: integer('removed_at', { mode: 'timestamp_ms' })
 	},
 	(table) => [index('equipment_user').on(table.userId)]
+);
+
+/**
+ * Every setup a person has had, numbered from 1. The highest number is the current one. Rows are
+ * only ever added, by `src/lib/server/setups/`.
+ */
+export const setupRevisions = sqliteTable(
+	'setup_revisions',
+	{
+		userId: userId(),
+		revision: integer('revision').notNull(),
+		setup: text('setup', { mode: 'json' }).$type<Setup>().notNull(),
+		createdAt: createdAt()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.revision] })]
+);
+
+/** Setups that a person, or their agent, suggested in place of the current one. */
+export const setupProposals = sqliteTable(
+	'setup_proposals',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: userId(),
+		/** The revision that was current when this was proposed. */
+		baseRevision: integer('base_revision').notNull(),
+		/** The whole proposed setup, not only what differs. */
+		setup: text('setup', { mode: 'json' }).$type<Setup>().notNull(),
+		status: text('status', { enum: ['waiting', 'approved', 'rejected'] })
+			.notNull()
+			.default('waiting'),
+		createdAt: createdAt(),
+		/** When it was approved or rejected. Null while it's waiting. */
+		decidedAt: integer('decided_at', { mode: 'timestamp_ms' })
+	},
+	(table) => [
+		index('setup_proposals_user').on(table.userId),
+		check('setup_proposals_status', sql`${table.status} in ('waiting', 'approved', 'rejected')`)
+	]
 );

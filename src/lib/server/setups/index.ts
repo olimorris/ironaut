@@ -8,6 +8,7 @@ import { defaultSetup } from '../../setup/built-in/default.ts';
 import { currentFormat, validateSetup, type Setup, type SetupError } from '../../setup/index.ts';
 import type { Db } from '../db/index.ts';
 import { setupProposals, setupRevisions } from '../db/schema.ts';
+import { importedExercisesToAdd, type ImportedExercise } from '../exercises/imported.ts';
 import { listUserExercises, userExerciseIds } from '../exercises/index.ts';
 import { toCurrentFormat } from './current-format.ts';
 import { describeChanges } from './describe-changes.ts';
@@ -44,6 +45,8 @@ export interface Proposal extends ProposalSummary {
 	setup: Setup;
 	/** What it changes in its base revision, as plain English sentences. */
 	changes: string[];
+	/** The custom exercises that approving it would add. Only a waiting import has any. */
+	exercisesToAdd: ImportedExercise[];
 }
 
 const revisionSummaryColumns = {
@@ -161,33 +164,52 @@ export function isOutOfDate(
 /** Returns undefined if there's no such proposal, or if it's someone else's. */
 export function readProposal(db: Db, userId: number, id: number): Proposal | undefined {
 	const proposal = db
-		.select({ ...proposalSummaryColumns, setup: setupProposals.setup })
+		.select({
+			...proposalSummaryColumns,
+			setup: setupProposals.setup,
+			importedExercises: setupProposals.importedExercises
+		})
 		.from(setupProposals)
 		.where(and(eq(setupProposals.id, id), eq(setupProposals.userId, userId)))
 		.get();
 	if (!proposal) return undefined;
 
-	const base = readRevision(db, userId, proposal.baseRevision)!;
+	const { importedExercises, ...stored } = proposal;
+	const imported = importedExercises ?? [];
+	const base = readRevision(db, userId, stored.baseRevision)!;
 	return {
-		...proposal,
+		...stored,
 		isOutOfDate: isOutOfDate(
-			{ ...proposal, format: proposal.setup.schema },
+			{ ...stored, format: stored.setup.schema },
 			currentRevision(db, userId)
 		),
-		changes: describeStoredChanges(db, userId, base.setup, proposal.setup)
+		changes: describeStoredChanges(db, userId, base.setup, stored.setup, imported),
+		exercisesToAdd: stored.status === 'waiting' ? importedExercisesToAdd(db, userId, imported) : []
 	};
 }
 
 /** `describeChanges` only reads the current format, so this migrates older setups first. */
-function describeStoredChanges(db: Db, userId: number, before: Setup, after: Setup): string[] {
+function describeStoredChanges(
+	db: Db,
+	userId: number,
+	before: Setup,
+	after: Setup,
+	imported: readonly ImportedExercise[]
+): string[] {
 	const migratedBefore = toCurrentFormat(db, userId, before);
-	const migratedAfter = toCurrentFormat(db, userId, after);
+	const importedIds = imported.map(({ id }) => id);
+	const migratedAfter = toCurrentFormat(db, userId, after, importedIds);
 	if (!migratedBefore.ok || !migratedAfter.ok) {
 		return [
 			"Replaces the whole setup. The changes can't be listed, because one of the two setups is in a format that this version of Ironaut can't migrate"
 		];
 	}
-	return describeChanges(migratedBefore.setup, migratedAfter.setup, userExerciseNames(db, userId));
+	// The imported names come last: until it's approved, the setup means those by their IDs.
+	const names = new Map([
+		...userExerciseNames(db, userId),
+		...imported.map(({ id, name }) => [id, name] as const)
+	]);
+	return describeChanges(migratedBefore.setup, migratedAfter.setup, names);
 }
 
 /** The names to give `describeChanges` for this person's setups, by exercise ID. */

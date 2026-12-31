@@ -6,10 +6,11 @@
 
 import type { Cookies } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
-import type { Setup, SetupError } from '../../setup/index.ts';
+import { replaceExerciseIds, type Setup, type SetupError } from '../../setup/index.ts';
 import { signedInUser } from '../auth/sessions.ts';
 import type { Db } from '../db/index.ts';
 import { setupProposals, setupRevisions } from '../db/schema.ts';
+import { addImportedExercises, replaceTakenIds } from '../exercises/imported.ts';
 import { toCurrentFormat } from './current-format.ts';
 import { currentRevision, isOutOfDate, readRevision, type Revision } from './index.ts';
 
@@ -19,7 +20,8 @@ type NotFound = { notFound: true };
 type AlreadyDecided = { alreadyDecided: 'approved' | 'rejected' };
 
 /**
- * Makes a waiting proposal the person's current setup. If their setup or Ironaut's setup format has
+ * Makes a waiting proposal the person's current setup, and adds the custom exercises that an
+ * imported one came with, all or nothing. If their setup or Ironaut's setup format has
  * changed since it was proposed, nothing changes, and `outOfDate` is the current revision.
  */
 export function approveProposal(
@@ -37,8 +39,9 @@ export function approveProposal(
 			return { outOfDate: current };
 		}
 
+		const setupToSave = addProposalsExercises(db, userId, found.proposal);
 		markDecided(db, proposalId, 'approved');
-		return { current: addRevision(db, userId, setup) };
+		return { current: addRevision(db, userId, setupToSave) };
 	});
 }
 
@@ -111,6 +114,29 @@ function findWaitingProposal(
 	if (!proposal) return { notFound: true };
 	if (proposal.status !== 'waiting') return { alreadyDecided: proposal.status };
 	return { proposal };
+}
+
+/**
+ * Adds an imported proposal's exercises, and returns the setup to save. Any ID that has been taken
+ * since the import is replaced, in the setup and in the proposal's record of it.
+ */
+function addProposalsExercises(
+	db: Db,
+	userId: number,
+	{ id, setup, importedExercises }: typeof setupProposals.$inferSelect
+): Setup {
+	if (!importedExercises) return setup;
+
+	const { exercises, newIds } = replaceTakenIds(db, userId, importedExercises);
+	addImportedExercises(db, userId, exercises);
+	if (newIds.size === 0) return setup;
+
+	const renumbered = replaceExerciseIds(setup, newIds);
+	db.update(setupProposals)
+		.set({ setup: renumbered, importedExercises: exercises })
+		.where(eq(setupProposals.id, id))
+		.run();
+	return renumbered;
 }
 
 function markDecided(db: Db, proposalId: number, status: 'approved' | 'rejected') {

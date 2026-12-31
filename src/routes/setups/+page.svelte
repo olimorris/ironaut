@@ -49,6 +49,16 @@
 		};
 	});
 
+	/** Such as "Zercher carry: barbell. Works abs, and also traps". */
+	function describeExercise(
+		exercise: PageProps['data']['waitingProposals'][number]['exercisesToAdd'][number]
+	) {
+		const main = exercise.mainMuscles.join(', ').replaceAll('-', ' ');
+		const secondary = exercise.secondaryMuscles.join(', ').replaceAll('-', ' ');
+		const also = secondary ? `, and also ${secondary}` : '';
+		return `${exercise.name}: ${exercise.equipment}. Works ${main}${also}`;
+	}
+
 	function dismiss() {
 		reply = null;
 		sendProblem = null;
@@ -64,7 +74,7 @@
 		<PageHeader title="Setup" />
 
 		{#each data.waitingProposals as proposal, i (proposal.id)}
-			<section>
+			<section id="proposal-{proposal.id}">
 				<h2>Proposed change</h2>
 				<Card class="proposal">
 					<p class="quiet">Proposed {dateFormat.format(proposal.createdAt)}</p>
@@ -79,6 +89,10 @@
 						<ChangeList changes={proposal.changes} />
 					{:else}
 						<p>Nothing would change.</p>
+					{/if}
+					{#if !proposal.isOutOfDate && proposal.exercisesToAdd.length > 0}
+						<h3>Custom exercises it would add</h3>
+						<ChangeList changes={proposal.exercisesToAdd.map(describeExercise)} />
 					{/if}
 					{#if proposal.preview}
 						<ProposalPreview preview={proposal.preview} unit={data.unit} />
@@ -135,6 +149,31 @@
 			{:else}
 				<h2>Your setup can't be shown</h2>
 				<p>This version of Ironaut can't read the format it's saved in.</p>
+			{/if}
+		</section>
+
+		<section>
+			<h2>Import a setup</h2>
+			<form
+				class="import"
+				method="POST"
+				action="?/import"
+				enctype="multipart/form-data"
+				{@attach send}
+			>
+				<label for="setup-file">Setup file exported from another Ironaut server</label>
+				<input id="setup-file" type="file" name="file" accept=".json,application/json" required />
+				<Button type="submit" variant="outlined" disabled={isSending}>Import setup</Button>
+				<p class="quiet">You'll see what would change before anything does.</p>
+			</form>
+			{#if reply?.importErrors?.length}
+				<WarningBox title="What's wrong with the file">
+					<ChangeList
+						changes={reply.importErrors.map(({ path, message }) =>
+							path ? `${path}: ${message}` : message
+						)}
+					/>
+				</WarningBox>
 			{/if}
 		</section>
 	{/snippet}
@@ -217,7 +256,13 @@
 		font-size: var(--text-second);
 	}
 
-	.export {
+	input[type='file'] {
+		max-width: 100%;
+		min-height: var(--tap);
+	}
+
+	.export,
+	.import {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;

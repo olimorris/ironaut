@@ -1,4 +1,5 @@
 export { defaultSetup } from './built-in/default';
+export { replaceExerciseIds, usedExerciseIds } from './exercise-ids';
 export { SETUP_EXPORT_FORMAT, setupExportSchema, type SetupExport } from './export';
 export { fiveByFiveExampleSetup } from './built-in/five-by-five';
 export { heavyDutyExampleSetup } from './built-in/heavy-duty';

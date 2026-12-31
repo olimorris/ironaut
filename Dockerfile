@@ -19,6 +19,9 @@ FROM base
 ENV NODE_ENV=production
 # Not Macronaut's 6227, so both can run on one machine.
 ENV PORT=4766
+# adapter-node's default of 512 KB would refuse setup files that the app accepts, up to 1 MB. This
+# leaves room for the form around the file.
+ENV BODY_SIZE_LIMIT=2M
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY package.json ./

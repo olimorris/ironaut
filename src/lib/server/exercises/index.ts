@@ -1,5 +1,6 @@
 // Every exercise a person can use: the built-in library and their own. Every function takes the
-// person's user ID, and only reads and changes that person's custom exercises.
+// person's user ID, and only reads and changes that person's custom exercises. Importing a setup,
+// in `imported.ts`, also checks whether anyone else has an ID.
 
 import { randomBytes } from 'node:crypto';
 import { and, asc, eq } from 'drizzle-orm';
@@ -22,6 +23,8 @@ export interface UsableExercise extends Exercise {
  * Stored setups and history hold custom IDs, so don't change it.
  */
 export const CUSTOM_ID_PREFIX = 'custom-';
+
+export const newCustomExerciseId = () => CUSTOM_ID_PREFIX + randomBytes(8).toString('hex');
 
 const builtIn = (exercise: Exercise): UsableExercise => ({
 	...exercise,
@@ -74,7 +77,7 @@ export function createCustomExercise(
 	const parsed = parseInput(newExerciseSchema, input);
 	if ('errors' in parsed) return parsed;
 
-	const id = CUSTOM_ID_PREFIX + randomBytes(8).toString('hex');
+	const id = newCustomExerciseId();
 	const added = db
 		.insert(customExercises)
 		.values({ ...parsed.value, id, userId })

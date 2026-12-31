@@ -118,6 +118,7 @@ describe('proposing', () => {
 			decidedAt: null,
 			isOutOfDate: false,
 			setup: named('Changed'),
+			exercisesToAdd: [],
 			changes: ['Setup name: "Push, Pull, Legs" becomes "Changed"']
 		});
 		expect(readProposal(db, ann.id, proposal.id)).toEqual(proposal);

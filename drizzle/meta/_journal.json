@@ -78,6 +78,13 @@
 			"when": 1798745551723,
 			"tag": "0010_connections",
 			"breakpoints": true
+		},
+		{
+			"idx": 11,
+			"version": "6",
+			"when": 1798748570005,
+			"tag": "0011_imported_exercises",
+			"breakpoints": true
 		}
 	]
 }

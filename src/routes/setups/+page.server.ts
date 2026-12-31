@@ -3,7 +3,8 @@ import { exercises as builtInExercises } from '#lib/exercises/index.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import { toCurrentFormat } from '#lib/server/setups/current-format.ts';
 import { approveProposal, rejectProposal, restoreRevision } from '#lib/server/setups/decide.ts';
-import { parseWholeNumber } from '#lib/server/setups/http.ts';
+import { parseWholeNumber, readSetupFileUpload } from '#lib/server/setups/http.ts';
+import { importSetup, type ImportRefusal } from '#lib/server/setups/import.ts';
 import {
 	currentRevision,
 	describeChanges,
@@ -37,12 +38,20 @@ export const load: PageServerLoad = ({ locals }) => {
 	const waitingProposals = listProposals(db, userId)
 		.filter(({ status }) => status === 'waiting')
 		.map(({ id, createdAt, baseRevision, isOutOfDate }) => {
-			const setup = toCurrentFormat(db, userId, readProposal(db, userId, id)!.setup);
+			const proposal = readProposal(db, userId, id)!;
+			const { exercisesToAdd } = proposal;
+			const pendingIds = exercisesToAdd.map((exercise) => exercise.id);
+			const setup = toCurrentFormat(db, userId, proposal.setup, pendingIds);
+			const names = new Map([
+				...exerciseNames,
+				...exercisesToAdd.map((exercise) => [exercise.id, exercise.name] as const)
+			]);
 			return {
 				id,
 				createdAt,
 				isOutOfDate,
-				changes: describeIfReadable(setupOf(baseRevision), setup, exerciseNames),
+				changes: describeIfReadable(setupOf(baseRevision), setup, names),
+				exercisesToAdd,
 				// One that's out of date can't be accepted, and its base is no longer the current setup.
 				preview: isOutOfDate ? null : previewProposal(db, userId, id, currentSetup, setup)
 			};
@@ -100,6 +109,9 @@ async function readDecision(
 	return { cookies, number: parseWholeNumber(String(form.get(field))) };
 }
 
+const importRefused = ({ reason, message, errors }: ImportRefusal) =>
+	fail(reason === 'tooLarge' ? 413 : 400, { problem: message, importErrors: errors });
+
 const noSuchProposal = () => fail(404, { problem: "That proposed change doesn't exist." });
 const noSuchRevision = () => fail(404, { problem: "That earlier setup doesn't exist." });
 
@@ -109,6 +121,16 @@ function alreadyDecided(decision: 'approved' | 'rejected') {
 }
 
 export const actions: Actions = {
+	async import({ request, locals }) {
+		const upload = await readSetupFileUpload(request);
+		if ('refusal' in upload) return importRefused(upload.refusal);
+
+		const result = importSetup(getDb(), locals.user!.id, upload.file);
+		if ('refusal' in result) return importRefused(result.refusal);
+		// The page shows each waiting proposal's summary, so this scrolls to the new one.
+		redirect(303, `/setups#proposal-${result.proposal.id}`);
+	},
+
 	async accept(event) {
 		const { cookies, number } = await readDecision(event, 'proposalId');
 		if (number === undefined) return noSuchProposal();

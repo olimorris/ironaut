@@ -1,4 +1,9 @@
-import { SETUP_EXPORT_FORMAT, type Setup, type SetupExport } from '../../setup/index.ts';
+import {
+	SETUP_EXPORT_FORMAT,
+	usedExerciseIds,
+	type Setup,
+	type SetupExport
+} from '../../setup/index.ts';
 import type { Db } from '../db/index.ts';
 import { listUserExercises } from '../exercises/index.ts';
 import { toCurrentFormat } from './current-format.ts';
@@ -20,11 +25,7 @@ export function exportActiveSetup(db: Db, userId: number): SetupExport | undefin
 }
 
 function usedCustomExercises(db: Db, userId: number, setup: Setup): SetupExport['exercises'] {
-	const usedIds = new Set(
-		Object.values(setup.programme.days).flatMap((day) =>
-			day.exercises.map(({ exercise }) => exercise)
-		)
-	);
+	const usedIds = usedExerciseIds(setup);
 	return (
 		listUserExercises(db, userId)
 			.filter(({ id, isCustom }) => isCustom && usedIds.has(id))

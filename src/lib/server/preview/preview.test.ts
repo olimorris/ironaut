@@ -10,6 +10,7 @@ import { setupProposals } from '../db/schema.ts';
 import { createTestDb } from '../db/testing.ts';
 import { addEquipment, listEquipment, removeEquipment } from '../equipment/index.ts';
 import { addSession, addSet } from '../history/index.ts';
+import { importSetup } from '../setups/import.ts';
 import { proposeSetup } from '../setups/index.ts';
 import { replayProposal } from './index.ts';
 
@@ -348,4 +349,24 @@ test('changes nothing, even where reading would store defaults', async () => {
 
 	expect(snapshot()).toBe(before);
 	expect(listEquipment(db, ann).some(({ id }) => id === barbell)).toBe(true);
+});
+
+test('names an exercise that comes with an import before it has been added', () => {
+	const id = 'custom-0123456789abcdef';
+	const setup = structuredClone(defaultSetup);
+	benchIn(setup).exercise = id;
+	const exercise = {
+		id,
+		name: 'Landmine press',
+		equipment: 'barbell',
+		mainMuscles: ['chest'],
+		secondaryMuscles: []
+	};
+	const file = { format: 'ironaut-export/1', setup, exercises: [exercise] };
+	const result = importSetup(db, ann, new TextEncoder().encode(JSON.stringify(file)));
+	if (!('proposal' in result)) throw new Error('The test file was refused');
+
+	expect(replay(result.proposal.id).newExercises).toMatchObject([
+		{ exercise: id, exerciseName: 'Landmine press' }
+	]);
 });

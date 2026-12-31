@@ -1,0 +1,630 @@
+[
+	{
+		"name": "fewer reps after a weight increase is not a decline",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 34,
+							"fullReps": 6
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 34, "aimReps": 7 }
+	},
+	{
+		"name": "fewer reps at the same weight is a decline",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 6, "flag": "decline" }
+	},
+	{
+		"name": "the same reps at the same weight is not a decline",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 8 }
+	},
+	{
+		"name": "a lower weight is a decline, even with more reps",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 34,
+							"fullReps": 6
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 6, "flag": "decline" }
+	},
+	{
+		"name": "a worse session on other equipment is not a decline",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "machine",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 30,
+							"fullReps": 5
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 9 }
+	},
+	{
+		"name": "a worse session in another place in the workout is not a decline",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 4,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 6
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 7 }
+	},
+	{
+		"name": "sessions in between that are not comparable are skipped",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 4,
+							"isWarmup": false,
+							"weightKg": 34,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 6, "flag": "decline" }
+	},
+	{
+		"name": "fewer total reps across the sets is a decline",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 3, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						},
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						},
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						},
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						},
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 6, "flag": "decline" }
+	},
+	{
+		"name": "the same total reps across the sets is not a decline",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 3, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 1 }, "then": { "weight": "hold", "flag": "decline" } },
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						},
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						},
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 6
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						},
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						},
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 8 }
+	},
+	{
+		"name": "a session that is not a decline restarts the count",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 2 }, "then": { "weight": "hold", "flag": "decline" } },
+				{
+					"when": { "allSetsAtLeast": "range.max" },
+					"then": { "weight": "increase", "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 6
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 6
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 7 }
+	},
+	{
+		"name": "a lower weight and then fewer reps make two declines",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 2 }, "then": { "weight": "hold", "flag": "decline" } },
+				{
+					"when": { "allSetsAtLeast": "range.max" },
+					"then": { "weight": "increase", "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 34,
+							"fullReps": 7
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 6
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 6, "flag": "decline" }
+	},
+	{
+		"name": "more declines than the rule asks for still match",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 2 }, "then": { "weight": "hold", "flag": "decline" } },
+				{
+					"when": { "allSetsAtLeast": "range.max" },
+					"then": { "weight": "increase", "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 6
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 5
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 6, "flag": "decline" }
+	}
+]

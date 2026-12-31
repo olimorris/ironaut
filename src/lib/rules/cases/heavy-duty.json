@@ -1,0 +1,160 @@
+[
+	{
+		"name": "partials do not trigger an increase",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 2 }, "then": { "weight": "hold", "flag": "decline" } },
+				{
+					"when": { "allSetsAtLeast": "range.max" },
+					"then": { "weight": "increase", "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7,
+							"partialReps": 2
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 8 }
+	},
+	{
+		"name": "rest-pause reps do not trigger an increase",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 2 }, "then": { "weight": "hold", "flag": "decline" } },
+				{
+					"when": { "allSetsAtLeast": "range.max" },
+					"then": { "weight": "increase", "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7,
+							"restPauseReps": 3
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 8 }
+	},
+	{
+		"name": "full reps trigger an increase whatever else was recorded",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 2 }, "then": { "weight": "hold", "flag": "decline" } },
+				{
+					"when": { "allSetsAtLeast": "range.max" },
+					"then": { "weight": "increase", "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8,
+							"partialReps": 2,
+							"restPauseReps": 1
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 34, "aimReps": 6 }
+	},
+	{
+		"name": "partials and rest-pause reps do not hide a decline",
+		"input": {
+			"exercise": { "exercise": "dumbbell-bench-press", "sets": 1, "repRange": [6, 8] },
+			"rules": [
+				{ "when": { "declines": 2 }, "then": { "weight": "hold", "flag": "decline" } },
+				{
+					"when": { "allSetsAtLeast": "range.max" },
+					"then": { "weight": "increase", "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "last+1" } }
+			],
+			"equipment": "dumbbells",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 8
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 7,
+							"partialReps": 3
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "dumbbell-bench-press",
+							"equipment": "dumbbells",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 32,
+							"fullReps": 6,
+							"restPauseReps": 4
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [30, 32, 34]
+		},
+		"expected": { "kind": "target", "weightKg": 32, "aimReps": 6, "flag": "decline" }
+	}
+]

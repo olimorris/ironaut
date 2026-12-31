@@ -1,0 +1,292 @@
+{
+	"description": [
+		"Each case works out the warm-up sets for one exercise. `warmup` is the exercise's warm-up name, left out when it has none. `warmups` is the setup's section of that name.",
+		"`targetWeight`, `availableWeights` and the weights in `expected` share one unit, and `availableWeights` can be in any order.",
+		"Each step takes `percent` of the target and uses the heaviest available weight that isn't above it, or the lightest if all are above. A weight up to 0.000000001 over counts as not above, to absorb binary rounding.",
+		"The result is empty when there is no warm-up, the name isn't in `warmups` or there are no available weights."
+	],
+	"cases": [
+		{
+			"name": "uses a percentage that is available exactly",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 40,
+			"availableWeights": [10, 20, 28, 40],
+			"expected": [
+				{
+					"weight": 20,
+					"reps": 6
+				},
+				{
+					"weight": 28,
+					"reps": 3
+				}
+			]
+		},
+		{
+			"name": "rounds down, even when the weight above is closer",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 32,
+			"availableWeights": [14, 16, 20, 22, 24],
+			"expected": [
+				{
+					"weight": 16,
+					"reps": 6
+				},
+				{
+					"weight": 22,
+					"reps": 3
+				}
+			]
+		},
+		{
+			"name": "accepts weights in any order",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 32,
+			"availableWeights": [24, 14, 22, 16, 20],
+			"expected": [
+				{
+					"weight": 16,
+					"reps": 6
+				},
+				{
+					"weight": 22,
+					"reps": 3
+				}
+			]
+		},
+		{
+			"name": "uses the lightest weight when none is low enough",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 20,
+			"availableWeights": [20, 22.5, 25],
+			"expected": [
+				{
+					"weight": 20,
+					"reps": 6
+				},
+				{
+					"weight": 20,
+					"reps": 3
+				}
+			]
+		},
+		{
+			"name": "uses the lightest weight for only the steps below it",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 40,
+			"availableWeights": [25, 30],
+			"expected": [
+				{
+					"weight": 25,
+					"reps": 6
+				},
+				{
+					"weight": 25,
+					"reps": 3
+				}
+			]
+		},
+		{
+			"name": "keeps a weight that binary rounding would put just under",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 30,
+			"availableWeights": [15, 20, 21],
+			"expected": [
+				{
+					"weight": 15,
+					"reps": 6
+				},
+				{
+					"weight": 21,
+					"reps": 3
+				}
+			]
+		},
+		{
+			"name": "takes a percentage with a fraction",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 62.5,
+						"reps": 5
+					}
+				]
+			},
+			"targetWeight": 100,
+			"availableWeights": [60, 62.5, 65],
+			"expected": [
+				{
+					"weight": 62.5,
+					"reps": 5
+				}
+			]
+		},
+		{
+			"name": "keeps the steps in the order listed",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 80,
+						"reps": 2
+					},
+					{
+						"percent": 40,
+						"reps": 8
+					}
+				]
+			},
+			"targetWeight": 100,
+			"availableWeights": [40, 80],
+			"expected": [
+				{
+					"weight": 80,
+					"reps": 2
+				},
+				{
+					"weight": 40,
+					"reps": 8
+				}
+			]
+		},
+		{
+			"name": "is empty when the exercise has no warm-up",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 40,
+			"availableWeights": [10, 20],
+			"expected": []
+		},
+		{
+			"name": "is empty when the warm-up has no steps",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": []
+			},
+			"targetWeight": 40,
+			"availableWeights": [10, 20],
+			"expected": []
+		},
+		{
+			"name": "is empty when the warm-up name isn't defined",
+			"warmup": "constructor",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 40,
+			"availableWeights": [10, 20],
+			"expected": []
+		},
+		{
+			"name": "is empty when there are no available weights",
+			"warmup": "two-step",
+			"warmups": {
+				"two-step": [
+					{
+						"percent": 50,
+						"reps": 6
+					},
+					{
+						"percent": 70,
+						"reps": 3
+					}
+				]
+			},
+			"targetWeight": 40,
+			"availableWeights": [],
+			"expected": []
+		}
+	]
+}

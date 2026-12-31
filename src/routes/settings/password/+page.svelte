@@ -43,7 +43,10 @@
 		error={form?.problems.newPassword}
 		required
 	/>
-	<p id="{uid}-ends">This device stays signed in. Your other devices are signed out.</p>
+	<p id="{uid}-ends">
+		This device stays signed in. Your other devices are signed out. Connected apps are disconnected
+		and have to be connected again.
+	</p>
 	<Button type="submit" size="large" aria-describedby="{uid}-ends">Change password</Button>
 </form>
 

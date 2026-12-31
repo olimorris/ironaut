@@ -1,0 +1,83 @@
+# Work on Ironaut
+
+## Run it locally
+
+You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).
+
+```sh
+bun install
+cp .env.example .env
+bun run dev
+```
+
+Then open the address it prints, usually <http://localhost:5173>. The setup code for the admin account is in the terminal, and is printed when you open the first page.
+
+`DATABASE_PATH` in `.env` is the path of the SQLite database file. The app creates the file if it's missing, but not the folder it's in. Without the setting, `bun run dev` answers every page with an error and `bun run start` exits.
+
+To run the built app instead:
+
+```sh
+bun run build
+DATABASE_PATH=ironaut.db ORIGIN=http://localhost:3000 bun run start
+```
+
+It serves on port 3000 unless you set `PORT`. `bun run start` doesn't read `.env`, so set these on the command line, and run it from the root of the repo, because it reads the migrations from `drizzle/`. Without `ORIGIN`, the app expects HTTPS and refuses forms sent from an `http://` page.
+
+## Change the database
+
+Edit `src/lib/server/db/schema.ts`, then generate a migration:
+
+```sh
+bun run db:generate --name=<what_it_does>
+```
+
+Commit what it adds to `drizzle/`. The app applies it the next time it starts. Never edit a migration that's on main.
+
+Each new table or column also needs example rows in `src/lib/server/db/upgrade/rows/`. [ADR 0002](adr/0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md) explains those, and what to do when `check:migrations` fails.
+
+## Checks
+
+CI runs these on every pull request:
+
+```sh
+bun run check                  # types
+bun run lint                   # formatting and lint rules (`bun run format` fixes formatting)
+git fetch origin main          # check:migrations compares with origin/main
+bun run check:migrations
+python3 docs/adr/adr.py check  # decision records
+bun run test
+bun run build
+```
+
+It also tests the Docker install:
+
+```sh
+bash docker/smoke-test.sh
+```
+
+That needs Docker with Compose and port 4766 free. It ignores `.env` and uses volumes of its own, which it deletes when it ends.
+
+## Where code goes
+
+- `src/routes/`: pages and API endpoints
+- `src/lib/server/`: server code, with a folder for each area, such as `auth` or `history`
+- `src/lib/ui/`: shared components
+- `src/lib/workout/`: the workout screen's components
+- `src/lib/setup/`: the setup format, its checks and the built-in setups
+- `src/lib/rules/`: the rules that set the next target
+
+Tests sit next to the code, as `*.test.ts`.
+
+## Pull request titles
+
+Write them as `type: what changed`, such as `feat: add the history screen`.
+
+## Decision records
+
+Architecture decisions are recorded in [`docs/adr/`](adr/). Before changing code, find the records about the paths you'll change:
+
+```sh
+python3 docs/adr/adr.py find <paths>
+```
+
+If you make a decision that's expensive to reverse, or replace an earlier one, record it in the same pull request with `python3 docs/adr/adr.py new`. `new --help` shows how.

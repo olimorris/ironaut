@@ -1,72 +1,62 @@
 # Ironaut
 
-Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far you can only create the admin account, invite people, sign in and change your settings. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
+Ironaut is a strength training app that you host yourself, for you and a few people you invite. It's being built so that your own AI agent can reshape how you train, by editing one setup file that you approve.
 
-## Development
+It's early. You can't record a workout in the app yet, and no agent can connect to it. What's [planned](#world_map-planned) is listed below.
 
-You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).
+## :compass: Principles
 
-```sh
-bun install
-cp .env.example .env
-bun run dev
+Ironaut is [malleable software](https://www.inkandswitch.com/essay/malleable-software/): people can reshape it to fit how they train, without forking it. These principles from the [v1 spec](docs/spec/ironaut-v1.md) say what it's being built to be:
+
+1. **Good defaults.** The app works well without an agent.
+2. **Config only.** Agents change a documented file and never edit the app's code.
+3. **The agent writes the rules and the app runs them.** Workouts need neither AI nor a connection.
+4. **You approve every change.** You can preview it first and undo it later.
+5. **Your setup is yours.** It's readable, can be exported and is kept when Ironaut updates.
+
+## :sparkles: What it does today
+
+- :busts_in_silhouette: Keeps a separate account, setup and history for each person you invite
+- :clipboard: Starts you on a Push, Pull, Legs setup, shows it, and exports it as a file to share
+- :books: Lists the built-in exercises, and lets you add your own
+- :mechanical_arm: Stores your equipment and the weights you can load, in kg or lb
+- :lock: Has optional two-factor sign-in, and sends no usage statistics. The [privacy page](docs/privacy.md) says what can leave your server
+
+## :world_map: Planned
+
+For version 1:
+
+- Logging workouts, with warm-ups, timers and targets for next time
+- Workouts without a connection
+- Connecting your own AI agent through MCP, to propose changes to your setup
+- Importing a setup
+
+Later: built-in AI chat, an iPhone app, Concept2 import and a gallery of shared setups.
+
+## :package: Installation
+
+You need a Linux server with Docker Engine 28 or later, the Compose plugin, git, a domain you control, and to be comfortable with a terminal. To [try it on your own computer](docs/guide/install.md#try-it-on-your-own-computer) first, you only need Docker with Compose, and git.
+
+Follow the [install guide](docs/guide/install.md), or give this to your AI agent, such as Claude Code or Codex:
+
+```text
+Read https://raw.githubusercontent.com/olimorris/ironaut/main/docs/guide/README.md and help me with Ironaut. Ask me what I want to do, and show me each command before you run it.
 ```
 
-Then open the address it prints, usually <http://localhost:5173>. The first time, it also prints a setup code, which you enter to create the admin account.
+## :books: Guides
 
-`DATABASE_PATH` in `.env` is the path of the SQLite database file. The app creates the file if it's missing, but not the folder it's in. Without the setting, `bun run dev` answers every page with an error and `bun run start` exits. `bun run start` doesn't read `.env`, so set it there yourself:
+- [Guide index](docs/guide/README.md)
+- [Install and upgrade](docs/guide/install.md)
+- [Back up, restore and move](docs/guide/backups.md)
+- [Invite and remove people](docs/guide/people.md)
+- [Locked out](docs/guide/locked-out.md): a forgotten password, a lost phone or lost recovery codes
+- [Privacy](docs/privacy.md)
+- [Work on Ironaut](docs/development.md)
 
-```sh
-bun run build
-DATABASE_PATH=ironaut.db ORIGIN=http://localhost:3000 bun run start
-```
+## :mag: How it works
 
-`ORIGIN` is the address people open the app at. Without it, the app expects HTTPS and refuses forms sent from an `http://` page. Anywhere but `localhost`, signing in needs HTTPS.
+Ironaut is one SvelteKit app, written in TypeScript, built with Bun, and run on Node. Docker Compose builds and runs it on your server. Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy. Everything is in one SQLite database, and the app saves a full copy every night.
 
-### Resetting a forgotten password
-
-With Docker Compose, in the folder with `compose.yaml`, while the app is running:
-
-```sh
-docker compose exec app node scripts/reset-password.ts <email or username>
-```
-
-Running from source:
-
-```sh
-DATABASE_PATH=ironaut.db node scripts/reset-password.ts <email or username>
-```
-
-It asks for the new password, then signs the person out on every device. Without a terminal, it reads the password from one line of input.
-
-### Turning off two-factor sign-in for someone
-
-For someone who has lost both their phone and their recovery codes:
-
-```sh
-DATABASE_PATH=ironaut.db node scripts/turn-off-2fa.ts <email or username>
-```
-
-It deletes their key and recovery codes. Their password still works, and their devices stay signed in.
-
-### Changing the database
-
-Edit `src/lib/server/db/schema.ts`, then run `bun run db:generate --name=<what_it_does>` and commit what it adds to `drizzle/`. The app applies it the next time it starts. Never edit a migration that's on main.
-
-Each new table or column also needs example rows in `src/lib/server/db/upgrade/rows/`. [ADR 0002](docs/adr/0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md) explains those, and what to do when `check:migrations` fails.
-
-Before opening a pull request, run what CI runs:
-
-```sh
-bun run check
-bun run lint
-git fetch origin main
-bun run check:migrations
-python3 docs/adr/adr.py check
-bun run test
-bun run build
-```
-
-## Licence
+## :scroll: Licence
 
 [MIT](LICENSE)

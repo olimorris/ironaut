@@ -13,8 +13,10 @@ import {
 	readRevision,
 	userExerciseNames
 } from '#lib/server/setups/index.ts';
+import { weightUnit } from '#lib/server/weight/unit.ts';
 import type { Setup, SetupValidation } from '#lib/setup/index.ts';
 import { describeDays } from './describe-setup.ts';
+import { previewProposal } from './preview.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // The hook in `src/hooks.server.ts` sends anyone who isn't signed in away, so there's a user here.
@@ -40,7 +42,9 @@ export const load: PageServerLoad = ({ locals }) => {
 				id,
 				createdAt,
 				isOutOfDate,
-				changes: describeIfReadable(setupOf(baseRevision), setup, exerciseNames)
+				changes: describeIfReadable(setupOf(baseRevision), setup, exerciseNames),
+				// One that's out of date can't be accepted, and its base is no longer the current setup.
+				preview: isOutOfDate ? null : previewProposal(db, userId, id, currentSetup, setup)
 			};
 		});
 
@@ -58,7 +62,8 @@ export const load: PageServerLoad = ({ locals }) => {
 		/** Null if it's in an older format that can't be migrated. */
 		setup: currentSetup.ok ? describeSetup(currentSetup.setup, exerciseNames) : null,
 		waitingProposals,
-		earlierRevisions
+		earlierRevisions,
+		unit: weightUnit(db, userId)
 	};
 };
 

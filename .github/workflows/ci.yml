@@ -27,6 +27,7 @@ jobs:
       - run: bun run lint
       - run: bun run check:migrations
       - run: python3 docs/adr/adr.py check
+      # Includes the browser tests in tests/e2e, which use the Chrome that's on GitHub's runners.
       - run: bun run test
       - run: bun run build
 

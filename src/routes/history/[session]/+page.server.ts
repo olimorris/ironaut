@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { error, fail } from '@sveltejs/kit';
-import { MAX_WEIGHT_KG } from '#lib/equipment/input.ts';
-import { readWorkoutSet, type WorkoutSet } from '#lib/history/index.ts';
+import { readWorkoutSet } from '#lib/history/index.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import {
 	editSet,
@@ -10,51 +9,31 @@ import {
 	type StoredSet
 } from '#lib/server/history/index.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
-import { parseNumber } from '#lib/ui/number.ts';
-import { fieldNumber, formatKg, toKg, WEIGHT_UNITS, type WeightUnit } from '#lib/weight.ts';
+import { WEIGHT_UNITS } from '#lib/weight.ts';
+import { groupByExercise } from '../history-view.ts';
 import { dayNameReader, exerciseNameReader } from '../names.server.ts';
+import { readTypedSet } from '../typed-set.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
 
-interface ListedExercise {
-	/** Its place and its ID, which only together are unique in a workout. */
-	key: string;
-	position: number;
-	name: string;
-	sets: WorkoutSet[];
-}
-
 export const load: PageServerLoad = ({ locals, params }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
+	const readAt = new Date().toISOString();
 	const workout = readHistory(db, userId, { from: '0000-01-01', to: '9999-12-31' }).find(
 		({ id }) => id === params.session
 	);
 	if (!workout) error(404, 'No such workout');
 
-	const exerciseName = exerciseNameReader(db, userId);
-	// An exercise done twice in one workout has two places in it, and is listed twice. Two exercises
-	// can also share a place, such as when one was swapped for the other.
-	const exercises = new Map<string, ListedExercise>();
-	for (const set of workout.sets) {
-		const { position, exercise } = set;
-		const key = `${position} ${exercise}`;
-		const listed = exercises.get(key) ?? {
-			key,
-			position,
-			name: exerciseName(exercise),
-			sets: []
-		};
-		listed.sets.push(set);
-		exercises.set(key, listed);
-	}
-
+	const { sets, ...session } = workout;
 	return {
+		accountId: userId,
+		readAt,
 		weightUnit: weightUnit(db, userId),
-		date: workout.date,
+		session,
 		dayName: dayNameReader(db, userId)(workout),
-		exercises: [...exercises.values()].sort((a, b) => a.position - b.position)
+		exercises: groupByExercise(sets, exerciseNameReader(db, userId))
 	};
 };
 
@@ -78,40 +57,7 @@ function saveEdit(userId: number, { set, isRemoved }: StoredSet) {
 	editSet(db, userId, { id: randomUUID(), editedAt, isRemoved, set });
 }
 
-/** What was typed in the set's fields, as the set to store. */
-function readTypedSet(
-	form: FormData,
-	stored: WorkoutSet,
-	unit: WeightUnit
-): { value: WorkoutSet } | { problems: Record<string, string> } {
-	const number = (name: string) => parseNumber(String(form.get(name) ?? ''));
-	const typedWeight = number('weight');
-	// The field shows a rounded number, so an untouched one must not replace the exact weight.
-	const isWeightUnchanged = typedWeight === fieldNumber(stored.weightKg, unit);
-	let weightKg = stored.weightKg;
-	if (!isWeightUnchanged) {
-		weightKg = typedWeight === null ? NaN : toKg(typedWeight, unit);
-	}
-
-	const checked = readWorkoutSet({
-		...stored,
-		weightKg,
-		fullReps: number('fullReps'),
-		partialReps: number('partialReps') ?? 0,
-		restPauseReps: number('restPauseReps') ?? 0,
-		isWarmup: form.has('isWarmup'),
-		reachedFailure: form.has('reachedFailure')
-	});
-	if ('value' in checked) return checked;
-
-	const { field } = checked.problem;
-	const message =
-		field === 'weightKg'
-			? `Type a weight from 0 to ${formatKg(MAX_WEIGHT_KG, unit)}.`
-			: 'Type a whole number, 0 or more.';
-	return { problems: { [field]: message } };
-}
-
+/** The page's script changes sets on the device instead. These work before it has loaded. */
 export const actions: Actions = {
 	async correct({ request, locals, params }) {
 		const userId = locals.user!.id;

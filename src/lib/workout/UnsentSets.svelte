@@ -1,16 +1,19 @@
 <!-- Says that some sets are only on this device. Draws nothing once the server has them all. -->
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { unsentSetsOnScreen, unsentSetsText } from './unsent-sets.svelte.ts';
+
 	let { count }: { count: number } = $props();
+
+	// The layout says it on every page that doesn't.
+	onMount(() => {
+		unsentSetsOnScreen.count++;
+		return () => void unsentSetsOnScreen.count--;
+	});
 </script>
 
 <!-- Always here, because screen readers only announce changes to a status they know about. -->
-<p role="status">
-	{#if count === 1}
-		1 set not sent yet. It's saved on this device.
-	{:else if count > 1}
-		{count} sets not sent yet. They're saved on this device.
-	{/if}
-</p>
+<p role="status">{unsentSetsText(count) ?? ''}</p>
 
 <style>
 	p {

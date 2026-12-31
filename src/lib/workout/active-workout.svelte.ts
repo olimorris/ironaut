@@ -26,7 +26,7 @@ import {
 	type WorkoutValues
 } from './components/index.ts';
 import { pickEquipment } from './equipment.ts';
-import { mergeHistory } from './merge-history.ts';
+import { confirmedBeforeDownload, mergeHistory } from './merge-history.ts';
 import { countSetsLeft, exercisesOf, findCurrentSet } from './progress.ts';
 import type { EnteredSet, WorkoutInProgress, WorkoutStorage } from './storage.ts';
 
@@ -38,10 +38,11 @@ export interface WorkoutData {
 	/** From the server, oldest first: all of it, or what the targets need. */
 	history: readonly SessionWithSets[];
 	/**
-	 * The sets that the server had confirmed before the device asked for this. If `history` lacks one,
-	 * it was removed or isn't needed. The page's own data doesn't have this.
+	 * The last change to each set that the server had confirmed before the device asked for this. If
+	 * `history` lacks one of those sets, it was removed or isn't needed. The page's own data doesn't have
+	 * this.
 	 */
-	setIdsConfirmedBefore?: readonly string[];
+	changeIdsConfirmedBefore?: readonly string[];
 }
 
 interface Target {
@@ -409,19 +410,11 @@ export class ActiveWorkout {
 		const { id } = this.#workout.session;
 		const thisSession = sessions.find(({ session }) => session.id === id);
 		this.#savedSets = thisSession?.sets.map(({ set }) => set) ?? [];
-		this.unsentSetCount = sessions
-			.flatMap(({ sets }) => sets)
-			.filter(({ isConfirmed }) => !isConfirmed).length;
-
-		const onDevice = sessions.map(({ session, sets, undoneSets }) => ({
-			...session,
-			sets: sets.map(({ set }) => set),
-			undoneSetIds: undoneSets.map(({ set }) => set.id)
-		}));
+		this.unsentSetCount = this.#storage.countWaitingSets();
 		this.#pastSessions = mergeHistory(
 			this.#data.history,
-			onDevice,
-			this.#data.setIdsConfirmedBefore
+			sessions,
+			confirmedBeforeDownload(this.#data.changeIdsConfirmedBefore)
 		).filter((session) => session.id !== id);
 	}
 

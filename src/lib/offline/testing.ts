@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import puppeteer, { type Browser, type BrowserContext, type Page } from 'puppeteer-core';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
+import { LOGGED_BY_HEADER } from './format.ts';
 import { addAccount, PASSWORD } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
 import { sessions, workoutSessions } from '#lib/server/db/schema.ts';
@@ -67,6 +68,8 @@ type Mode = 'up' | 'stopped' | 'silent' | number;
 export class Site {
 	/** Every request that reached here, such as `GET /settings`. */
 	requests: string[] = [];
+	/** Whose changes get no further than a proxy's error, while everything else works. */
+	blockedSender: number | null = null;
 	private mode: Mode = 'up';
 	private app?: ChildProcess;
 	private appPort = 0;
@@ -81,6 +84,10 @@ export class Site {
 			return;
 		}
 		const { method, url, headers } = incoming;
+		if (this.blockedSender !== null && headers[LOGGED_BY_HEADER] === String(this.blockedSender)) {
+			reply.writeHead(503, { 'content-type': 'text/html' }).end('<h1>Unavailable</h1>');
+			return;
+		}
 		const onwards = request({ port: this.appPort, method, path: url, headers }, async (answer) => {
 			const index = this.held.findIndex(({ path }) => path === url);
 			if (index >= 0) {
@@ -172,10 +179,10 @@ export class Site {
 	}
 }
 
-/** A Chrome of our own, with a new profile that's deleted when it closes. */
-function openChrome(): Promise<Browser> {
+/** A Chrome of our own. Without a folder for its profile, it has a new one that's deleted when it closes. */
+export function openChrome(userDataDir?: string): Promise<Browser> {
 	if (!CHROME) throw new Error('These tests need Google Chrome. Set CHROME_PATH to where it is.');
-	return puppeteer.launch({ executablePath: CHROME, headless: true });
+	return puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir });
 }
 
 export const removeFolder = (folder: string) => rmSync(folder, { recursive: true, force: true });
@@ -224,6 +231,7 @@ export function startApp(changes?: SourceChange[]) {
 		db.delete(workoutSessions).run();
 		db.delete(sessions).run();
 		site.requests = [];
+		site.blockedSender = null;
 		context = await chrome.createBrowserContext();
 		page = await newPage();
 	});
@@ -337,16 +345,43 @@ export const allConfirmed = (userId: number) =>
 		expect(unsentSets.filter(({ account }) => account === String(userId))).toEqual([]);
 	}, SOON);
 
-/** Signs Ann in, and logs one set that reaches the server and one that doesn't. */
+/**
+ * Signs Ann in, and logs one set that reaches the server and one that doesn't. Nothing more of hers is
+ * sent until `site.blockedSender` is null, or it would go as soon as a page opened.
+ */
 export async function logSentAndUnsentSets() {
 	await use('Ann');
 	await startWorkout();
 	await logSet('Set 2 of 3');
 	await allConfirmed(ann);
-	await site.set('stopped');
+	site.blockedSender = ann;
 	await logSet('Set 3 of 3');
-	await site.set('up');
+	// By then it has been noted on the device that the server may have it, and nothing changes it again.
+	await vi.waitFor(async () => {
+		expect((await onDevice()).unsentSets).toMatchObject([{ mayBeOnServer: true }]);
+	}, SOON);
 }
+
+/** Types over the weight of the set that's being done. */
+export async function changeWeight(weight: string) {
+	await page.$eval(
+		'main input',
+		(element, weight) => {
+			const input = element as HTMLInputElement;
+			input.value = weight;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		},
+		weight
+	);
+}
+
+/** Tells a page that someone came back to it. Two can be in front, as in windows side by side. */
+export const comeToFront = (tab = page) =>
+	tab.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
 
 /** Closes the app and opens it again, as if from the home screen. */
 export async function reopen(path = '/') {

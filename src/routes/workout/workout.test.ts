@@ -113,8 +113,16 @@ const connection = (async (path: string, init: RequestInit = {}) => {
 		'/api/v1/sets/edits': postSetEdit
 	};
 	const request = new Request(`http://localhost${path}`, init);
-	return (await handlers[path]({ locals: { user: signedIn }, request } as never)) as Response;
+	const user = signedIn;
+	const reply = (await handlers[path]({ locals: { user }, request } as never)) as Response;
+	return fromIronaut(reply, user);
 }) as typeof fetch;
+
+/** Names the account in a reply, as the hook does for every one. A proxy's reply has no name. */
+function fromIronaut(reply: Response, user = signedIn) {
+	reply.headers.set(ACCOUNT_HEADER, String(user.id));
+	return reply;
+}
 
 /** Loads a page's data as the browser gets it. */
 async function pageData<T>(load: (event: never) => unknown): Promise<T> {
@@ -368,6 +376,20 @@ describe('Today', () => {
 		addSession(db, ann.id, uuidSession('2026-12-31'));
 
 		expect((await today()).nextDay.key).toBe('push');
+	});
+
+	test.each([
+		['one of its sets is', true, 'pull'],
+		['its only set is', false, 'push']
+	])('counts a workout by what is left when %s waiting to be removed', async (_, more, nextDay) => {
+		storeSet(1);
+		if (more) storeSet(2);
+		await today();
+		const [set] = storedSets();
+		const session = uuidSession('2026-12-29');
+		storageOf(ann).removeSet(session, set, new Date(), { leavesOtherSets: more });
+
+		expect((await today()).nextDay.key).toBe(nextDay);
 	});
 
 	describe('when the server has a session but refused all its sets', () => {
@@ -688,7 +710,7 @@ describe('saving and sending', () => {
 		const workout = await startedWorkout();
 		intercept = (path, body) =>
 			path === '/api/v1/sets' && JSON.parse(body).fullReps === 6
-				? Response.json({ message: 'No' }, { status: 400 })
+				? fromIronaut(Response.json({ message: 'No' }, { status: 400 }))
 				: undefined;
 		await pressDone(workout);
 		workout.changes.onRepsChange(7);
@@ -701,7 +723,8 @@ describe('saving and sending', () => {
 	test('a session that the server has lost is sent again', async () => {
 		const workout = await startedWorkout();
 		// It says that it stored the session, and doesn't.
-		intercept = (path) => (path === '/api/v1/sessions' ? new Response(null) : undefined);
+		intercept = (path) =>
+			path === '/api/v1/sessions' ? fromIronaut(new Response(null)) : undefined;
 		await pressDone(workout);
 		expect(storedSets()).toEqual([]);
 

@@ -1,5 +1,6 @@
 // What the Today screen shows, and starting a workout from it.
 
+import { changeIdOf } from '#lib/offline/queue.ts';
 import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
 import type { WorkoutSession } from '#lib/history/index.ts';
 import { isWorkoutComplete } from './progress.ts';
@@ -19,7 +20,7 @@ export interface TodayData {
 	/** Every session the server has. One with no sets left doesn't count as a workout. */
 	sessions: readonly (WorkoutSession & { hasSets: boolean })[];
 	/** See `WorkoutData`. */
-	setIdsConfirmedBefore?: readonly string[];
+	changeIdsConfirmedBefore?: readonly string[];
 }
 
 export interface DayChoice {
@@ -56,12 +57,12 @@ export function receiveTodayData(storage: WorkoutStorage, data: TodayData) {
 export function savedTodayData(storage: WorkoutStorage): TodayData | undefined {
 	const saved = storage.readSavedData();
 	if (!saved) return undefined;
-	const { exercises, history, setIdsConfirmedBefore, brokenSetupRevision } = saved;
+	const { exercises, history, changeIdsConfirmedBefore, brokenSetupRevision } = saved;
 	return {
 		received: latestSetup(storage.readLastWorkingSetup(), brokenSetupRevision),
 		exercises,
 		sessions: history.map(({ sets, ...session }) => ({ ...session, hasSets: sets.length > 0 })),
-		setIdsConfirmedBefore
+		changeIdsConfirmedBefore
 	};
 }
 
@@ -92,10 +93,6 @@ export function openToday(storage: WorkoutStorage, data: TodayData, now: Date): 
 		exerciseNames: day.exercises.map(({ exercise }) => names.get(exercise) ?? 'Unknown exercise')
 	}));
 
-	const waitingSets = storage
-		.readSessions()
-		.flatMap(({ sets }) => sets.filter(({ isConfirmed }) => !isConfirmed));
-
 	return {
 		dayInProgress: workout ? workout.setup.programme.days[workout.session.setupDay].name : null,
 		setupForNewWorkouts: setupInUse,
@@ -103,7 +100,7 @@ export function openToday(storage: WorkoutStorage, data: TodayData, now: Date): 
 		nextDay: choices.find(({ key }) => key === next)!,
 		otherDays: choices.filter(({ key }) => key !== next),
 		shortRest: findShortRest(programme.minRestDays ?? 0, past.at(-1), now),
-		unsentSetCount: waitingSets.length
+		unsentSetCount: storage.countWaitingSets()
 	};
 }
 
@@ -178,11 +175,12 @@ function forgetSentWorkouts(storage: WorkoutStorage, { sessions }: TodayData) {
 function isInSavedData({ sets, undoneSets }: DeviceSession, storage: WorkoutStorage): boolean {
 	const saved = storage.readSavedData();
 	if (!saved) return true;
+	// A changed set has the ID of its change here, because the saved history can have it from before.
 	const knownIds = new Set([
-		...saved.setIdsConfirmedBefore,
+		...saved.changeIdsConfirmedBefore,
 		...saved.history.flatMap((session) => session.sets.map(({ id }) => id))
 	]);
-	return [...sets, ...undoneSets].every(({ set }) => knownIds.has(set.id));
+	return [...sets, ...undoneSets].every((entry) => knownIds.has(changeIdOf(entry)));
 }
 
 const validateReceived = ({ received, exercises }: TodayData) =>
@@ -236,21 +234,26 @@ function chooseSetup(
  */
 function pastSessions(
 	storage: WorkoutStorage,
-	{ sessions, setIdsConfirmedBefore = [] }: TodayData
+	{ sessions, changeIdsConfirmedBefore = [] }: TodayData
 ): WorkoutSession[] {
 	const onDevice = storage.readSessions();
-	const undoneSessionIds = new Set(
-		onDevice
-			.filter(({ sets, undoneSets }) => sets.length === 0 && undoneSets.length > 0)
-			.map(({ session }) => session.id)
-	);
+	const undoneSessionIds = new Set(onDevice.filter(hasNoSetsLeft).map(({ session }) => session.id));
 	const onServer = sessions.filter(({ id, hasSets }) => hasSets && !undoneSessionIds.has(id));
 	const countedIds = new Set(onServer.map(({ id }) => id));
-	const isNewSinceDownload = ({ set }: DeviceSet) => !setIdsConfirmedBefore.includes(set.id);
+	const isNewSinceDownload = (entry: DeviceSet) =>
+		!changeIdsConfirmedBefore.includes(changeIdOf(entry));
 	const onlyOnDevice = onDevice
 		.filter(({ session, sets }) => sets.some(isNewSinceDownload) && !countedIds.has(session.id))
 		.map(({ session }) => session);
 	return [...onServer, ...onlyOnDevice].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+}
+
+/** Whether every set was removed, as far as this device knows. */
+function hasNoSetsLeft({ sets, undoneSets }: DeviceSession): boolean {
+	if (sets.length > 0 || undoneSets.length === 0) return false;
+	const removals = undoneSets.map(({ removal }) => removal);
+	const latest = removals.reduce((a, b) => (b.editedAt > a.editedAt ? b : a));
+	return !latest.leavesOtherSets;
 }
 
 function findShortRest(

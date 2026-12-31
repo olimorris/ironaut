@@ -47,7 +47,7 @@ async function refreshOnce(fetch: Fetch) {
 	const confirmedBefore =
 		ownerBefore.account === null
 			? []
-			: new WorkoutStorage(Number(ownerBefore.account)).readConfirmedSetIds();
+			: new WorkoutStorage(Number(ownerBefore.account)).readConfirmedChangeIds();
 
 	const reply = await fetch('/api/v1/offline', { signal: AbortSignal.timeout(TIMEOUT_MS) });
 	if (!reply.ok) throw new Error(`The server answered ${reply.status}`);
@@ -66,7 +66,7 @@ async function refreshOnce(fetch: Fetch) {
 				equipment,
 				weightUnit,
 				history,
-				setIdsConfirmedBefore: isSameAccount ? confirmedBefore : [],
+				changeIdsConfirmedBefore: isSameAccount ? confirmedBefore : [],
 				brokenSetupRevision: validation.ok ? null : revision
 			},
 			workingSetup: validation.ok ? { revision, setup: validation.setup } : null

@@ -142,6 +142,7 @@ test('a new version takes over once the old one is closed, and unsent sets are s
 	try {
 		await use();
 		await startWorkout();
+		site.blockedSender = ann;
 		const [oldCache] = await cacheNames();
 		await site.run(second);
 		await page.evaluate(async () => {

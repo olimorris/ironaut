@@ -2,17 +2,32 @@
 // what one person did is never shown to, or sent as, another person who signs in here.
 //
 // It's in two IndexedDB databases. Private data is in `src/lib/offline/store.ts`, and goes when the
-// person signs out. Sets the server hasn't confirmed are in `src/lib/offline/queue.ts`, and stay.
+// person signs out. Changes to sets that the server hasn't confirmed are in `src/lib/offline/queue.ts`,
+// and stay. `src/lib/offline/send.ts` sends them.
 //
 // Pages read and change a copy in memory, which `loadWorkouts` fills before the app starts, so none of
-// them has to wait. IndexedDB finishes writing later, so a new set goes to localStorage first, which
-// is written before `setItem` returns. It's moved from there to the queue straight away, or the next
+// them has to wait. IndexedDB finishes writing later, so a new set or change goes to localStorage first,
+// which is written before `setItem` returns. It's moved from there to the queue straight away, or the next
 // time the app opens if the page closes first.
 
 import { askWho } from '#lib/offline/ask-who.ts';
 import { announceDeviceChange, onDeviceChange } from '#lib/offline/changes.ts';
 import { SAVED_DATA_FORMAT } from '#lib/offline/format.ts';
-import { keepUnsentSet, readUnsentSets, removeSentSet } from '#lib/offline/queue.ts';
+import {
+	changeIdOf,
+	clearRefusal,
+	discardRefused,
+	keepUnsentSet,
+	markRefused,
+	readUnsentSets,
+	removeSentSet,
+	startSending,
+	withChange,
+	withRefusal,
+	type SetChange,
+	type SetRemoval,
+	type UnsentSet
+} from '#lib/offline/queue.ts';
 import {
 	nobody,
 	readOwner,
@@ -36,7 +51,7 @@ export interface SetupRevision {
  * last working one, which is kept separately.
  */
 export interface SavedData extends WorkoutData {
-	setIdsConfirmedBefore: readonly string[];
+	changeIdsConfirmedBefore: readonly string[];
 	/** The revision that came with this, if it's broken and an earlier one has to be used. */
 	brokenSetupRevision: number | null;
 }
@@ -73,14 +88,28 @@ export interface WorkoutInProgress {
 
 export interface DeviceSet {
 	set: WorkoutSet;
-	/** Whether the server has said that it stored the set, or its removal if it was undone. */
+	/** The latest change made to it on this device, if the server may have had it before that. */
+	edit?: SetChange;
+	/** Whether the server has said that it stored the set as it is here, or its removal. */
 	isConfirmed: boolean;
+	/** When the server said so, to the second, by the server's clock. */
+	confirmedAt?: string;
+	/** Why the server refused it. */
+	refusal?: string;
 }
 
-/** A set that was undone. The server may have it, so it's told about the removal. */
+/** A set that was removed. The server may have it, so it's told about the removal. */
 export interface UndoneSet extends DeviceSet {
-	/** The edit that removes it. The ID stays the same however often it's sent. */
-	removal: { id: string; editedAt: string };
+	removal: SetRemoval;
+}
+
+/** What the server answered when it stored something. */
+export interface StoredReply {
+	/** The set as the server has it now. A later change from another device can have won. */
+	set: WorkoutSet;
+	isRemoved: boolean;
+	/** By the server's clock, to the second. Undefined if the reply didn't say. */
+	confirmedAt?: string;
 }
 
 export interface DeviceSession {
@@ -98,11 +127,8 @@ export const isUndone = (entry: object): entry is Pick<UndoneSet, 'removal'> => 
 type StoredWorkout = Omit<WorkoutInProgress, 'swappedInExerciseIds' | 'pickedEquipmentIds'> &
 	Partial<WorkoutInProgress>;
 
-/** A set, with its removal if it was undone. */
-type SetRecord = Pick<DeviceSet, 'set'> | Pick<UndoneSet, 'set' | 'removal'>;
-
-/** A set or removal that isn't confirmed, with the session it's sent after. */
-type WaitingSet = SetRecord & { session: WorkoutSession };
+/** A set that the server has confirmed, with the last change that was sent. */
+type ConfirmedSet = Omit<DeviceSet, 'isConfirmed' | 'refusal'> & { removal?: SetRemoval };
 
 /** One account's workouts, as they are in memory. */
 interface AccountWorkouts {
@@ -110,8 +136,8 @@ interface AccountWorkouts {
 	workout?: WorkoutInProgress;
 	savedData?: SavedData;
 	sessions: Map<string, { session: WorkoutSession; isConfirmed: boolean }>;
-	confirmedSets: Map<string, SetRecord>;
-	waitingSets: Map<string, WaitingSet>;
+	confirmedSets: Map<string, ConfirmedSet>;
+	waitingSets: Map<string, UnsentSet>;
 }
 
 /** A change that's in memory, and is being saved. */
@@ -279,35 +305,60 @@ export class WorkoutStorage {
 
 	/** Throws if this device can't save the set. */
 	saveSet(set: WorkoutSet) {
-		this.#keepWaiting({ set });
-		tellListeners();
+		this.#keepWaiting(this.#sessionOf(set), { set });
 	}
 
 	/**
-	 * Marks the set as undone. It isn't deleted, even if it's not confirmed, because it may have reached
-	 * the server or be on its way there. It goes with its session, because until then an open page can
-	 * have history that still has it. Throws if this device can't save that.
+	 * Marks the set as undone. Throws if this device can't save that. The entry stays unless the set was
+	 * never sent, because an open page can have history that still has it. It goes with its session.
 	 */
 	undoSet(set: WorkoutSet, undoneAt: Date) {
-		const removal = { id: crypto.randomUUID(), editedAt: undoneAt.toISOString() };
-		this.#keepWaiting({ set, removal });
-		tellListeners();
+		this.removeSet(this.#sessionOf(set), set, undoneAt);
+	}
+
+	/** Changes a set to this, or puts back one that was removed. Throws if this device can't save it. */
+	editSet(session: WorkoutSession, set: WorkoutSet, editedAt: Date) {
+		checkDeviceCanSave();
+		this.#keepWaiting(session, { set, edit: this.#newChange(set.id, editedAt) });
+	}
+
+	/** Removes a set. Throws if this device can't save that. */
+	removeSet(
+		session: WorkoutSession,
+		set: WorkoutSet,
+		removedAt: Date,
+		{ leavesOtherSets = false } = {}
+	) {
+		checkDeviceCanSave();
+		const removal = { ...this.#newChange(set.id, removedAt), leavesOtherSets };
+		this.#keepWaiting(session, { set, removal });
 	}
 
 	/**
-	 * Marks what was sent as stored on the server, unless the set was undone while it was sending. It's
+	 * Notes that a set is about to be sent. Returns it as it is now, or undefined if there's nothing to
+	 * send any more.
+	 */
+	async startSending(id: string): Promise<UnsentSet | undefined> {
+		const sending = await startSending(id);
+		const { waitingSets } = this.#workouts;
+		const waiting = waitingSets.get(id);
+		if (sending && waiting) waitingSets.set(id, { ...waiting, mayBeOnServer: true });
+		return sending;
+	}
+
+	/**
+	 * Marks what was sent as stored on the server, unless it was changed while it was sending. It's
 	 * private once it's sent, so if the person has signed out, nothing keeps it.
 	 */
-	confirmSent(sent: DeviceSet | UndoneSet) {
+	confirmSent(sent: DeviceSet | UndoneSet | UnsentSet, stored?: StoredReply) {
 		const { id } = sent.set;
-		const waiting = this.#workouts.waitingSets.get(id);
-		if (!waiting || isUndone(waiting) !== isUndone(sent)) return;
-		const confirmed = recordOf(waiting);
+		const sentChangeId = changeIdOf(sent);
+		const confirmed = copy(confirmedSet(sent, stored));
 		makeChange({
 			account: this.#account,
 			applyTo: ({ confirmedSets, waitingSets }) => {
-				const current = waitingSets.get(id);
-				if (current && isUndone(current) !== isUndone(sent)) return;
+				const waiting = waitingSets.get(id);
+				if (waiting && changeIdOf(waiting) !== sentChangeId) return;
 				confirmedSets.set(id, confirmed);
 				waitingSets.delete(id);
 			},
@@ -317,14 +368,44 @@ export class WorkoutStorage {
 					store.put(confirmed, KEYS.confirmedSet(id))
 				);
 				if (outcome === 'unknown') return outcome;
-				if (isInLocalStorage(change.account, sent)) {
+				if (localChangeId(change.account, id) === sentChangeId) {
 					localStorage.removeItem(localSetKey(change.account, id));
 				}
-				await removeSentSet(id, (unsent) => isUndone(unsent) === isUndone(sent));
+				await removeSentSet(id, sentChangeId);
 				return outcome;
 			}
 		});
 		tellListeners();
+	}
+
+	/** Keeps what the server refused, with its reason, until the person decides what to do. */
+	refuseSent(sent: UnsentSet, refusal: string) {
+		const sentChangeId = changeIdOf(sent);
+		this.#changeWaiting(
+			sent.id,
+			(waiting) => (changeIdOf(waiting) === sentChangeId ? withRefusal(waiting, refusal) : waiting),
+			() => markRefused(sent.id, sentChangeId, refusal)
+		);
+	}
+
+	/** Lets a refused change be sent again. */
+	retryRefused(id: string) {
+		this.#changeWaiting(
+			id,
+			(waiting) => ({ ...waiting, refusal: undefined }),
+			() => clearRefusal(id)
+		);
+	}
+
+	/** Drops a refused change for good. If the server has the set, it stays as it is there. */
+	discardRefused(id: string) {
+		this.#changeWaiting(
+			id,
+			(waiting) => (waiting.refusal ? undefined : waiting),
+			() => discardRefused(id)
+		);
+		// The set as the server last confirmed it, if it did, counts again.
+		void readDeviceAgain();
 	}
 
 	/** Every session on the device, in any order. */
@@ -337,9 +418,12 @@ export class WorkoutStorage {
 			if (!all.has(session.id)) all.set(session.id, { session, isConfirmed: false });
 		}
 		const allSets: (DeviceSet | UndoneSet)[] = [
-			...[...confirmedSets.values()].map((record) => ({ ...record, isConfirmed: true })),
-			...[...waitingSets.values()].map((waiting) => ({
-				...recordOf(waiting),
+			...[...confirmedSets.values()].map((confirmed) => ({ ...confirmed, isConfirmed: true })),
+			...[...waitingSets.values()].map(({ set, edit, removal, refusal }) => ({
+				set,
+				...(edit && { edit }),
+				...(removal && { removal }),
+				...(refusal && { refusal }),
 				isConfirmed: false
 			}))
 		].sort((a, b) => a.set.completedAt.localeCompare(b.set.completedAt));
@@ -356,8 +440,18 @@ export class WorkoutStorage {
 	readSets = (sessionId: string): DeviceSet[] =>
 		this.readSessions().find(({ session }) => session.id === sessionId)?.sets ?? [];
 
-	/** Every set whose storing or removal the server has confirmed. */
-	readConfirmedSetIds = (): string[] => [...this.#workouts.confirmedSets.keys()];
+	/** The last change to each set that the server has confirmed. See `changeIdOf`. */
+	readConfirmedChangeIds = (): string[] =>
+		[...this.#workouts.confirmedSets.values()].map(changeIdOf);
+
+	/** How many sets have something still to send. Those refused aren't counted. */
+	countWaitingSets = (): number =>
+		[...this.#workouts.waitingSets.values()].filter(({ refusal }) => !refusal).length;
+
+	readRefusedSets = (): UnsentSet[] =>
+		[...this.#workouts.waitingSets.values()]
+			.filter(({ refusal }) => refusal)
+			.sort((a, b) => a.set.completedAt.localeCompare(b.set.completedAt));
 
 	/** Removes a session that the server has all of. One with anything still to send is left alone. */
 	forgetSentSession({ session, isConfirmed, sets, undoneSets }: DeviceSession) {
@@ -380,14 +474,49 @@ export class WorkoutStorage {
 		return workoutsByAccount.get(this.#account) ?? noWorkouts();
 	}
 
-	#keepWaiting(changed: SetRecord) {
-		const record = copy(changed);
-		const { id, sessionId } = record.set;
-		const session = this.readSessions().find(({ session }) => session.id === sessionId)?.session;
-		if (!session) throw new Error(`The device has no session for the set ${id}`);
-		const waiting: WaitingSet = { ...record, session };
-		localStorage.setItem(localSetKey(this.#account, id), JSON.stringify(waiting));
-		queueWaitingSet(this.#account, waiting);
+	#sessionOf({ id, sessionId }: WorkoutSet): WorkoutSession {
+		const found = this.readSessions().find(({ session }) => session.id === sessionId);
+		if (!found) throw new Error(`The device has no session for the set ${id}`);
+		return found.session;
+	}
+
+	/** Always later than the last change to the set here, even if the clock has gone back since. */
+	#newChange(setId: string, madeAt: Date): SetChange {
+		const { confirmedSets, waitingSets } = this.#workouts;
+		const last = waitingSets.get(setId) ?? confirmedSets.get(setId);
+		const lastEditedAt = (last?.removal ?? last?.edit)?.editedAt;
+		const earliest = lastEditedAt ? Date.parse(lastEditedAt) + 1 : 0;
+		const editedAt = new Date(Math.max(madeAt.getTime(), earliest)).toISOString();
+		return { id: crypto.randomUUID(), editedAt };
+	}
+
+	#keepWaiting(session: WorkoutSession, changed: Pick<UnsentSet, 'set' | 'edit' | 'removal'>) {
+		const { id } = changed.set;
+		const made: UnsentSet = copy({ ...changed, id, account: this.#account, session });
+		localStorage.setItem(localSetKey(this.#account, id), JSON.stringify(made));
+		queueUnsentSet(made);
+		tellListeners();
+	}
+
+	#changeWaiting(
+		id: string,
+		change: (waiting: UnsentSet) => UnsentSet | undefined,
+		save: () => Promise<unknown>
+	) {
+		makeChange({
+			account: this.#account,
+			applyTo: ({ waitingSets }) => {
+				const waiting = waitingSets.get(id);
+				const changed = waiting && change(waiting);
+				if (changed) waitingSets.set(id, changed);
+				else waitingSets.delete(id);
+			},
+			save: async () => {
+				await save();
+				return 'saved';
+			}
+		});
+		tellListeners();
 	}
 
 	#changePrivateData(
@@ -492,40 +621,74 @@ async function findOwner(account: string): Promise<Owner | undefined> {
 	return signedIn === undefined ? undefined : updateOwner(signedIn, before);
 }
 
-function queueWaitingSet(account: string, waiting: WaitingSet) {
-	const { id } = waiting.set;
+/** `removal` is only there if the set is removed on the server now, whatever was sent. */
+function confirmedSet(
+	sent: DeviceSet | UndoneSet | UnsentSet,
+	stored: StoredReply | undefined
+): ConfirmedSet {
+	const { set, edit } = sent;
+	const removal = isUndone(sent) ? sent.removal : undefined;
+	if (!stored) return { set, ...(edit && { edit }), ...(removal && { removal }) };
+
+	const { confirmedAt } = stored;
+	const confirmed = { set: stored.set, ...(confirmedAt && { confirmedAt }) };
+	if (stored.isRemoved) {
+		const earlierSend = { id: changeIdOf(sent), editedAt: set.completedAt };
+		return { ...confirmed, removal: removal ?? edit ?? earlierSend };
+	}
+	const change = edit ?? removal;
+	return { ...confirmed, ...(change && { edit: change }) };
+}
+
+function queueUnsentSet(made: UnsentSet) {
+	const { id, account } = made;
 	makeChange({
 		account,
-		applyTo: (workouts) => addWaitingSet(workouts, waiting),
+		applyTo: (workouts) => addUnsentSet(workouts, made),
 		save: async () => {
-			// It may have been undone, or sent by another tab, since this was asked for.
-			const isStillWanted = () => isInLocalStorage(account, waiting);
-			await keepUnsentSet({ ...waiting, id, account }, isStillWanted);
+			// It may have been changed, or sent by another tab, since this was asked for.
+			const isStillWanted = () => localChangeId(account, id) === changeIdOf(made);
+			const kept = await keepUnsentSet(made, isStillWanted);
 			if (isStillWanted()) localStorage.removeItem(localSetKey(account, id));
+			// Another tab may have started to send it, and then it's kept differently from what's here.
+			const inMemory = workoutsOf(account).waitingSets.get(id);
+			const isAsExpected = (kept && changeIdOf(kept)) === (inMemory && changeIdOf(inMemory));
+			if (!isAsExpected) void readDeviceAgain();
 			return 'saved';
 		}
 	});
 }
 
 /**
- * A confirmed copy is newer than one that's waiting, because the page can close before the waiting one
- * is removed. But a set can be undone after it was confirmed.
+ * A confirmed copy is newer than the same one that's waiting, because the page can close before the
+ * waiting one is removed. But a set can be changed after it was confirmed.
  */
-function addWaitingSet({ confirmedSets, waitingSets }: AccountWorkouts, waiting: WaitingSet) {
-	const { id } = waiting.set;
+function addUnsentSet({ confirmedSets, waitingSets }: AccountWorkouts, made: UnsentSet) {
+	const { id } = made;
 	const confirmed = confirmedSets.get(id);
-	if (confirmed && (isUndone(confirmed) || !isUndone(waiting))) return;
-	const earlier = waitingSets.get(id);
-	if (earlier && isUndone(earlier) && !isUndone(waiting)) return;
+	const isNewSet = !made.edit && !made.removal;
+	if (confirmed && (isNewSet || changeIdOf(confirmed) === changeIdOf(made))) return;
+
+	const waiting = withChange(waitingSets.get(id), made);
+	if (!waiting) {
+		waitingSets.delete(id);
+		return;
+	}
 	confirmedSets.delete(id);
 	waitingSets.set(id, waiting);
 }
 
-/** Whether localStorage has this set as it is here, undone or not. */
-function isInLocalStorage(account: string, record: SetRecord) {
-	const local = readJson<LocalSet>(localSetKey(account, record.set.id));
-	return local !== undefined && isUndone(local) === isUndone(record);
+/** Which change to this set is in localStorage, if any. */
+function localChangeId(account: string, setId: string): string | undefined {
+	const local = readJson<LocalSet>(localSetKey(account, setId));
+	return local && changeIdOf(local);
 }
+
+/** Whether this device has changes to send, whoever made them. Those refused don't count. */
+export const hasWaitingSets = () =>
+	[...workoutsByAccount.values()].some(({ waitingSets }) =>
+		[...waitingSets.values()].some(({ refusal }) => !refusal)
+	);
 
 /** Someone else may have signed in, or another tab may have saved something. */
 async function readDeviceAgain() {
@@ -536,11 +699,7 @@ async function readDeviceAgain() {
 /** Replaces what's in memory with what's on the device, and any changes that aren't on it yet. */
 async function readDevice() {
 	const stored = await readPrivateData();
-	const queued = (await readUnsentSets()).map((unsent) => ({
-		account: unsent.account,
-		waiting: { ...recordOf(unsent), session: unsent.session }
-	}));
-	const unsentSets = [...queued, ...localWaitingSets()];
+	const unsentSets = [...(await readUnsentSets()), ...localUnsentSets()];
 	isDatabaseUsable = true;
 
 	owner = stored.owner;
@@ -548,7 +707,7 @@ async function readDevice() {
 	if (owner.account !== null) {
 		workoutsByAccount.set(owner.account, privateWorkouts(stored.entries));
 	}
-	for (const { account, waiting } of unsentSets) addWaitingSet(workoutsOf(account), waiting);
+	for (const unsent of unsentSets) addUnsentSet(workoutsOf(unsent.account), unsent);
 	for (const { account, applyTo } of pendingChanges) applyTo(workoutsOf(account));
 }
 
@@ -564,14 +723,14 @@ function privateWorkouts(entries: Map<string, unknown>): AccountWorkouts {
 			const entry = value as { session: WorkoutSession; isConfirmed: boolean };
 			workouts.sessions.set(entry.session.id, entry);
 		} else if (key.startsWith(KEYS.confirmedSet(''))) {
-			const record = value as SetRecord;
-			workouts.confirmedSets.set(record.set.id, record);
+			const confirmed = value as ConfirmedSet;
+			workouts.confirmedSets.set(confirmed.set.id, confirmed);
 		}
 	}
 	return workouts;
 }
 
-/** Throws unless the device can keep a workout and the sets done in it. */
+/** Throws unless the device can keep a workout, its sets and changes to them. */
 function checkDeviceCanSave() {
 	if (!isDatabaseUsable) throw new Error("This device's IndexedDB can't be used");
 	const key = `${LOCAL_PREFIX}check`;
@@ -584,33 +743,30 @@ function checkDeviceCanSave() {
  * everything in localStorage, so the rest of what they left goes too.
  */
 function moveOutOfLocalStorage() {
-	for (const { account, waiting } of localWaitingSets()) queueWaitingSet(account, waiting);
+	for (const unsent of localUnsentSets()) queueUnsentSet(unsent);
 	for (const account of new Set(localKeys().map(accountOfKey))) moveEarlierVersion(account);
 }
 
 /** An earlier version kept a set's session apart from it, and sets that were confirmed too. */
-type LocalSet = SetRecord & { session?: WorkoutSession; isConfirmed?: boolean };
+type LocalSet = Pick<UnsentSet, 'set' | 'edit' | 'removal'> & {
+	session?: WorkoutSession;
+	isConfirmed?: boolean;
+};
 type LocalSession = { session: WorkoutSession; isConfirmed: boolean };
 
-/** Only the set and any removal, without what's kept beside them. */
-const recordOf = ({
-	set,
-	removal
-}: {
-	set: WorkoutSet;
-	removal?: UndoneSet['removal'];
-}): SetRecord => (removal ? { set, removal } : { set });
-
 /** Everyone's sets that are in localStorage and not known to be in the queue. */
-function localWaitingSets(): { account: string; waiting: WaitingSet }[] {
+function localUnsentSets(): UnsentSet[] {
 	return localKeys().flatMap((key) => {
 		const local = key.includes('/sets/') ? readJson<LocalSet>(key) : undefined;
 		if (!local || local.isConfirmed) return [];
-		const record = recordOf(local);
+		const { set, edit, removal } = local;
 		const account = accountOfKey(key);
-		const sessionKey = `${LOCAL_PREFIX}${account}/sessions/${record.set.sessionId}`;
+		const sessionKey = `${LOCAL_PREFIX}${account}/sessions/${set.sessionId}`;
 		const session = local.session ?? readJson<LocalSession>(sessionKey)?.session;
-		return session ? [{ account, waiting: { ...record, session } }] : [];
+		if (!session) return [];
+		return [
+			{ id: set.id, account, session, set, ...(edit && { edit }), ...(removal && { removal }) }
+		];
 	});
 }
 
@@ -627,7 +783,8 @@ function moveEarlierVersion(account: string) {
 	);
 	const confirmedSets = confirmedKeys.flatMap((key) => {
 		const local = readJson<LocalSet>(key);
-		return local ? recordOf(local) : [];
+		if (!local) return [];
+		return { set: local.set, ...(local.removal && { removal: local.removal }) };
 	});
 
 	const oldKeys = [
@@ -644,14 +801,18 @@ function moveEarlierVersion(account: string) {
 			workouts.lastWorkingSetup ??= lastWorkingSetup;
 			workouts.workout ??= workout;
 			for (const entry of sessions) workouts.sessions.set(entry.session.id, entry);
-			for (const record of confirmedSets) workouts.confirmedSets.set(record.set.id, record);
+			for (const confirmed of confirmedSets) {
+				workouts.confirmedSets.set(confirmed.set.id, confirmed);
+			}
 		},
 		save: async (change) => {
 			const outcome = await savePrivately(change, (store) => {
 				if (lastWorkingSetup) store.put(lastWorkingSetup, KEYS.lastWorkingSetup);
 				if (workout) store.put(workout, KEYS.workout);
 				for (const entry of sessions) store.put(entry, KEYS.session(entry.session.id));
-				for (const record of confirmedSets) store.put(record, KEYS.confirmedSet(record.set.id));
+				for (const confirmed of confirmedSets) {
+					store.put(confirmed, KEYS.confirmedSet(confirmed.set.id));
+				}
 			});
 			if (outcome !== 'unknown') for (const key of oldKeys) localStorage.removeItem(key);
 			return outcome;

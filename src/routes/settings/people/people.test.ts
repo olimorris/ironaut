@@ -232,6 +232,9 @@ describe('removing someone', () => {
 				details: {}
 			})
 			.run();
+		db.insert(schema.keys)
+			.values({ userId, name: 'Laptop', tokenHash: `key-${userId}`, scope: 'ironaut:read' })
+			.run();
 		db.insert(schema.customExercises)
 			.values({
 				id: `custom-${userId}`,

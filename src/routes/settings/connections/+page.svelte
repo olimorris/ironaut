@@ -13,9 +13,35 @@
 	let { data } = $props();
 
 	type Connection = (typeof data)['connections'][number];
+	type Key = (typeof data)['keys'][number];
 
-	/** The one the panel asks about. It's kept while the panel closes. */
-	let chosen = $state.raw<Connection>();
+	/** Something the panel asks about ending. */
+	interface Ending {
+		kind: 'app' | 'key';
+		id: string;
+		name: string;
+		createdAt: Date;
+	}
+
+	/** What's said about ending each kind. */
+	const WORDS = {
+		app: {
+			action: '?/disconnect',
+			button: 'Disconnect',
+			ended: 'disconnected',
+			howToUndo: 'To use it again, you have to connect it again.'
+		},
+		key: {
+			action: '?/revokeKey',
+			button: 'Revoke',
+			ended: 'revoked',
+			howToUndo: "This can't be undone. To use the tool again, you have to make a new key."
+		}
+	};
+
+	/** What the panel asks about. It's kept while the panel closes. */
+	let chosen = $state.raw<Ending>();
+	let words = $derived(WORDS[chosen?.kind ?? 'app']);
 	let isAsking = $state(false);
 	let isSending = $state(false);
 	/** Shown in the panel, because it covers everything else. */
@@ -23,16 +49,21 @@
 
 	/** What just happened, read out by screen readers. */
 	let status = $state('');
-	let heading: HTMLElement;
+	const headings: Partial<Record<Ending['kind'], HTMLElement>> = $state({});
 
-	function ask(connection: Connection) {
-		chosen = connection;
+	let appsHeading = $derived.by(() => {
+		if (data.connections.length > 0) return 'Connected apps';
+		return data.keys.length > 0 ? 'No apps are connected' : 'Nothing is connected';
+	});
+
+	function ask(ending: Ending) {
+		chosen = ending;
 		hasFailed = false;
 		status = '';
 		isAsking = true;
 	}
 
-	const disconnect = ({ appName }: Connection) =>
+	const end = ({ kind, name }: Ending) =>
 		enhance(() => {
 			isSending = true;
 			hasFailed = false;
@@ -48,20 +79,19 @@
 					return;
 				}
 				await refreshAll();
+				const { ended } = WORDS[kind];
 				const isDone = result.type === 'success';
-				status = isDone
-					? `${appName} is disconnected.`
-					: `${appName} had already been disconnected.`;
+				status = isDone ? `${name} is ${ended}.` : `${name} had already been ${ended}.`;
 				await tick();
 				// The button that was pressed has gone, and the focus with it.
-				heading.focus();
+				headings[kind]?.focus();
 			};
 		});
 
-	const describe = ({ accessLevel, createdAt, lastUsedAt }: Connection) => [
+	const describe = ({ accessLevel, createdAt, lastUsedAt }: Connection | Key) => [
 		accessLevel,
 		`Added ${exactly(createdAt)}`,
-		`Last used ${recently(lastUsedAt, data.now)}`
+		lastUsedAt ? `Last used ${recently(lastUsedAt, data.now)}` : 'Never used'
 	];
 </script>
 
@@ -69,32 +99,35 @@
 	<title>Connections - Ironaut</title>
 </svelte:head>
 
+{#snippet endable(ending: Ending, lines: string[])}
+	<ListRow title={ending.name} {lines}>
+		{#snippet end()}
+			<Button
+				variant="outlined"
+				aria-haspopup="dialog"
+				aria-label="{WORDS[ending.kind].button} {ending.name}, added {exactly(ending.createdAt)}"
+				onclick={() => ask(ending)}
+			>
+				{WORDS[ending.kind].button}
+			</Button>
+		{/snippet}
+	</ListRow>
+{/snippet}
+
 <Screen title="Connections" back={{ href: '/settings', label: 'Back to settings' }}>
 	<p class="status" role="status">{status}</p>
 
 	<section>
-		<h2 tabindex="-1" bind:this={heading}>
-			{data.connections.length > 0 ? 'Connected apps' : 'Nothing is connected'}
-		</h2>
+		<h2 tabindex="-1" bind:this={headings.app}>{appsHeading}</h2>
 		{#if data.connections.length > 0}
 			<p>Disconnect anything you don't use or don't recognise.</p>
 			<Card as="ul" rows aria-label="Connected apps">
 				{#each data.connections as connection (connection.id)}
 					<li>
-						<ListRow title={connection.appName} lines={describe(connection)}>
-							{#snippet end()}
-								<Button
-									variant="outlined"
-									aria-haspopup="dialog"
-									aria-label="Disconnect {connection.appName}, added {exactly(
-										connection.createdAt
-									)}"
-									onclick={() => ask(connection)}
-								>
-									Disconnect
-								</Button>
-							{/snippet}
-						</ListRow>
+						{@render endable(
+							{ ...connection, kind: 'app', name: connection.appName },
+							describe(connection)
+						)}
 					</li>
 				{/each}
 			</Card>
@@ -121,27 +154,45 @@
 			</p>
 		{/if}
 	</section>
+
+	<section>
+		<h2 tabindex="-1" bind:this={headings.key}>Keys</h2>
+		<p>For agents that can't use a sign-in page, such as Claude Code and Codex.</p>
+		{#if data.keys.length > 0}
+			<Card as="ul" rows aria-label="Keys">
+				{#each data.keys as key (key.id)}
+					<li>{@render endable({ ...key, kind: 'key' }, describe(key))}</li>
+				{/each}
+			</Card>
+			<p class="quiet">
+				Revoke any you don't use. Signing out doesn't revoke these. Changing or resetting your
+				password revokes them all.
+			</p>
+		{:else}
+			<p class="quiet">You have no keys.</p>
+		{/if}
+		<Button size="large" href="/settings/connections/new-key">Make a key</Button>
+	</section>
 </Screen>
 
 <Panel
 	bind:open={isAsking}
-	title="Disconnect {chosen?.appName}?"
+	title="{words.button} {chosen?.name}?"
 	detail={chosen && `Added ${exactly(chosen.createdAt)}`}
 >
 	{#if chosen}
-		<p>
-			It won't be able to use your Ironaut data any more. To use it again, you have to connect it
-			again.
-		</p>
+		<p>It won't be able to use your Ironaut data any more. {words.howToUndo}</p>
 		{#if hasFailed}
-			<WarningBox title="{chosen.appName} hasn't been disconnected" role="alert">
+			<WarningBox title="{chosen.name} hasn't been {words.ended}" role="alert">
 				Check your connection, then try again.
 			</WarningBox>
 		{/if}
-		<form method="POST" action="?/disconnect" {@attach disconnect(chosen)}>
+		<form method="POST" action={words.action} {@attach end(chosen)}>
 			<input type="hidden" name="id" value={chosen.id} />
 			<Button variant="outlined" size="large" onclick={() => (isAsking = false)}>Cancel</Button>
-			<Button type="submit" variant="delete" size="large" disabled={isSending}>Disconnect</Button>
+			<Button type="submit" variant="delete" size="large" disabled={isSending}>
+				{words.button}
+			</Button>
 		</form>
 	{/if}
 </Panel>

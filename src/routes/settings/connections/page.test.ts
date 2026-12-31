@@ -5,8 +5,9 @@ import { handle } from '../../../hooks.server.ts';
 import type { User } from '#lib/server/auth/accounts.ts';
 import { addAccount, Device, redirectOf, signedInDevice } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
-import { connections } from '#lib/server/db/schema.ts';
+import { connections, keys } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
+import { createKey, openWithKey } from '#lib/server/keys/keys.ts';
 import { startConnection } from '#lib/server/oauth/connections.ts';
 import type { PageData } from './$types';
 import { actions, load } from './+page.server.ts';
@@ -158,6 +159,61 @@ describe('disconnecting', () => {
 		expect(await redirectOf(() => disconnect(mine.id, new Device()))).toBe('/sign-in');
 
 		expect(allConnections()).toEqual([mine]);
+	});
+});
+
+const addKey = (user: User, name: string, scope = 'ironaut:read') =>
+	createKey(db, { userId: user.id, name, scope });
+
+const allKeys = () => db.select().from(keys).all();
+
+describe('the list of keys', () => {
+	test("has the person's own, with what each can do and when it was used", async () => {
+		addKey(ann, 'Unused key', 'ironaut:read ironaut:propose');
+		openWithKey(db, addKey(ann, 'Used key').token);
+		addKey(ben, "Ben's key");
+
+		const rows = rowsIn(await show());
+
+		expect(rows).toHaveLength(2);
+		expect(rows.find((row) => row.includes('Unused key'))).toMatch(
+			/Read and propose .*Added 26 Dec 2026, \d\d:\d\d .*Never used/
+		);
+		expect(rows.find((row) => row.includes('Used key'))).toMatch(
+			/Read only .*Added 26 Dec 2026, \d\d:\d\d .*Last used just now/
+		);
+	});
+
+	test('links to making one, and never sends a hash to the page', async () => {
+		addKey(ann, 'Laptop');
+
+		expect(await show()).toContain('href="/settings/connections/new-key"');
+		expect(JSON.stringify(await send(load))).not.toContain(allKeys()[0].tokenHash);
+	});
+});
+
+describe('revoking a key', () => {
+	const revoke = (id: string, from = device) => send(actions.revokeKey, { id }, from);
+
+	test('asks first, and revokes only the one chosen', async () => {
+		const chosen = addKey(ann, 'Laptop');
+		const kept = addKey(ann, 'Desktop');
+		const body = await show();
+		expect(body).toContain('aria-label="Revoke Laptop, added 26 Dec 2026');
+		expect(body).not.toContain('action="?/revokeKey"');
+
+		expect(await revoke(chosen.id)).toBeUndefined();
+
+		expect(allKeys()).toMatchObject([{ id: kept.id }]);
+	});
+
+	test("can't be done to someone else's, or signed out", async () => {
+		const { id } = addKey(ben, 'Laptop');
+
+		expect(await revoke(id)).toMatchObject({ status: 404 });
+		expect(await redirectOf(() => revoke(id, new Device()))).toBe('/sign-in');
+
+		expect(allKeys()).toHaveLength(1);
 	});
 });
 

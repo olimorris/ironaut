@@ -16,3 +16,9 @@ vite.config.ts.timestamp-*
 # OS
 .DS_Store
 Thumbs.db
+
+# Local SQLite databases, with the files SQLite writes beside them
+*.db
+*.db-shm
+*.db-wal
+*.db-journal

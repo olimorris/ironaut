@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import puppeteer, { type Browser, type ElementHandle, type Page } from 'puppeteer-core';
 import { expect, vi } from 'vitest';
+import { findExercise } from '#lib/exercises/index.ts';
+import type { SessionWithSets } from '#lib/history/index.ts';
 import type { Server } from './server.ts';
 
 const CHROME_PATH = [
@@ -18,6 +20,17 @@ const TAPPABLE_WAIT = { timeout: 5_000, interval: 50 };
 
 /** The first one restores the setup from before the last change. */
 const RESTORE_BUTTON = 'form[action="?/restore"] button';
+
+/** The exercise and set number, which change after each set. It's only there during a workout. */
+const PLACE_IN_WORKOUT = 'main [aria-live="polite"]';
+const REPS_FIELD = '::-p-aria([name="Reps"][role="textbox"])';
+const WEIGHT_FIELD = '.workout-screen input[inputmode="decimal"]';
+
+export interface LoggedSet {
+	exercise: string;
+	weightKg: number;
+	fullReps: number;
+}
 
 export interface Account {
 	username: string;
@@ -36,6 +49,21 @@ const isMoving = (target: ElementHandle) =>
 		return before.top !== after.top || before.left !== after.left;
 	});
 
+/** Opens Chrome at phone size. The profile folder is what the phone keeps when the app closes. */
+async function openPhone(profileFolder: string, downloadFolder: string) {
+	if (!CHROME_PATH) {
+		throw new Error('The browser tests need Google Chrome. Set CHROME_PATH to where it is.');
+	}
+	const browser = await puppeteer.launch({
+		executablePath: CHROME_PATH,
+		userDataDir: profileFolder,
+		downloadBehavior: { policy: 'allow', downloadPath: downloadFolder }
+	});
+	const [page] = await browser.pages();
+	await page.setViewport(PHONE);
+	return { browser, page };
+}
+
 /** Someone using Ironaut on a phone. They only do what the screens let them. */
 export class Person {
 	private constructor(
@@ -43,23 +71,17 @@ export class Person {
 		private page: Page,
 		private origin: string,
 		private account: Account,
+		private profileFolder: string,
 		private downloadFolder: string
 	) {}
 
 	/** Opens a new browser and creates the server's first account in it. */
 	static async signUp(server: Server, account: Account) {
-		if (!CHROME_PATH) {
-			throw new Error('The browser tests need Google Chrome. Set CHROME_PATH to where it is.');
-		}
+		const profileFolder = mkdtempSync(join(tmpdir(), 'ironaut-e2e-profile-'));
 		const downloadFolder = mkdtempSync(join(tmpdir(), 'ironaut-e2e-downloads-'));
-		const browser = await puppeteer.launch({
-			executablePath: CHROME_PATH,
-			downloadBehavior: { policy: 'allow', downloadPath: downloadFolder }
-		});
-		const [page] = await browser.pages();
-		await page.setViewport(PHONE);
+		const { browser, page } = await openPhone(profileFolder, downloadFolder);
 
-		const person = new Person(browser, page, server.origin, account, downloadFolder);
+		const person = new Person(browser, page, server.origin, account, profileFolder, downloadFolder);
 		await person.open('/setup');
 		await person.fill('code', server.setupCode);
 		await person.fill('username', account.username);
@@ -78,6 +100,18 @@ export class Person {
 
 	readScreen() {
 		return this.page.evaluate(() => document.body.innerText);
+	}
+
+	/** Waits until the server has every set. The screen alone could be read before it says otherwise. */
+	hasNothingWaiting() {
+		return vi.waitFor(async () => {
+			const justLogged = await this.page.evaluate(() =>
+				Object.keys(localStorage).filter((key) => key.startsWith('ironaut-workouts/'))
+			);
+			expect(justLogged).toEqual([]);
+			expect(await this.readDatabase('ironaut-unsent', 'sets')).toEqual({});
+			expect(await this.readScreen()).not.toMatch(/not sent yet|refused/);
+		}, WAIT);
 	}
 
 	sees(text: string) {
@@ -111,6 +145,10 @@ export class Person {
 
 	tapButton(name: string) {
 		return this.tap(`::-p-aria([name="${name}"][role="button"])`);
+	}
+
+	tapLink(name: string) {
+		return this.tap(`main a::-p-text(${name})`);
 	}
 
 	/** Makes a key that can read and propose. Returns the key. */
@@ -183,10 +221,166 @@ export class Person {
 	async startWorkout(dayName: string, startingWeight: string) {
 		await this.open('/');
 		await this.tapButton(`Start ${dayName}`);
+		await this.giveStartingWeight(startingWeight);
+	}
+
+	/** Starts a workout from the Today screen that's already open. */
+	async tapStart(dayName: string) {
+		await this.tapButton(`Start ${dayName}`);
+		await this.page.waitForSelector(PLACE_IN_WORKOUT);
+	}
+
+	/** Goes back to the workout in progress, from the Today screen that's already open. */
+	async continueWorkout() {
+		await this.tapLink('Continue workout');
+		await this.page.waitForSelector(PLACE_IN_WORKOUT);
+	}
+
+	private async giveStartingWeight(startingWeight: string) {
 		await this.sees('Starting weight');
 		const input = await this.page.waitForSelector('main form input', { visible: true });
 		await input!.type(startingWeight);
 		await this.tapButton('Use this weight');
+	}
+
+	/** Logs the set on the screen with these reps, giving a starting weight if the app asks for one. */
+	async logSet(startingWeightKg: number, fullReps: number): Promise<LoggedSet> {
+		if ((await this.readScreen()).includes('Starting weight')) {
+			await this.giveStartingWeight(String(startingWeightKg));
+		}
+		await this.tap(REPS_FIELD);
+		const repsField = await this.page.waitForSelector(REPS_FIELD);
+		await repsField!.evaluate((input) => (input as HTMLInputElement).select());
+		await repsField!.type(String(fullReps));
+		const set = {
+			exercise: await this.page.$eval('main h1', (heading) => heading.textContent),
+			weightKg: Number(await this.readField(WEIGHT_FIELD)),
+			fullReps: Number(await this.readField(REPS_FIELD))
+		};
+
+		const placeBefore = await this.readPlaceInWorkout();
+		await this.tapButton('Done');
+		await vi.waitFor(async () => {
+			expect(await this.readPlaceInWorkout()).not.toBe(placeBefore);
+			expect(await this.readScreen()).toMatch(/Set \d+ of \d+|Next workout/);
+		}, WAIT);
+		return set;
+	}
+
+	/** Logs every set that's left, which ends the workout and opens Today. */
+	async logRestOfWorkout(startingWeightKg: number, repsOfEachSet: (setIndex: number) => number) {
+		const logged: LoggedSet[] = [];
+		while ((await this.readPlaceInWorkout()) !== null) {
+			logged.push(await this.logSet(startingWeightKg, repsOfEachSet(logged.length)));
+		}
+		await this.sees('Next workout');
+		return logged;
+	}
+
+	/** Ends the workout with sets left. */
+	async finishEarly() {
+		await this.tapButton('Finish workout');
+		await this.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+		await this.sees('Next workout');
+	}
+
+	/** Null when no set is on the screen. */
+	private readPlaceInWorkout() {
+		return this.page.evaluate(
+			(selector) => document.querySelector(selector)?.textContent ?? null,
+			PLACE_IN_WORKOUT
+		);
+	}
+
+	readWeight() {
+		return this.readField(WEIGHT_FIELD);
+	}
+
+	private async readField(selector: string) {
+		const field = await this.page.waitForSelector(selector);
+		return field!.evaluate((input) => (input as HTMLInputElement).value);
+	}
+
+	/** The first line of each part of the workout screen, from top to bottom, and its height. */
+	readWorkoutLayout() {
+		return this.page.$$eval('.workout-screen .part', (parts) =>
+			parts
+				.map((part) => ({
+					firstLine: (part as HTMLElement).innerText.trim().split('\n')[0],
+					height: part.getBoundingClientRect().height
+				}))
+				.filter(({ height }) => height > 0)
+		);
+	}
+
+	/** Every workout the server has, with exercises by name. It asks the API as the person's browser. */
+	async readWorkoutsOnServer() {
+		const { sessions } = await this.page.evaluate(async () => {
+			const reply = await fetch('/api/v1/sessions?from=0000-01-01&to=9999-12-31');
+			return (await reply.json()) as { sessions: SessionWithSets[] };
+		});
+		return sessions.map(({ setupDay, sets }) => ({
+			setupDay,
+			setupRevisions: [...new Set(sets.map(({ setupRevision }) => setupRevision))],
+			setIds: sets.map(({ id }) => id),
+			sets: sets.map(({ exercise, weightKg, fullReps }): LoggedSet => ({
+				exercise: findExercise(exercise)?.name ?? exercise,
+				weightKg,
+				fullReps
+			}))
+		}));
+	}
+
+	/** Waits until this phone could open the app with no connection. No screen says when that is. */
+	async canWorkOffline() {
+		await vi.waitFor(async () => {
+			const isControlled = await this.page.evaluate(
+				() => navigator.serviceWorker.controller !== null
+			);
+			expect(isControlled).toBe(true);
+			expect(await this.readSavedData()).toBeDefined();
+		}, WAIT);
+	}
+
+	/** Waits until the phone has downloaded this revision and found that it's broken. */
+	async hasReceivedBrokenSetup(revision: number) {
+		await vi.waitFor(async () => {
+			expect(await this.readSavedData()).toMatchObject({
+				data: { brokenSetupRevision: revision }
+			});
+		}, WAIT);
+	}
+
+	private async readSavedData() {
+		return (await this.readDatabase('ironaut-private', 'private'))['saved-data'];
+	}
+
+	/** Everything in one of the app's databases on the phone, by key. Empty if it isn't there yet. */
+	private readDatabase(name: string, storeName: string) {
+		return this.page.evaluate(
+			(name, storeName) =>
+				new Promise<Record<string, unknown>>((done) => {
+					const opening = indexedDB.open(name);
+					// The app has to be the one that makes it.
+					opening.onupgradeneeded = () => opening.transaction!.abort();
+					opening.onerror = () => done({});
+					opening.onsuccess = () => {
+						const store = opening.result.transaction(storeName).objectStore(storeName);
+						const keys = store.getAllKeys();
+						const values = store.getAll();
+						store.transaction.oncomplete = () => {
+							opening.result.close();
+							done(
+								Object.fromEntries(
+									keys.result.map((key, index) => [String(key), values.result[index]])
+								)
+							);
+						};
+					};
+				}),
+			name,
+			storeName
+		);
 	}
 
 	/** Uploads a setup file, which leaves its proposal waiting. */
@@ -208,8 +402,21 @@ export class Person {
 		return { path, text: readFileSync(path, 'utf8') };
 	}
 
+	/** Closes the whole browser, as when a phone closes the app. */
+	async closeApp() {
+		await this.browser.close();
+	}
+
+	async reopenApp() {
+		const { browser, page } = await openPhone(this.profileFolder, this.downloadFolder);
+		this.browser = browser;
+		this.page = page;
+		await this.open('/');
+	}
+
 	async close() {
 		await this.browser.close();
+		rmSync(this.profileFolder, { recursive: true, force: true });
 		rmSync(this.downloadFolder, { recursive: true, force: true });
 	}
 }

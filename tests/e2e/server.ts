@@ -5,12 +5,16 @@ import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inject, vi } from 'vitest';
+import { Connection } from './connection.ts';
 import { productionEnv } from './production-env.ts';
 
 export interface Server {
 	origin: string;
 	/** What the server's log gives for creating the first account. */
 	setupCode: string;
+	/** What people reach it through. */
+	connection: Connection;
+	databasePath: string;
 	stop(): Promise<void>;
 }
 
@@ -18,14 +22,17 @@ export interface Server {
 export async function startServer(): Promise<Server> {
 	const dataFolder = mkdtempSync(join(tmpdir(), 'ironaut-e2e-data-'));
 	const port = await findFreePort();
-	const origin = `http://localhost:${port}`;
+	const connection = await Connection.open();
+	connection.forwardTo(port);
+	const { origin } = connection;
+	const databasePath = join(dataFolder, 'ironaut.db');
 	const app = spawn(process.execPath, ['build'], {
 		cwd: inject('builtAppFolder'),
 		env: {
 			...productionEnv(),
 			PORT: String(port),
 			ORIGIN: origin,
-			DATABASE_PATH: join(dataFolder, 'ironaut.db'),
+			DATABASE_PATH: databasePath,
 			BACKUPS_PATH: dataFolder
 		}
 	});
@@ -34,6 +41,7 @@ export async function startServer(): Promise<Server> {
 	app.stderr.on('data', (data) => (log += data));
 
 	const stop = async () => {
+		connection.close();
 		if (app.exitCode === null && app.signalCode === null) {
 			const exited = once(app, 'exit');
 			app.kill('SIGKILL');
@@ -53,7 +61,7 @@ export async function startServer(): Promise<Server> {
 			},
 			{ timeout: 30_000 }
 		);
-		return { origin, setupCode, stop };
+		return { origin, setupCode, connection, databasePath, stop };
 	} catch (error) {
 		await stop();
 		throw error;

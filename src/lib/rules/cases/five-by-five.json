@@ -1,0 +1,1274 @@
+[
+	{
+		"name": "five sets of 5 increase the weight",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 62.5, "aimReps": 5 }
+	},
+	{
+		"name": "one set of 4 holds the weight",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 60, "aimReps": 5 }
+	},
+	{
+		"name": "an unfinished session holds the weight",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 60, "aimReps": 5 }
+	},
+	{
+		"name": "an unfinished third session reduces the weight",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 52.5, "aimReps": 5 }
+	},
+	{
+		"name": "three sessions at a weight reduce it by 10% and round down",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 52.5, "aimReps": 5 }
+	},
+	{
+		"name": "more sessions than the rule asks for still match",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 52.5, "aimReps": 5 }
+	},
+	{
+		"name": "two sessions at a weight do not match a rule for three",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 60, "aimReps": 5 }
+	},
+	{
+		"name": "sessions before a change of weight do not count",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 57.5,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 57.5,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 57.5,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 57.5,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 57.5,
+							"fullReps": 5
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 60, "aimReps": 5 }
+	},
+	{
+		"name": "sessions at this weight count in any place in the workout",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 3,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 3,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 3,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 3,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 3,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 52.5, "aimReps": 5 }
+	},
+	{
+		"name": "the first matching rule wins",
+		"input": {
+			"exercise": { "exercise": "barbell-squat", "sets": 5, "repRange": [5, 5] },
+			"rules": [
+				{ "when": { "allSetsAtLeast": 5 }, "then": { "weight": "increase", "aimReps": 5 } },
+				{
+					"when": { "anySetBelow": 5 },
+					"then": { "weight": "hold", "aimReps": 3, "flag": "missed" }
+				},
+				{
+					"when": { "anySetBelow": "range.min", "sessionsAtWeight": 3 },
+					"then": { "weight": { "reduce": 10 }, "aimReps": "range.min" }
+				},
+				{ "then": { "weight": "hold", "aimReps": "range.max" } }
+			],
+			"equipment": "barbell",
+			"position": 1,
+			"history": [
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				},
+				{
+					"sets": [
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 5
+						},
+						{
+							"exercise": "barbell-squat",
+							"equipment": "barbell",
+							"position": 1,
+							"isWarmup": false,
+							"weightKg": 60,
+							"fullReps": 4
+						}
+					]
+				}
+			],
+			"availableWeightsKg": [50, 52.5, 55, 57.5, 60, 62.5, 65]
+		},
+		"expected": { "kind": "target", "weightKg": 60, "aimReps": 3, "flag": "missed" }
+	}
+]

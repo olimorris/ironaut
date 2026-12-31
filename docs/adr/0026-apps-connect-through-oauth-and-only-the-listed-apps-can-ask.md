@@ -3,7 +3,7 @@ date: 2026-12-31
 topics: ["sign-in", "connected-apps"]
 paths: ["src/lib/server/oauth/**", "src/lib/server/mcp/**", "src/lib/server/auth/cross-site.ts", "src/lib/server/auth/return-to.ts", "src/routes/oauth/**", "src/routes/mcp/**", "src/routes/.well-known/**", "src/hooks.server.ts", "vite.config.ts"]
 amends: [10]
-amended_by: [27, 28, 30]
+amended_by: [30, 31, 32]
 ---
 
 # Apps connect through OAuth, and only the listed apps can ask

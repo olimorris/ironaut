@@ -145,7 +145,7 @@ export const connections = sqliteTable(
 
 /**
  * Apps a person has added for themselves, which connect with an ID and a secret. Only that person
- * can approve one (ADR 0028). Its connections have its ID as their app ID.
+ * can approve one (ADR 0031). Its connections have its ID as their app ID.
  */
 export const addedApps = sqliteTable(
 	'added_apps',

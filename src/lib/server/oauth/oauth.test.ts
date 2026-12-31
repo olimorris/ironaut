@@ -255,7 +255,7 @@ test('the only apps listed are Claude and ChatGPT', async () => {
 	]);
 });
 
-// ChatGPT only uses its one listed ID with a server that does all of this. See ADR 0027.
+// ChatGPT only uses its one listed ID with a server that does all of this. See ADR 0030.
 describe('saying who issued an answer', () => {
 	const read = async (path: string) => (await appFetch(`${ORIGIN}${path}`)).json();
 	const issuer = async (): Promise<string> =>

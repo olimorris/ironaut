@@ -18,6 +18,21 @@ function expectValidWithBuiltInExercises(setup: Setup) {
 	expect(validateSetup(setup, exerciseIds)).toEqual({ ok: true, setup });
 }
 
+const flagsIn = (setup: Setup) =>
+	Object.values(setup.progression)
+		.flat()
+		.flatMap(({ then }) => then.flag ?? []);
+
+test.each([
+	['default', defaultSetup],
+	['Heavy Duty', heavyDutyExampleSetup],
+	['5x5', fiveByFiveExampleSetup]
+])('%s setup has a cue on its workout screen if its rules flag a message', (_name, setup) => {
+	const canShowMessages = workoutComponentsIn(setup).includes('cue');
+
+	expect(flagsIn(setup).length === 0 || canShowMessages).toBe(true);
+});
+
 describe('default setup', () => {
 	test('passes the validator using only built-in exercises', () => {
 		expectValidWithBuiltInExercises(defaultSetup);

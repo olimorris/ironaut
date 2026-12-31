@@ -6,7 +6,7 @@ function barbellLift(exercise: string, sets = 5): ExerciseInDay {
 
 /**
  * Linear progression on two alternating days. Its screen leads with large steppers and recent
- * sessions, with no target or coaching messages.
+ * sessions, with no target. Its only coaching message explains a weight reduction.
  */
 export const fiveByFiveExampleSetup: Setup = {
 	schema: 'ironaut/1',
@@ -56,6 +56,7 @@ export const fiveByFiveExampleSetup: Setup = {
 	},
 	screens: {
 		workout: [
+			{ component: 'cue', position: 'top' },
 			{ component: 'weight-stepper', size: 'large', colour: 'accent' },
 			{ component: 'rep-stepper', size: 'large', start: 'aimReps', colour: 'accent' },
 			{ component: 'done-button', size: 'large', position: 'inline' },

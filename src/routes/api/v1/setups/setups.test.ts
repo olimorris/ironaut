@@ -12,6 +12,7 @@ import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
 import * as currentRoute from './current/+server.ts';
 import * as proposalsRoute from './proposals/+server.ts';
 import * as proposalRoute from './proposals/[id]/+server.ts';
+import * as replayRoute from './proposals/[id]/replay/+server.ts';
 import * as revisionsRoute from './revisions/+server.ts';
 import * as revisionRoute from './revisions/[revision]/+server.ts';
 
@@ -172,10 +173,32 @@ test("answers 404 to someone else's revision or proposal, and to ones that don't
 	}
 });
 
+test("replays the person's own proposal, and nobody else's", async () => {
+	await propose(ann);
+	const replay = (device: Device, id: string) => send(device, replayRoute.GET, { params: { id } });
+
+	expect(await replay(ann, '1')).toEqual({
+		status: 200,
+		body: {
+			outcome: 'noHistory',
+			summary: expect.any(String),
+			sessionCount: 0,
+			differences: [],
+			newExercises: [],
+			notCompared: []
+		}
+	});
+	for (const id of ['1', '99', '0', 'x']) {
+		expect((await replay(bob, id)).status).toBe(404);
+	}
+	expect((await replay(new Device(), '1')).status).toBe(401);
+});
+
 const routes = {
 	'current/+server.ts': currentRoute,
 	'proposals/+server.ts': proposalsRoute,
 	'proposals/[id]/+server.ts': proposalRoute,
+	'proposals/[id]/replay/+server.ts': replayRoute,
 	'revisions/+server.ts': revisionsRoute,
 	'revisions/[revision]/+server.ts': revisionRoute
 };
@@ -203,6 +226,7 @@ describe('access', () => {
 			'GET current/+server.ts',
 			'GET proposals/+server.ts',
 			'GET proposals/[id]/+server.ts',
+			'GET proposals/[id]/replay/+server.ts',
 			'GET revisions/+server.ts',
 			'GET revisions/[revision]/+server.ts',
 			'POST proposals/+server.ts'

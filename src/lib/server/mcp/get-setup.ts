@@ -16,7 +16,10 @@ export const getSetup = defineTool({
 	output: z.object({
 		revision: z
 			.number()
-			.describe('Which version of the setup this is. It goes up by 1 each time the setup changes.'),
+			.describe(
+				'Which version of the setup this is. It goes up by 1 each time the setup changes. ' +
+					'propose_change takes it as `baseRevision`.'
+			),
 		createdAt: z.string().describe('When this revision was saved, in UTC'),
 		setup: z
 			.record(z.string(), z.unknown())

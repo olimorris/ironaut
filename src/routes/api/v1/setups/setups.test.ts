@@ -301,6 +301,7 @@ describe('access', () => {
 describe('the code that approves, rejects and restores', () => {
 	const src = resolve(import.meta.dirname, '../../../..');
 	const decideFile = join(src, 'lib/server/setups/decide.ts');
+	const migrateFile = join(src, 'lib/server/setups/migrate-current.ts');
 
 	/** The project's own files that a file imports. */
 	function importsOf(file: string): string[] {
@@ -338,5 +339,18 @@ describe('the code that approves, rejects and restores', () => {
 		expect(reached).toContain(join(src, 'lib/server/setups/describe-changes.ts'));
 		expect(reachableFrom([import.meta.filename])).toContain(decideFile);
 		expect(reached).not.toContain(decideFile);
+		// This one also puts setups into effect, but only when the app starts.
+		expect(reached).not.toContain(migrateFile);
+	});
+
+	test('is never imported by any agents’ tool', () => {
+		const toolFiles = globSync('lib/server/mcp/*.ts', { cwd: src })
+			.filter((file) => !file.endsWith('.test.ts'))
+			.map((file) => join(src, file));
+		expect(toolFiles).toContain(join(src, 'lib/server/mcp/propose-change.ts'));
+
+		const reached = reachableFrom(toolFiles);
+		expect(reached).not.toContain(decideFile);
+		expect(reached).not.toContain(migrateFile);
 	});
 });

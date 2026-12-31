@@ -3,6 +3,8 @@ import { createExercise } from './create-exercise.ts';
 import { getSchema } from './get-schema.ts';
 import { getSetup } from './get-setup.ts';
 import { logWorkout } from './log-workout.ts';
+import { previewChange } from './preview-change.ts';
+import { proposeChange } from './propose-change.ts';
 import { readHistory } from './read-history.ts';
 import { searchExercises } from './search-exercises.ts';
 
@@ -23,6 +25,8 @@ export type AddTool = (server: McpServer, caller: Caller) => void;
 export const tools: readonly AddTool[] = [
 	getSchema,
 	getSetup,
+	proposeChange,
+	previewChange,
 	searchExercises,
 	createExercise,
 	readHistory,

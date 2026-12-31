@@ -20,7 +20,14 @@ import { saveToken, startConnection } from '../oauth/connections.ts';
 import { ACCESS_LEVELS, PROPOSE, READ } from '../oauth/scopes.ts';
 import { appFetch, ORIGIN } from '../oauth/testing.ts';
 import { approveProposal } from '../setups/decide.ts';
-import { currentRevision, listProposals, listRevisions, proposeSetup } from '../setups/index.ts';
+import {
+	currentRevision,
+	listProposals,
+	listRevisions,
+	proposeSetup,
+	readProposal
+} from '../setups/index.ts';
+import { setWeightUnit } from '../weight/unit.ts';
 
 /** The tools as an app calls them: over HTTP, with a connection's access token. */
 
@@ -157,6 +164,28 @@ const add = (name: string, args: object, user = ann) => call(name, args, user, P
 const allHistory = (user = ann) =>
 	readHistory(db, user.id, { from: '2000-01-01', to: '2100-01-01' });
 
+const propose = (setup: unknown, baseRevision = 1, user = ann) =>
+	call('propose_change', { setup, baseRevision }, user, PROPOSES);
+
+/** The default setup, but moving up in weight as soon as every set reaches the bottom of the range. */
+function fasterSetup() {
+	const setup = structuredClone(defaultSetup);
+	setup.progression.double[1].when = { allSetsAtLeast: 'range.min' };
+	return setup;
+}
+
+/** Input that each tool accepts, for someone whose first proposal is waiting. */
+const validInputs: Record<string, object> = {
+	get_schema: {},
+	get_setup: {},
+	propose_change: { setup: heavyDutyExampleSetup, baseRevision: 1 },
+	preview_change: { proposalId: 1 },
+	search_exercises: { query: 'bench' },
+	create_exercise: zercherSquat,
+	read_history: december,
+	log_workout: pushDay
+};
+
 describe('every tool', () => {
 	test.each(ACCESS_LEVELS)('works with $label', async ({ scope }) => {
 		logWorkout(ann, 1, 1);
@@ -164,15 +193,19 @@ describe('every tool', () => {
 		expect(tools.map(({ name }) => name)).toEqual([
 			'get_schema',
 			'get_setup',
+			'propose_change',
+			'preview_change',
 			'search_exercises',
 			'create_exercise',
 			'read_history',
 			'log_workout'
 		]);
+		proposeSetup(db, ann.id, { setup: fiveByFiveExampleSetup, baseRevision: 1 });
 
 		for (const [name, args] of [
 			['get_schema', {}],
 			['get_setup', {}],
+			['preview_change', { proposalId: 1 }],
 			['search_exercises', { query: 'bench' }],
 			['read_history', december]
 		] as const) {
@@ -188,7 +221,7 @@ describe('every tool', () => {
 			expect(title).toBeTruthy();
 			expect(description).toBeTruthy();
 			expect(outputSchema).toBeDefined();
-			const readOnlyHint = !['create_exercise', 'log_workout'].includes(name);
+			const readOnlyHint = !['propose_change', 'create_exercise', 'log_workout'].includes(name);
 			expect(annotations).toMatchObject({ readOnlyHint, destructiveHint: false });
 			for (const input of Object.values(inputSchema.properties ?? {})) {
 				expect(input).toHaveProperty('description');
@@ -197,18 +230,29 @@ describe('every tool', () => {
 	});
 
 	test('refuses a field it does not have', async () => {
-		for (const [name, args] of [
-			['get_schema', {}],
-			['get_setup', {}],
-			['search_exercises', { query: 'bench' }],
-			['read_history', december],
-			['create_exercise', zercherSquat],
-			['log_workout', pushDay]
-		] as const) {
+		for (const [name, args] of Object.entries(validInputs)) {
 			const { isError, text } = await call(name, { ...args, userId: ben.id }, ann, PROPOSES);
 			expect(isError, name).toBe(true);
 			expect(text).toContain('userId');
 		}
+	});
+
+	test('leaves the setup and the proposals already made as they were', async () => {
+		const { tools } = await (await connect(ann, PROPOSES)).listTools();
+		// A new tool has to be added to the list, so that this covers it too.
+		expect(Object.keys(validInputs).sort()).toEqual(tools.map(({ name }) => name).sort());
+
+		proposeSetup(db, ann.id, { setup: fiveByFiveExampleSetup, baseRevision: 1 });
+		const setupBefore = currentRevision(db, ann.id);
+		const proposalBefore = readProposal(db, ann.id, 1);
+		for (const [name, args] of Object.entries(validInputs)) {
+			const { isError } = await call(name, args, ann, PROPOSES);
+			expect(isError, name).toBe(false);
+			expect(currentRevision(db, ann.id), name).toEqual(setupBefore);
+			expect(listRevisions(db, ann.id), name).toHaveLength(1);
+			expect(readProposal(db, ann.id, 1), name).toEqual(proposalBefore);
+		}
+		expect(listProposals(db, ann.id).map(({ status }) => status)).toEqual(['waiting', 'waiting']);
 	});
 
 	test('hides the reason for a crash from the app and logs it', async () => {
@@ -773,4 +817,146 @@ describe('log_workout', () => {
 		expect(text).toContain('setupDay: ');
 		expect(text).toContain('exercises[0].exercise: ');
 	});
+});
+
+describe('propose_change', () => {
+	test('saves a proposal, and says what it changes and that the person must approve it', async () => {
+		const { isError, text, data } = await propose(fasterSetup());
+
+		expect(isError).toBe(false);
+		const saved = readProposal(db, ann.id, data.proposalId)!;
+		expect(saved).toMatchObject({ status: 'waiting', baseRevision: 1, setup: fasterSetup() });
+		expect(data.changes).toEqual(saved.changes);
+		expect(data.changes).toHaveLength(1);
+		expect(data.nextStep).toMatch(/they have to approve it themselves .* in Ironaut/);
+		expect(JSON.parse(text)).toEqual(data);
+		expect(listProposals(db, ben.id)).toEqual([]);
+	});
+
+	test('is refused with Read only, which says why', async () => {
+		const args = { setup: fasterSetup(), baseRevision: 1 };
+		await expect(call('propose_change', args)).rejects.toMatchObject({
+			requiredScope: PROPOSES,
+			errorDescription: expect.stringContaining('needs the access level Read and propose')
+		});
+		expect(listProposals(db, ann.id)).toEqual([]);
+	});
+
+	test.each([1, 3])(
+		'refuses revision %i when 2 is current, and gives the current setup',
+		async (baseRevision) => {
+			useSetup(ann, heavyDutyExampleSetup);
+
+			const { isError, text } = await propose(fiveByFiveExampleSetup, baseRevision);
+
+			expect(isError).toBe(true);
+			const [message, current] = text.split('\n');
+			expect(message).toContain('send it with baseRevision 2');
+			expect(JSON.parse(current)).toEqual({ revision: 2, setup: heavyDutyExampleSetup });
+			expect(listProposals(db, ann.id)).toHaveLength(1);
+		}
+	);
+
+	test("refuses an invalid setup with all of the validator's errors", async () => {
+		const wrongFormat = { ...defaultSetup, name: '', extra: true };
+		const wrongNames = structuredClone(defaultSetup);
+		wrongNames.programme.rotation.push('arms');
+		wrongNames.programme.days.push.exercises[0].exercise = addExercise(ben, 'Zercher Squat');
+
+		for (const setup of [wrongFormat, wrongNames]) {
+			const validation = validateSetup(setup, userExerciseIds(db, ann.id));
+			const errors = validation.ok ? [] : validation.errors;
+			expect(errors).toHaveLength(2);
+
+			const { isError, text } = await propose(setup);
+			expect(isError).toBe(true);
+			expect(text.split('\n').slice(1)).toEqual(
+				errors.map(({ path, message }) => `${path}: ${message}`)
+			);
+		}
+		expect(listProposals(db, ann.id)).toEqual([]);
+	});
+
+	test('names the field when the setup is sent as text or the revision is missing', async () => {
+		const { isError, text } = await call(
+			'propose_change',
+			{ setup: JSON.stringify(defaultSetup) },
+			ann,
+			PROPOSES
+		);
+		expect(isError).toBe(true);
+		expect(text).toContain('setup: Send the whole setup as a JSON object, not as text');
+		expect(text).toContain('baseRevision: ');
+	});
+});
+
+describe('preview_change', () => {
+	/** Two workouts, the first with every set at the bottom of the rep range. */
+	function trainTwice(user: User) {
+		const { id: equipment } = addEquipment(db, user.id, {
+			name: 'Gym bar',
+			type: 'barbell',
+			weights: { listKg: [32, 34] }
+		});
+		const threeSets = Array.from({ length: 3 }, () => ({ equipment, weightKg: 32 }));
+		logWorkout(user, 1, 1, threeSets);
+		logWorkout(user, 2, 3, threeSets);
+	}
+
+	test.each(ACCESS_LEVELS)('gives the replay in kg with $label', async ({ scope }) => {
+		setWeightUnit(db, ann.id, 'lb');
+		trainTwice(ann);
+		const { proposalId } = (await propose(fasterSetup())).data;
+
+		const { data } = await call('preview_change', { proposalId }, ann, scope);
+
+		expect(data).toEqual({
+			outcome: 'targetsDiffer',
+			summary: '1 target would have changed in the last 2 sessions.',
+			sessionCount: 2,
+			differences: [
+				'Barbell Bench Press on 3 Dec 2026: this would have set 34 kg for 6 reps instead of 32 kg for 9 reps, and shown the message "weightUp" instead of no message.'
+			],
+			newExercises: [expect.stringContaining('Barbell Bench Press on 1 Dec 2026')],
+			notCompared: []
+		});
+	});
+
+	test("refuses another person's proposal just as one that does not exist", async () => {
+		const { proposalId } = (await propose(fasterSetup())).data;
+
+		for (const [user, id] of [
+			[ben, proposalId],
+			[ann, 99]
+		] as const) {
+			const { isError, text } = await call('preview_change', { proposalId: id }, user);
+			expect(isError).toBe(true);
+			expect(text).toContain(`proposalId: This person has no proposal ${id}.`);
+		}
+	});
+});
+
+test('an agent can write a Heavy Duty programme, which the person then approves', async () => {
+	const ask = async (name: string, args: object = {}) =>
+		(await call(name, args, ann, PROPOSES)).data;
+
+	const { examples } = await ask('get_schema');
+	const { setup } = examples.find(({ about }: { about: string }) => about.includes('Heavy Duty'));
+	const { revision } = await ask('get_setup');
+	const { exercises } = await ask('search_exercises', { query: 'incline dumbbell bench' });
+	setup.name = 'Mentzer';
+	setup.programme.minRestDays = 3;
+	setup.programme.days.push.exercises[0].exercise = exercises[0].id;
+
+	const proposed = await ask('propose_change', { setup, baseRevision: revision });
+	expect(proposed.changes).toContain('Setup name: "Push, Pull, Legs" becomes "Mentzer"');
+	const preview = await ask('preview_change', { proposalId: proposed.proposalId });
+	expect(preview.outcome).toBe('noHistory');
+	expect((await ask('get_setup')).setup).toEqual(defaultSetup);
+
+	// The person, signed in to Ironaut.
+	const approved = approveProposal(db, signedInDevice(db, ann).cookies, proposed.proposalId);
+
+	expect(approved).toHaveProperty('current');
+	expect(await ask('get_setup')).toMatchObject({ revision: 2, setup });
 });

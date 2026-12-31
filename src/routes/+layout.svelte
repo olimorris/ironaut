@@ -2,12 +2,19 @@
 	import '@fontsource-variable/dm-sans';
 	import '../app.css';
 	import { page } from '$app/state';
+	import { setContext, type Snippet } from 'svelte';
 	import BottomBar from '#lib/ui/BottomBar.svelte';
 	import { hasNavigation } from '#lib/ui/navigation.ts';
+	import { IS_PROPOSAL_WAITING } from '#lib/ui/NavLinks.svelte';
 	import SideColumn from '#lib/ui/SideColumn.svelte';
 	import Sidebar from '#lib/ui/Sidebar.svelte';
 
-	let { children } = $props();
+	import type { LayoutData } from './$types';
+
+	// Tests draw the frame without any data.
+	let { data, children }: { data?: LayoutData; children: Snippet } = $props();
+
+	setContext(IS_PROPOSAL_WAITING, () => data?.hasWaitingProposal ?? false);
 
 	let current = $derived(page.route.id);
 	let navigation = $derived(hasNavigation(current));

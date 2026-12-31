@@ -1,6 +1,6 @@
 # Ironaut
 
-Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far there's only an empty app. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
+Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far there's only an empty app with a database. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
 
 ## Development
 
@@ -8,16 +8,32 @@ You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the
 
 ```sh
 bun install
+cp .env.example .env
 bun run dev
 ```
 
 Then open the address it prints, usually <http://localhost:5173>.
+
+`DATABASE_PATH` in `.env` is the path of the SQLite database file. The app creates the file if it's missing, but not the folder it's in. Without the setting, `bun run dev` answers every page with an error and `bun run start` exits. `bun run start` doesn't read `.env`, so set it there yourself:
+
+```sh
+bun run build
+DATABASE_PATH=ironaut.db bun run start
+```
+
+### Changing the database
+
+Edit `src/lib/server/db/schema.ts`, then run `bun run db:generate --name=<what_it_does>` and commit what it adds to `drizzle/`. The app applies it the next time it starts. Never edit a migration that's on main.
+
+Each new table or column also needs example rows in `src/lib/server/db/upgrade/rows/`. [ADR 0002](docs/adr/0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md) explains those, and what to do when `check:migrations` fails.
 
 Before opening a pull request, run what CI runs:
 
 ```sh
 bun run check
 bun run lint
+git fetch origin main
+bun run check:migrations
 python3 docs/adr/adr.py check
 bun run test
 bun run build

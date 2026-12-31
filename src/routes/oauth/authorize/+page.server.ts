@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
 import { appAddresses } from '#lib/server/oauth/address.ts';
 import { answerApproval, openApproval } from '#lib/server/oauth/approval.ts';
+import { isGemini } from '#lib/server/oauth/gemini.ts';
 import { ACCESS_LEVELS, accessLevelsWithin } from '#lib/server/oauth/scopes.ts';
 import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
@@ -15,13 +16,14 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 	});
 
 	const query = appQuery(url);
-	const approval = await openApproval(addresses(), query);
+	const approval = await openApproval(addresses(), query, locals.user!.id);
 	if ('redirect' in approval) redirect(303, approval.redirect, { external: true });
 	if ('problem' in approval) error(400, approval.problem);
 
-	const { appName, redirectUri, scope } = approval.request;
+	const { appId, appName, redirectUri, scope } = approval.request;
 	return {
 		appName,
+		isGemini: isGemini(appId),
 		returnsTo: new URL(redirectUri).host,
 		username: locals.user!.username,
 		accessLevels: accessLevelsWithin(scope),

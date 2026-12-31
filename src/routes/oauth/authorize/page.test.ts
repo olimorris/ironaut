@@ -62,6 +62,17 @@ test('says who is asking, whose account it is and where the person goes next', (
 	expect(body).toContain('What it reads is sent to the company that runs its AI.');
 });
 
+test.each([
+	[true, "Only allow this if you've just added Ironaut in your own Gemini"],
+	[false, 'Only allow this if you started it yourself, in Gemini.']
+])("an app named Gemini gets Gemini's warning only if its ID is: %s", (isGemini, sentence) => {
+	const body = show({ appName: 'Gemini', isGemini });
+
+	expect(body.match(/Only allow this if/g)).toHaveLength(1);
+	expect(body).toContain(sentence);
+	expect(body.includes('If someone sent you the link, press Refuse.')).toBe(isGemini);
+});
+
 test.each([false, true])('asks for a code only from someone with 2FA on: %s', (twoFactor) => {
 	const body = show({ twoFactor });
 

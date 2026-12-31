@@ -213,6 +213,7 @@ describe('removing someone', () => {
 		db.insert(schema.pendingSignIns)
 			.values({ userId, tokenHash: `pending-${userId}` })
 			.run();
+		db.insert(schema.addedApps).values({ userId, name: 'My app', secretHash: 'secret' }).run();
 		db.insert(schema.connections)
 			.values({
 				id: `connection-${userId}`,

@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { applyAction, enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -14,10 +15,11 @@
 
 	type Connection = (typeof data)['connections'][number];
 	type Key = (typeof data)['keys'][number];
+	type AddedApp = (typeof data)['addedApps'][number];
 
 	/** Something the panel asks about ending. */
 	interface Ending {
-		kind: 'app' | 'key';
+		kind: 'app' | 'added' | 'key';
 		id: string;
 		name: string;
 		createdAt: Date;
@@ -30,6 +32,13 @@
 			button: 'Disconnect',
 			ended: 'disconnected',
 			howToUndo: 'To use it again, you have to connect it again.'
+		},
+		added: {
+			action: '?/removeApp',
+			button: 'Remove',
+			ended: 'removed',
+			howToUndo:
+				"This can't be undone. To use it again, you have to add it again and enter a new ID and secret."
 		},
 		key: {
 			action: '?/revokeKey',
@@ -53,7 +62,9 @@
 
 	let appsHeading = $derived.by(() => {
 		if (data.connections.length > 0) return 'Connected apps';
-		return data.keys.length > 0 ? 'No apps are connected' : 'Nothing is connected';
+		return data.addedApps.length + data.keys.length > 0
+			? 'No apps are connected'
+			: 'Nothing is connected';
 	});
 
 	function ask(ending: Ending) {
@@ -93,6 +104,13 @@
 		`Added ${exactly(createdAt)}`,
 		lastUsedAt ? `Last used ${recently(lastUsedAt, data.now)}` : 'Never used'
 	];
+
+	const describeAdded = (app: AddedApp) => [`Added ${exactly(app.createdAt)}`, stateOf(app)];
+
+	function stateOf({ needsAddress, isConnected }: AddedApp) {
+		if (needsAddress) return 'It still needs its redirect address';
+		return isConnected ? 'Connected' : 'Not connected';
+	}
 </script>
 
 <svelte:head>
@@ -139,12 +157,12 @@
 	</section>
 
 	<section>
-		<h2>Connect Claude</h2>
+		<h2>Connect Claude, ChatGPT or Gemini</h2>
 		{#if data.mcpAddress}
-			<p>In Claude, add a custom connector with this address:</p>
+			<p>In the app, add a custom connector with this address:</p>
 			<Card><code>{data.mcpAddress}</code></Card>
 			<p class="quiet">
-				Claude then sends you here to sign in and choose what it can do. It has to be able to reach
+				The app then sends you here to sign in and choose what it can do. It has to be able to reach
 				this address over the internet.
 			</p>
 		{:else}
@@ -153,6 +171,36 @@
 				Ironaut can turn it on.
 			</p>
 		{/if}
+	</section>
+
+	<section>
+		<h2 tabindex="-1" bind:this={headings.added}>Apps you added</h2>
+		<p class="quiet">
+			Any other app that connects to MCP servers with OAuth and lets you type in a client ID and
+			secret.
+		</p>
+		{#if data.addedApps.length > 0}
+			<Card as="ul" rows aria-label="Apps you added">
+				{#each data.addedApps as app (app.id)}
+					<li class="added">
+						{@render endable({ ...app, kind: 'added' }, describeAdded(app))}
+						<a
+							class="address"
+							href={resolve('/settings/connections/apps/[id]', { id: app.id })}
+							aria-label="{app.needsAddress ? 'Add' : 'Change'} the redirect address of {app.name}"
+						>
+							{app.needsAddress ? 'Add its redirect address' : 'Change its redirect address'}
+						</a>
+					</li>
+				{/each}
+			</Card>
+			<p class="quiet">
+				Removing one ends its connections too. Changing or resetting your password removes them all.
+			</p>
+		{/if}
+		<Button variant="soft" size="large" href="/settings/connections/new-app">
+			Add another app
+		</Button>
 	</section>
 
 	<section>
@@ -209,6 +257,18 @@
 
 	li {
 		min-width: 0;
+	}
+
+	/* The row's line would cut its link off from it. */
+	.added :global(.row) {
+		border-bottom: 0;
+	}
+
+	/* Only as wide as its words, and tall enough to tap. */
+	.address {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--tap);
 	}
 
 	code {

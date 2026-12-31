@@ -1,0 +1,12 @@
+{
+	"id": "/",
+	"name": "Ironaut",
+	"short_name": "Ironaut",
+	"description": "Strength training, on your own server",
+	"lang": "en-GB",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"background_color": "#f1f6f3",
+	"theme_color": "#f1f6f3"
+}

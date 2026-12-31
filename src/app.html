@@ -2,11 +2,9 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta
-			name="viewport"
-			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual"
-		/>
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="text-scale" content="scale" />
+		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
 		<!-- The same as --color-bg in src/app.css. -->
 		<meta
 			name="theme-color"
@@ -34,6 +32,100 @@
 			} catch {
 				// Storage is blocked, so follow the device.
 			}
+		</script>
+		<script>
+			// Picks the iPhone Duo layout and sets it on <html> before the first paint:
+			//   data-layout="column | split | upright", or nothing for the ordinary phone and desktop layouts
+			//   data-side="left" as well, when the strip goes on the left
+			// The rules are in docs/adr/0006.
+			(() => {
+				const root = document.documentElement;
+				const fits = (query) => matchMedia(query).matches;
+				const installed = () => navigator.standalone === true || fits('(display-mode: standalone)');
+				const TYPED =
+					'textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="button"], ' +
+					'[type="checkbox"], [type="color"], [type="file"], [type="radio"], [type="range"], ' +
+					'[type="reset"], [type="submit"])';
+
+				// A script can only read a safe area from an element. Opposite sides are in different elements,
+				// so room moving from one side to the other always changes an element's size.
+				const probe = (...sides) => {
+					const element = document.createElement('div');
+					element.style.cssText =
+						'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0;' +
+						sides.map((side) => `padding-${side}:env(safe-area-inset-${side},0px)`).join(';');
+					root.append(element);
+					return element;
+				};
+				const rightBottom = probe('right', 'bottom');
+				const leftTop = probe('left', 'top');
+				let started = false;
+				/** Whether the page had a layout when nobody was typing. */
+				let hadLayout = false;
+
+				function choose() {
+					// Set while something changes the viewport tag, which makes the numbers wrong for a moment.
+					// Nothing does yet: see the empty band in docs/adr/0006.
+					if ('layoutHeld' in root.dataset) return;
+
+					const { paddingRight, paddingBottom } = getComputedStyle(rightBottom);
+					const { paddingLeft, paddingTop } = getComputedStyle(leftTop);
+					const [top, right, bottom, left] = [
+						paddingTop,
+						paddingRight,
+						paddingBottom,
+						paddingLeft
+					].map(parseFloat);
+
+					// An on-screen keyboard can make the page shorter and cover the home bar, so neither says
+					// anything about the phone while someone types. Only a page that had a layout before gets this,
+					// which keeps out an ordinary iPhone on its side.
+					const field = document.activeElement;
+					const typing = field?.matches(TYPED) ?? false;
+					const keyboard = typing && hadLayout;
+
+					const tall = keyboard || fits('(min-height: 500px)');
+					const wide = fits('(min-width: 768px)');
+					const strip = right > 0;
+					// iOS makes no room for a strip in the left half, so it's found by not being anything else.
+					const leftHalf =
+						installed() &&
+						!top &&
+						!right &&
+						!left &&
+						(keyboard || bottom > 0) &&
+						tall &&
+						fits('(max-height: 720px)') &&
+						fits('(min-width: 441px) and (max-width: 599.98px)');
+
+					let layout = '';
+					if (leftHalf) layout = 'column';
+					else if (strip && tall) layout = wide ? 'split' : 'column';
+					else if (tall && !wide && fits('(min-width: 600px)')) layout = 'upright';
+					const side = leftHalf ? 'left' : '';
+					if (!typing) hadLayout = layout !== '';
+
+					const changed =
+						layout !== (root.dataset.layout ?? '') || side !== (root.dataset.side ?? '');
+					if (layout) root.dataset.layout = layout;
+					else delete root.dataset.layout;
+					if (side) root.dataset.side = side;
+					else delete root.dataset.side;
+
+					// The new layout can leave the field someone is typing in off the screen.
+					if (started && changed && typing) {
+						requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest' }));
+					}
+					started = true;
+				}
+
+				choose();
+				addEventListener('resize', choose);
+				// A safe area can move without the page changing size.
+				const observer = new ResizeObserver(choose);
+				observer.observe(rightBottom, { box: 'border-box' });
+				observer.observe(leftTop, { box: 'border-box' });
+			})();
 		</script>
 		%sveltekit.head%
 	</head>

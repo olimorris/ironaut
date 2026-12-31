@@ -83,12 +83,54 @@
 	--height-button: 3.25rem;
 	/* At least this for a list row. */
 	--height-row: 3.75rem;
+	/* The bottom bar, without the home bar under it. */
+	--height-nav: 4.25rem;
 
 	/* What a phone's status bar, home indicator and rounded corners cover. Usually nothing. */
 	--safe-top: env(safe-area-inset-top, 0px);
 	--safe-right: env(safe-area-inset-right, 0px);
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	--safe-left: env(safe-area-inset-left, 0px);
+
+	/*
+	 * How far in from each edge of the screen the page and anything fixed stay: the safe areas, and
+	 * the navigation where it takes a side or the foot. Use these, not --safe-*, except on something
+	 * that covers the navigation, such as a modal dialog.
+	 */
+	--room-top: var(--safe-top);
+	--room-right: var(--safe-right);
+	--room-bottom: var(--safe-bottom);
+	--room-left: var(--safe-left);
+
+	/* The top of a folding phone's side strip, which the clock and camera take. */
+	--strip-top: 182px;
+}
+
+/*
+ * A folding phone's layouts are `data-layout` on <html>, set by the script in app.html: "column" is
+ * closed, "split" is open on its side, and "upright" is open upright. "column" is also either half of
+ * the open phone, with `data-side="left"` when the side strip goes on the left.
+ *
+ * The desktop layout starts at 768px. "split" is wider than that but keeps the phone's styles, so
+ * every `min-width: 768px` rule leaves it out.
+ */
+:root:is([data-layout='column'], [data-layout='split']) {
+	--room-right: max(84px, var(--safe-right));
+}
+
+:root[data-side='left'] {
+	--room-right: 0px;
+}
+
+/* iOS has nothing of its own on the left, so a page without navigation gets that room back. */
+:root[data-side='left']:has(.side-column) {
+	--room-left: max(84px, var(--safe-left));
+}
+
+@media (max-width: 767.98px) {
+	:root:not([data-layout='column'], [data-layout='split']):has(.bottom-bar) {
+		--room-bottom: calc(var(--height-nav) + var(--safe-bottom));
+	}
 }
 
 /* Set on <html> once someone picks Light or Dark. Without it the device decides. */
@@ -104,6 +146,11 @@
 *::before,
 *::after {
 	box-sizing: border-box;
+}
+
+/* A field scrolled into view doesn't stop behind the status bar or the bottom bar. */
+html {
+	scroll-padding: var(--room-top) 0 var(--room-bottom);
 }
 
 body {

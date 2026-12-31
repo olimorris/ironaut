@@ -1,0 +1,185 @@
+{
+	"description": [
+		"Each case fills in one message. `values.weightKg` is always in kilograms, and `unit` is the unit to show it in: \"kg\" or \"lb\". One lb is 0.45359237 kg.",
+		"A weight is multiplied by 100, rounded to the nearest whole number (halves up) and divided by 100. It's written with a dot, no trailing zeros, a space and the unit.",
+		"Only {weight}, {aimReps} and {exercise} are replaced, in one pass. All other text is kept exactly, and nothing is escaped."
+	],
+	"cases": [
+		{
+			"name": "fills in the weight and reps",
+			"message": "{weight} for {aimReps}. Control the negative.",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "32 kg for 8. Control the negative."
+		},
+		{
+			"name": "fills in the exercise name",
+			"message": "Two sessions down on {exercise}. Check your recovery.",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "Two sessions down on Dumbbell bench press. Check your recovery."
+		},
+		{
+			"name": "fills in a placeholder every time it appears",
+			"message": "{aimReps}, {aimReps}!",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "8, 8!"
+		},
+		{
+			"name": "shows a fraction of a kilogram",
+			"message": "{weight}",
+			"values": {
+				"weightKg": 11.25,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "11.25 kg"
+		},
+		{
+			"name": "rounds to two decimal places",
+			"message": "{weight}",
+			"values": {
+				"weightKg": 22.6796185,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "22.68 kg"
+		},
+		{
+			"name": "converts to pounds",
+			"message": "{weight}",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "lb",
+			"expected": "70.55 lb"
+		},
+		{
+			"name": "drops the error from a weight stored rounded in kilograms",
+			"message": "{weight}",
+			"values": {
+				"weightKg": 20.4117,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "lb",
+			"expected": "45 lb"
+		},
+		{
+			"name": "shows zero",
+			"message": "{weight}",
+			"values": {
+				"weightKg": 0,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "lb",
+			"expected": "0 lb"
+		},
+		{
+			"name": "leaves an unknown placeholder",
+			"message": "{sets} sets at {weight}",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "{sets} sets at 32 kg"
+		},
+		{
+			"name": "matches names exactly",
+			"message": "{Weight} { weight } {}",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "{Weight} { weight } {}"
+		},
+		{
+			"name": "leaves a name that objects inherit",
+			"message": "{constructor} {toString} {__proto__}",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "{constructor} {toString} {__proto__}"
+		},
+		{
+			"name": "leaves unmatched braces",
+			"message": "{weight and aimReps}} {",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "{weight and aimReps}} {"
+		},
+		{
+			"name": "replaces a placeholder inside extra braces",
+			"message": "{{aimReps}}",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": "{8}"
+		},
+		{
+			"name": "doesn't fill in placeholders from the exercise name",
+			"message": "{exercise}",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "{weight} $& $1"
+			},
+			"unit": "kg",
+			"expected": "{weight} $& $1"
+		},
+		{
+			"name": "keeps HTML as plain text",
+			"message": "<b>{exercise}</b> &amp;",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Press <incline> & fly"
+			},
+			"unit": "kg",
+			"expected": "<b>Press <incline> & fly</b> &amp;"
+		},
+		{
+			"name": "keeps an empty message",
+			"message": "",
+			"values": {
+				"weightKg": 32,
+				"aimReps": 8,
+				"exercise": "Dumbbell bench press"
+			},
+			"unit": "kg",
+			"expected": ""
+		}
+	]
+}

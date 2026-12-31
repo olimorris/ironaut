@@ -6,6 +6,7 @@ import { printSetupCode } from './lib/server/auth/setup.ts';
 import { startNightlyBackups } from './lib/server/backup/nightly.ts';
 import { getDb } from './lib/server/db/index.ts';
 import { recordInstallation } from './lib/server/db/installation.ts';
+import { migrateCurrentSetups } from './lib/server/setups/migrate-current.ts';
 
 /** The only paths that work without signing in. Everything else is closed. */
 const publicPaths = ['/setup', '/sign-in', '/health'];
@@ -15,6 +16,7 @@ export const init: ServerInit = () => {
 	if (building) return;
 	const db = getDb();
 	recordInstallation(db);
+	migrateCurrentSetups(db);
 	// The dev server runs this again on each reload, which would start another nightly backup.
 	if (!dev) startNightlyBackups(db.$client);
 	printSetupCode(db);

@@ -1,13 +1,15 @@
 // Reading setups and proposing changes to them. Every function takes the person's user ID, and only
 // reaches that person's setups. Nothing here can put a change into effect: that's in `decide.ts`,
-// which the API and agents' connections must never import.
+// which the API and agents' connections must never import, and `migrate-current.ts`, which runs when
+// the app starts.
 
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { defaultSetup } from '../../setup/built-in/default.ts';
-import { validateSetup, type Setup, type SetupError } from '../../setup/index.ts';
+import { currentFormat, validateSetup, type Setup, type SetupError } from '../../setup/index.ts';
 import type { Db } from '../db/index.ts';
 import { setupProposals, setupRevisions } from '../db/schema.ts';
 import { listUserExercises, userExerciseIds } from '../exercises/index.ts';
+import { toCurrentFormat } from './current-format.ts';
 import { describeChanges } from './describe-changes.ts';
 
 export { describeChanges } from './describe-changes.ts';
@@ -19,6 +21,7 @@ export interface RevisionSummary {
 }
 
 export interface Revision extends RevisionSummary {
+	/** As it was saved, so an earlier revision can be in an older format than this type says. */
 	setup: Setup;
 }
 
@@ -30,6 +33,11 @@ export interface ProposalSummary {
 	createdAt: Date;
 	/** When it was approved or rejected. Null while it's waiting. */
 	decidedAt: Date | null;
+	/**
+	 * True if it's waiting but can only be rejected, because the setup has changed since or Ironaut's
+	 * setup format has.
+	 */
+	isOutOfDate: boolean;
 }
 
 export interface Proposal extends ProposalSummary {
@@ -65,7 +73,8 @@ export function currentRevision(db: Db, userId: number): Revision {
 	return latestRevision(db, userId)!;
 }
 
-function latestRevision(db: Db, userId: number): Revision | undefined {
+/** Undefined if the person's setup has never been used, so nothing is stored yet. */
+export function latestRevision(db: Db, userId: number): Revision | undefined {
 	return db
 		.select(revisionColumns)
 		.from(setupRevisions)
@@ -126,12 +135,27 @@ export function proposeSetup(
 
 /** Newest first. */
 export function listProposals(db: Db, userId: number): ProposalSummary[] {
+	const current = currentRevision(db, userId);
+	const format = sql<string>`json_extract(${setupProposals.setup}, '$.schema')`;
 	return db
-		.select(proposalSummaryColumns)
+		.select({ ...proposalSummaryColumns, format })
 		.from(setupProposals)
 		.where(eq(setupProposals.userId, userId))
 		.orderBy(desc(setupProposals.id))
-		.all();
+		.all()
+		.map(({ format, ...proposal }) => ({
+			...proposal,
+			isOutOfDate: isOutOfDate({ ...proposal, format }, current)
+		}));
+}
+
+/** Whether a proposal is waiting but can no longer be approved. `format` is its setup's `schema`. */
+export function isOutOfDate(
+	proposal: Pick<ProposalSummary, 'status' | 'baseRevision'> & { format: string },
+	current: Revision
+): boolean {
+	if (proposal.status !== 'waiting') return false;
+	return proposal.baseRevision !== current.revision || proposal.format !== currentFormat;
 }
 
 /** Returns undefined if there's no such proposal, or if it's someone else's. */
@@ -144,8 +168,26 @@ export function readProposal(db: Db, userId: number, id: number): Proposal | und
 	if (!proposal) return undefined;
 
 	const base = readRevision(db, userId, proposal.baseRevision)!;
-	const changes = describeChanges(base.setup, proposal.setup, userExerciseNames(db, userId));
-	return { ...proposal, changes };
+	return {
+		...proposal,
+		isOutOfDate: isOutOfDate(
+			{ ...proposal, format: proposal.setup.schema },
+			currentRevision(db, userId)
+		),
+		changes: describeStoredChanges(db, userId, base.setup, proposal.setup)
+	};
+}
+
+/** `describeChanges` only reads the current format, so this migrates older setups first. */
+function describeStoredChanges(db: Db, userId: number, before: Setup, after: Setup): string[] {
+	const migratedBefore = toCurrentFormat(db, userId, before);
+	const migratedAfter = toCurrentFormat(db, userId, after);
+	if (!migratedBefore.ok || !migratedAfter.ok) {
+		return [
+			"Replaces the whole setup. The changes can't be listed, because one of the two setups is in a format that this version of Ironaut can't migrate"
+		];
+	}
+	return describeChanges(migratedBefore.setup, migratedAfter.setup, userExerciseNames(db, userId));
 }
 
 /** The names to give `describeChanges` for this person's setups, by exercise ID. */

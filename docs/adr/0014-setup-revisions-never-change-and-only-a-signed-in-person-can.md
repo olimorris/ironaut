@@ -2,6 +2,7 @@
 date: 2026-12-31
 topics: ["setup", "database", "sign-in"]
 paths: ["src/lib/server/setups/**", "src/routes/api/v1/setups/**"]
+amended_by: [15]
 ---
 
 # Setup revisions never change, and only a signed-in person can put a proposal into effect

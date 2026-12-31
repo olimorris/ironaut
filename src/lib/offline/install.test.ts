@@ -87,6 +87,7 @@ test('only built files, static files and the empty page are cached', async () =>
 		'/settings/two-factor',
 		'/oauth/authorize?client_id=x',
 		'/api/v1/sessions',
+		'/api/v1/offline',
 		'/api/v1/setups/current',
 		'/.well-known/oauth-protected-resource'
 	];
@@ -162,6 +163,8 @@ test('a new version takes over once the old one is closed, and unsent sets are s
 			async () => {
 				// With nothing open, the new version can take over.
 				await page.goto('about:blank');
+				// Chrome waits until the old one has been idle for a moment after the last page's requests.
+				await new Promise((done) => setTimeout(done, 2000));
 				await open();
 				expect(await cacheNames()).toHaveLength(1);
 			},

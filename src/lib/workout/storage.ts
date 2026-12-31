@@ -11,7 +11,7 @@
 
 import { askWho } from '#lib/offline/ask-who.ts';
 import { announceDeviceChange, onDeviceChange } from '#lib/offline/changes.ts';
-import { WORKOUT_DATA_FORMAT } from '#lib/offline/format.ts';
+import { SAVED_DATA_FORMAT } from '#lib/offline/format.ts';
 import { keepUnsentSet, readUnsentSets, removeSentSet } from '#lib/offline/queue.ts';
 import {
 	nobody,
@@ -29,6 +29,16 @@ import type { TimerKind } from './components/index.ts';
 export interface SetupRevision {
 	revision: number;
 	setup: Setup;
+}
+
+/**
+ * The copy of the server's data that workouts are done from without a connection. Its setup is the
+ * last working one, which is kept separately.
+ */
+export interface SavedData extends WorkoutData {
+	setIdsConfirmedBefore: readonly string[];
+	/** The revision that came with this, if it's broken and an earlier one has to be used. */
+	brokenSetupRevision: number | null;
 }
 
 /** What's entered for a set that isn't saved yet. A null is a field that's blank or unreadable. */
@@ -98,8 +108,7 @@ type WaitingSet = SetRecord & { session: WorkoutSession };
 interface AccountWorkouts {
 	lastWorkingSetup?: SetupRevision;
 	workout?: WorkoutInProgress;
-	/** What the workout page last got from the server, for opening the workout offline. */
-	workoutData?: WorkoutData;
+	savedData?: SavedData;
 	sessions: Map<string, { session: WorkoutSession; isConfirmed: boolean }>;
 	confirmedSets: Map<string, SetRecord>;
 	waitingSets: Map<string, WaitingSet>;
@@ -127,10 +136,13 @@ const ASK_AGAIN_AFTER_MS = 5000;
 const KEYS = {
 	lastWorkingSetup: 'last-working-setup',
 	workout: 'workout-in-progress',
-	workoutData: 'workout-data',
+	savedData: 'saved-data',
 	session: (id: string) => `sessions/${id}`,
 	confirmedSet: (id: string) => `sets/${id}`
 };
+
+/** What an earlier version kept in place of `savedData`. */
+const OLD_WORKOUT_DATA_KEY = 'workout-data';
 
 const LOCAL_PREFIX = 'ironaut-workouts/';
 const accountOfKey = (key: string) => key.split('/')[1];
@@ -183,6 +195,9 @@ export async function workoutsSaved() {
 export const accountToShowOffline = (): number | null =>
 	owner.account === null || owner.isHidden ? null : Number(owner.account);
 
+/** Whose device it is, as far as this page knows. */
+export const ownerInMemory = (): Owner => owner;
+
 /** One account's workouts on this device. */
 export class WorkoutStorage {
 	readonly accountId: number;
@@ -220,28 +235,35 @@ export class WorkoutStorage {
 	endWorkout() {
 		if (!this.#workouts.workout) return;
 		this.#changePrivateData(
-			(workouts) => {
-				delete workouts.workout;
-				delete workouts.workoutData;
-			},
-			(store) => {
-				store.delete(KEYS.workout);
-				store.delete(KEYS.workoutData);
-			}
+			(workouts) => delete workouts.workout,
+			(store) => store.delete(KEYS.workout)
 		);
 	}
 
-	/** What the workout in progress was last drawn from, or undefined if it has never been opened. */
-	readWorkoutData = () => this.#workouts.workoutData;
+	/** Undefined until something has been downloaded, or if another version of the app saved it. */
+	readSavedData = () => this.#workouts.savedData;
 
-	/** Keeps what the workout page got from the server, until the workout in progress ends. */
-	saveWorkoutData(received: WorkoutData) {
-		if (!this.#workouts.workout) return;
-		const workoutData = copy(received);
-		this.#changePrivateData(
-			(workouts) => (workouts.workoutData = workoutData),
-			(store) => store.put({ format: WORKOUT_DATA_FORMAT, data: workoutData }, KEYS.workoutData)
+	/**
+	 * Replaces the saved data, and the last working setup if there's a new one, together or not at all.
+	 * It's refused if the device has changed hands since `ownerBefore`, which is from before the server
+	 * was asked. Unlike other changes, nothing sees this one until it's saved. Rejects if this device
+	 * can't save it.
+	 */
+	async saveDownload(
+		{ savedData, workingSetup }: { savedData: SavedData; workingSetup: SetupRevision | null },
+		ownerBefore: Owner
+	) {
+		const saving = deviceWork.then(() =>
+			savePrivately({ account: this.#account, owner: ownerBefore }, (store) => {
+				store.put({ format: SAVED_DATA_FORMAT, data: savedData }, KEYS.savedData);
+				store.delete(OLD_WORKOUT_DATA_KEY);
+				if (workingSetup) putUnlessOlder(store, workingSetup);
+			})
 		);
+		await inOrder(() => saving);
+		if ((await saving) !== 'saved') return;
+		announceDeviceChange(PAGE_ID);
+		await readDeviceAgain();
 	}
 
 	/** Throws if this device can't save a workout. */
@@ -333,6 +355,9 @@ export class WorkoutStorage {
 
 	readSets = (sessionId: string): DeviceSet[] =>
 		this.readSessions().find(({ session }) => session.id === sessionId)?.sets ?? [];
+
+	/** Every set whose storing or removal the server has confirmed. */
+	readConfirmedSetIds = (): string[] => [...this.#workouts.confirmedSets.keys()];
 
 	/** Removes a session that the server has all of. One with anything still to send is left alone. */
 	forgetSentSession({ session, isConfirmed, sets, undoneSets }: DeviceSession) {
@@ -435,7 +460,7 @@ async function settle(change: PendingChange) {
 
 /** Saves private data, if the device is still the account's. */
 async function savePrivately(
-	{ account, owner }: PendingChange,
+	{ account, owner }: Pick<PendingChange, 'account' | 'owner'>,
 	write: (store: IDBObjectStore) => void
 ): Promise<SaveOutcome> {
 	let expected: Owner | undefined = owner;
@@ -445,6 +470,15 @@ async function savePrivately(
 		if (expected.account !== account) return 'refused';
 	}
 	return (await writePrivateData(expected, write)) ? 'saved' : 'refused';
+}
+
+/** Another tab may have kept a newer revision since this one was sent. */
+function putUnlessOlder(store: IDBObjectStore, received: SetupRevision) {
+	const reading = store.get(KEYS.lastWorkingSetup);
+	reading.onsuccess = () => {
+		const kept: SetupRevision | undefined = reading.result;
+		if (!kept || kept.revision <= received.revision) store.put(received, KEYS.lastWorkingSetup);
+	};
 }
 
 /**
@@ -522,8 +556,8 @@ function privateWorkouts(entries: Map<string, unknown>): AccountWorkouts {
 	const workouts = noWorkouts();
 	workouts.lastWorkingSetup = entries.get(KEYS.lastWorkingSetup) as SetupRevision | undefined;
 	workouts.workout = entries.get(KEYS.workout) as WorkoutInProgress | undefined;
-	const saved = entries.get(KEYS.workoutData) as { format: number; data: WorkoutData } | undefined;
-	if (saved?.format === WORKOUT_DATA_FORMAT) workouts.workoutData = saved.data;
+	const saved = entries.get(KEYS.savedData) as { format: number; data: SavedData } | undefined;
+	if (saved?.format === SAVED_DATA_FORMAT) workouts.savedData = saved.data;
 
 	for (const [key, value] of entries) {
 		if (key.startsWith(KEYS.session(''))) {

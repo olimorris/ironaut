@@ -19,7 +19,7 @@
 		if (account === null) return null;
 		const storage = new WorkoutStorage(account);
 		const workout = storage.readWorkout();
-		const data = storage.readWorkoutData();
+		const data = storage.readSavedData();
 		if (!workout) return 'none in progress';
 		return data ? { storage, workout, data } : null;
 	});
@@ -37,7 +37,7 @@
 	<PageHeader {title} />
 	<p>
 		{#if workoutToOpen === 'none in progress'}
-			There's no workout in progress. Starting one needs a connection.
+			There's no workout in progress. Start one from Today.
 		{:else}
 			{message}
 		{/if}

@@ -69,7 +69,9 @@ test("Ann's workout goes when Bob's session replaces hers", async () => {
 	await vi.waitFor(async () => {
 		const { owner, privateKeys } = await onDevice();
 		expect(owner?.account).toBe(String(bob));
-		expect(privateKeys.filter((key) => key !== 'last-working-setup')).toEqual([]);
+		// Both are Bob's own. Another test checks what's in them.
+		const bobsKeys = ['last-working-setup', 'saved-data'];
+		expect(privateKeys.filter((key) => !bobsKeys.includes(key))).toEqual([]);
 	}, SOON);
 	expect(await text()).not.toContain('not sent yet');
 	expect((await onDevice()).unsentSets).toHaveLength(1);

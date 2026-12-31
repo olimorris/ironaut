@@ -1,0 +1,167 @@
+import { expect, test, vi } from 'vitest';
+import { setupRevisions } from '#lib/server/db/schema.ts';
+import { defaultSetup, heavyDutyExampleSetup } from '#lib/setup/index.ts';
+import {
+	ann,
+	bob,
+	db,
+	heading,
+	logSet,
+	onDevice,
+	page,
+	press,
+	pressNamed,
+	reopen,
+	see,
+	setsOnServer,
+	signIn,
+	signOut,
+	site,
+	SOON,
+	startApp,
+	startWorkout,
+	takeSessionOf,
+	text,
+	use
+} from './testing.ts';
+
+/** Starting and finishing workouts without a connection, from what was downloaded earlier. */
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+startApp();
+
+/** Logs every set that's left, giving a starting weight whenever the app asks for one. */
+async function logEverySet() {
+	let setCount = 0;
+	for (;;) {
+		await vi.waitFor(async () => expect(await text()).toMatch(/Set \d+ of \d+|Next workout/), SOON);
+		if ((await text()).includes('Next workout')) return setCount;
+		if ((await text()).includes('Starting weight')) {
+			await page.type('main input', '40');
+			await pressNamed('Use this weight');
+			await page.waitForSelector('::-p-aria([name="Done"])');
+		}
+		const before = await page.$eval('main [aria-live="polite"]', (element) => element.textContent);
+		await pressNamed('Done');
+		setCount++;
+		await vi.waitFor(async () => {
+			const now = await page.evaluate(
+				() => document.querySelector('main [aria-live="polite"]')?.textContent
+			);
+			expect(now).not.toBe(before);
+		}, SOON);
+	}
+}
+
+const setCountOf = (day: string) =>
+	defaultSetup.programme.days[day].exercises.reduce((sum, { sets }) => sum + sets, 0);
+
+test('after being opened online once, whole workouts can be done offline', async () => {
+	await use();
+	await site.set('stopped');
+	await reopen();
+	await pressNamed('Start Push');
+	await see('Starting weight (kg)');
+	expect(await logEverySet()).toBe(setCountOf('push'));
+
+	// The next day comes from sets that are only on this device.
+	await reopen();
+	await see(`${setCountOf('push')} sets not sent yet`);
+	await pressNamed('Start Pull');
+	await see('Starting weight (kg)');
+	await reopen('/workout');
+	expect(await logEverySet()).toBe(setCountOf('pull'));
+	await see('Start Legs');
+
+	const { unsentSets } = await onDevice();
+	expect(unsentSets).toHaveLength(setCountOf('push') + setCountOf('pull'));
+	expect(setsOnServer(ann)).toEqual([]);
+});
+
+test('undo, swap and finishing early work in a workout started offline', async () => {
+	await use();
+	await site.set('stopped');
+	await reopen();
+	await startWorkout();
+	await logSet('Set 2 of 3');
+	await pressNamed('Undo last set');
+	await see('Set 1 of 3');
+
+	await pressNamed('Swap exercise');
+	await page.waitForSelector('dialog[open] input');
+	await page.type('dialog[open] input', 'machine chest press');
+	await press('dialog[open] li button::-p-text(Machine Chest Press)');
+	await vi.waitFor(async () => expect(await heading()).toBe('Machine Chest Press'), SOON);
+	await see('Starting weight (kg)');
+	await page.type('main input', '30');
+	await pressNamed('Use this weight');
+	await logSet('Set 2 of 3');
+
+	await press('::-p-aria([name="Finish workout"])');
+	await page.waitForSelector('dialog[open]');
+	await page.$$eval('dialog[open] button', (buttons) =>
+		buttons.find((button) => button.textContent?.includes('Finish workout'))!.click()
+	);
+	await see('Start Pull');
+	const { unsentSets } = await onDevice();
+	expect(unsentSets.filter(({ removal }) => !removal)).toMatchObject([
+		{ set: { exercise: 'machine-chest-press', weightKg: 30 } }
+	]);
+});
+
+test('a new setup is downloaded when the connection returns while the app is open', async () => {
+	await use();
+	await site.set('stopped');
+	// Not Today, which loads its own data again.
+	await press('nav a[href="/history"]');
+	await see("There's no connection.");
+	const values = { userId: ann, revision: 2, setup: heavyDutyExampleSetup };
+	db.insert(setupRevisions).values(values).run();
+	try {
+		await site.set('up');
+		await vi.waitFor(async () => {
+			expect(site.requests.filter((sent) => sent === 'GET /api/v1/offline').length).toBeGreaterThan(
+				1
+			);
+			expect((await onDevice()).workingRevision).toBe(2);
+		}, SOON);
+	} finally {
+		db.$client.prepare('delete from setup_revisions where revision = 2').run();
+	}
+});
+
+test('a device with nothing downloaded says that it needs a connection once', async () => {
+	await use();
+	await signOut();
+	await site.set('stopped');
+	await reopen();
+	await see('Ironaut needs a connection once before you can do a workout on this device.');
+	expect(await text()).not.toContain('Start ');
+	await reopen('/workout');
+	await see('Ironaut needs a connection once before you can do a workout on this device.');
+});
+
+test("Ann's saved data is replaced by Bob's, and hers that arrives late isn't kept", async () => {
+	await use('Ann');
+	const late = site.hold('/api/v1/offline');
+	await page.reload();
+	await late.answered;
+	await takeSessionOf('Bob');
+	// Another request tells the device that it's Bob's now.
+	await page.evaluate(() => fetch('/health'));
+	await vi.waitFor(async () => expect((await onDevice()).owner?.account).toBe(String(bob)), SOON);
+	expect((await onDevice()).privateKeys).toEqual([]);
+
+	late.release();
+	// Long enough for it to have been saved, which takes a few milliseconds.
+	await new Promise((done) => setTimeout(done, 1000));
+	expect((await onDevice()).privateKeys).toEqual([]);
+
+	await reopen();
+	await vi.waitFor(async () => {
+		expect((await onDevice()).privateKeys).toContain('saved-data');
+	}, SOON);
+	await signOut();
+	await signIn('Ann');
+	await see('Start Push');
+});

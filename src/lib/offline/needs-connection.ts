@@ -7,7 +7,11 @@ interface OfflineMessage {
 
 /** By the start of the address, with longer ones first. */
 const MESSAGES: [pathStart: string, title: string, message: string][] = [
-	['/workout', 'Workout', 'This workout needs a connection the first time you open it.'],
+	[
+		'/workout',
+		'Workout',
+		'Ironaut needs a connection once before you can do a workout on this device.'
+	],
 	['/history/', 'Workout history', 'Seeing and correcting a past workout needs a connection.'],
 	['/history', 'History', 'Seeing your past workouts needs a connection.'],
 	['/exercises', 'Exercises', 'Seeing and adding exercises needs a connection.'],

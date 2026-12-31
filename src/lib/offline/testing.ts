@@ -20,6 +20,7 @@ import { addAccount, PASSWORD } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
 import { sessions, workoutSessions } from '#lib/server/db/schema.ts';
 import { readHistory } from '#lib/server/history/index.ts';
+import type { SetupRevision } from '#lib/workout/storage.ts';
 import type { UnsentSet } from './queue.ts';
 import type { Owner } from './store.ts';
 
@@ -297,7 +298,9 @@ export async function use(username = 'Ann') {
 		);
 	});
 	await vi.waitFor(async () => {
-		expect((await onDevice()).owner?.account).toBe(String(username === 'Ann' ? ann : bob));
+		const { owner, privateKeys } = await onDevice();
+		expect(owner?.account).toBe(String(username === 'Ann' ? ann : bob));
+		expect(privateKeys).toContain('saved-data');
 	}, SOON);
 }
 
@@ -307,7 +310,7 @@ export async function signOut() {
 	await page.waitForSelector('input[name="login"]');
 }
 
-/** Starts the first workout, with its first exercise at 60 kg, and waits until it can open offline. */
+/** Starts the first workout, with its first exercise at 60 kg. */
 export async function startWorkout() {
 	await open('/');
 	await pressNamed('Start Push');
@@ -315,9 +318,6 @@ export async function startWorkout() {
 	await page.type('main input', '60');
 	await pressNamed('Use this weight');
 	await see('Set 1 of 3');
-	await vi.waitFor(async () => {
-		expect((await onDevice()).privateKeys).toContain('workout-data');
-	}, SOON);
 }
 
 /** Logs the current set, and waits for the next one. */
@@ -376,7 +376,9 @@ export const onDevice = (from = page) =>
 			});
 		const kept = await readAll('ironaut-private', 'private');
 		const unsent = await readAll('ironaut-unsent', 'sets', 'id');
+		const setup = kept.values[kept.keys.indexOf('last-working-setup')] as SetupRevision | undefined;
 		return {
+			workingRevision: setup?.revision,
 			owner: kept.values[kept.keys.indexOf('owner')] as Owner | undefined,
 			privateKeys: kept.keys.filter((key) => key !== 'owner'),
 			unsentSets: unsent.values as UnsentSet[],

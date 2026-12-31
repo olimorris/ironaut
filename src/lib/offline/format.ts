@@ -8,7 +8,7 @@ export const ACCOUNT_HEADER = 'x-ironaut-account';
 export const NOBODY = 'none';
 
 /**
- * The format of the data kept for drawing a workout offline. Raise it whenever `WorkoutData` changes,
- * so that a copy saved by another version is ignored instead of being shown wrongly.
+ * The format of what's downloaded for doing workouts offline. Raise it whenever `SavedData` changes, so
+ * that a copy saved by another version is ignored instead of being read wrongly.
  */
-export const WORKOUT_DATA_FORMAT = 1;
+export const SAVED_DATA_FORMAT = 1;

@@ -10,17 +10,49 @@ import {
 	load as loadSignIn
 } from '../../../routes/(auth)/sign-in/+page.server.ts';
 import type { Db } from '../db/index.ts';
-import { knownDevices, sessions, signInLimits, users } from '../db/schema.ts';
+import {
+	authenticators,
+	knownDevices,
+	pendingSignIns,
+	sessions,
+	signInLimits,
+	users
+} from '../db/schema.ts';
 import { createTestDb } from '../db/testing.ts';
 import { findUser } from './accounts.ts';
+import { setPassword } from './reset.ts';
 import { printSetupCode } from './setup.ts';
 import { addAccount, Device, PASSWORD, redirectOf } from './testing.ts';
 
 let db: Db;
+/** Something that happens during a sign-in, just after one of its steps. */
+let interruption: { after: 'verifyPassword' | 'checkPassword'; run: () => unknown } | undefined;
 
 // Cookies as they are in production, and a new database for each test.
 vi.mock('$app/env', () => ({ dev: false, building: false }));
 vi.mock(import('../db/index.ts'), async (original) => ({ ...(await original()), getDb: () => db }));
+vi.mock(import('./passwords.ts'), async (original) => {
+	const passwords = await original();
+	return {
+		...passwords,
+		async verifyPassword(...args) {
+			const isRight = await passwords.verifyPassword(...args);
+			if (interruption?.after === 'verifyPassword') await interruption.run();
+			return isRight;
+		}
+	};
+});
+vi.mock(import('./sign-in.ts'), async (original) => {
+	const signInSteps = await original();
+	return {
+		...signInSteps,
+		async checkPassword(...args) {
+			const result = await signInSteps.checkPassword(...args);
+			if (interruption?.after === 'checkPassword') await interruption.run();
+			return result;
+		}
+	};
+});
 
 const START = new Date('2026-12-26T12:00:00Z').getTime();
 const SECOND = 1000;
@@ -30,6 +62,7 @@ const DAY = 24 * 60 * MINUTE;
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'], now: START });
 	db = createTestDb();
+	interruption = undefined;
 });
 
 afterEach(() => {
@@ -178,6 +211,40 @@ describe('signing in', () => {
 		expect(await signIn(new Device(), 'ann', 'wrong')).toEqual(WRONG);
 		expect(await signIn(new Device(), 'nobody', 'wrong')).toEqual(WRONG);
 		expect(await signIn(new Device(), 'nobody@example.com', PASSWORD)).toEqual(WRONG);
+	});
+
+	const changePassword = () => setPassword(db, findUser(db, 'ann')!, 'a different password');
+	const deleteAccount = () => db.delete(users).run();
+
+	test.each([
+		{ change: 'the password is changed', after: 'verifyPassword', run: changePassword },
+		{ change: 'the password is changed', after: 'checkPassword', run: changePassword },
+		{ change: 'the account is deleted', after: 'verifyPassword', run: deleteAccount },
+		{ change: 'the account is deleted', after: 'checkPassword', run: deleteAccount }
+	] as const)(
+		'fails like a wrong password if $change just after $after',
+		async ({ after, run }) => {
+			const device = new Device();
+			interruption = { after, run };
+
+			expect(await signIn(device)).toEqual(WRONG);
+
+			expect(db.select().from(sessions).all()).toEqual([]);
+			expect(db.select().from(knownDevices).all()).toEqual([]);
+			expect(device.jar.size).toBe(0);
+		}
+	);
+
+	test("doesn't go on to the 2FA code if the password is changed after it was checked", async () => {
+		const { id } = findUser(db, 'ann')!;
+		db.insert(authenticators).values({ userId: id, key: 'KEY', enabledAt: new Date() }).run();
+		const device = new Device();
+		interruption = { after: 'checkPassword', run: changePassword };
+
+		expect(await signIn(device)).toEqual(WRONG);
+
+		expect(db.select().from(pendingSignIns).all()).toEqual([]);
+		expect(device.jar.size).toBe(0);
 	});
 
 	test('the session cookie is locked down, and the database has only its hash', async () => {

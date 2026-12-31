@@ -25,12 +25,14 @@ export const actions: Actions = {
 		const db = getDb();
 		const result = await checkPassword(db, event, login, password);
 		if ('wait' in result) return fail(429, { login, error: waitMessage(result.wait) });
-		if ('wrong' in result) {
+
+		// `finishSignIn` refuses if the password was changed since it was checked.
+		const finished = 'user' in result ? finishSignIn(db, event.cookies, result.user) : result;
+		if ('wrong' in finished) {
 			return fail(400, { login, error: "That account and password don't match." });
 		}
 
-		const { needsCode } = finishSignIn(db, event.cookies, result.user);
-		redirect(303, needsCode ? '/sign-in' : '/');
+		redirect(303, finished.needsCode ? '/sign-in' : '/');
 	},
 
 	async code(event) {

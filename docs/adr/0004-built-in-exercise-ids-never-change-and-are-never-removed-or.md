@@ -2,6 +2,7 @@
 date: 2026-12-31
 topics: ["exercises"]
 paths: ["src/lib/exercises/**"]
+amended_by: [12]
 ---
 
 # Built-in exercise IDs never change and are never removed or reused

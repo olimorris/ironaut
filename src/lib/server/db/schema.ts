@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+	check,
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	unique
+} from 'drizzle-orm/sqlite-core';
+import type { EquipmentType, Muscle } from '../../exercises/exercise.ts';
 
 // These build new columns on each call, because a Drizzle column belongs to one table.
 
@@ -79,3 +88,23 @@ export const signInLimits = sqliteTable('sign_in_limits', {
 	/** No guess is checked before this time. Null when there's no wait. */
 	waitUntil: integer('wait_until', { mode: 'timestamp_ms' })
 });
+
+/** Exercises a person added. The built-in ones are in `src/lib/exercises/library.ts`. */
+export const customExercises = sqliteTable(
+	'custom_exercises',
+	{
+		/** Starts with `custom-`, which no built-in ID does. Never changes. */
+		id: text('id').primaryKey(),
+		userId: userId(),
+		name: text('name').notNull(),
+		equipment: text('equipment').$type<EquipmentType>().notNull(),
+		mainMuscles: text('main_muscles', { mode: 'json' }).$type<Muscle[]>().notNull(),
+		secondaryMuscles: text('secondary_muscles', { mode: 'json' }).$type<Muscle[]>().notNull(),
+		/** Left out of search, but still usable in history and setups. */
+		isHidden: integer('is_hidden', { mode: 'boolean' }).notNull().default(false),
+		/** Chosen by whoever asked for the exercise, so that sending it again adds nothing. */
+		requestId: text('request_id').notNull(),
+		createdAt: createdAt()
+	},
+	(table) => [unique('custom_exercises_user_request').on(table.userId, table.requestId)]
+);

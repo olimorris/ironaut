@@ -44,9 +44,7 @@ export const load: PageServerLoad = ({ locals }) => {
 				isOutOfDate,
 				changes: describeIfReadable(setupOf(baseRevision), setup, exerciseNames),
 				// One that's out of date can't be accepted, and its base is no longer the current setup.
-				preview: isOutOfDate
-					? null
-					: previewProposal(db, userId, id, currentSetup, setup, exerciseNames)
+				preview: isOutOfDate ? null : previewProposal(db, userId, id, currentSetup, setup)
 			};
 		});
 

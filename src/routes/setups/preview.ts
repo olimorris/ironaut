@@ -23,19 +23,15 @@ export function previewProposal(
 	userId: number,
 	proposalId: number,
 	current: SetupValidation,
-	proposed: SetupValidation,
-	exerciseNames: ReadonlyMap<string, string>
+	proposed: SetupValidation
 ): ProposalPreview {
 	// Without both setups there's no telling what changed, so say the preview failed.
 	if (!current.ok || !proposed.ok) return { replay: 'failed', screen: null };
 
 	const rulesChanged = !isDeepStrictEqual(rulesOf(current.setup), rulesOf(proposed.setup));
-	const screenChanged = !isDeepStrictEqual(
-		current.setup.screens.workout,
-		proposed.setup.screens.workout
-	);
+	const screenChanged = !isDeepStrictEqual(drawnParts(current.setup), drawnParts(proposed.setup));
 	return {
-		replay: rulesChanged ? replaySentences(db, userId, proposalId, exerciseNames) : null,
+		replay: rulesChanged ? replaySentences(db, userId, proposalId) : null,
 		screen: screenChanged
 			? { current: screenOf(current.setup), proposed: screenOf(proposed.setup) }
 			: null
@@ -55,27 +51,21 @@ const screenOf = ({ screens, voice }: Setup): ScreenSetup => ({
 	cueMessage: voice.beforeSet
 });
 
+/** What a person would see on the screen. The cue's message only shows if the screen has a cue. */
+function drawnParts(setup: Setup) {
+	const { workout, cueMessage } = screenOf(setup);
+	const hasCue = workout.some(({ component }) => component === 'cue');
+	return { workout, cueMessage: hasCue ? cueMessage : undefined };
+}
+
 /** A failure is logged and reported, so that the proposal can still be decided. */
-function replaySentences(
-	db: Db,
-	userId: number,
-	proposalId: number,
-	exerciseNames: ReadonlyMap<string, string>
-): ProposalPreview['replay'] {
+function replaySentences(db: Db, userId: number, proposalId: number): ProposalPreview['replay'] {
 	try {
 		const replay = replayProposal(db, userId, proposalId, weightUnit(db, userId));
 		if (!replay || replay.outcome === 'setupUnreadable') return 'failed';
 
 		const items = [...replay.differences, ...replay.newExercises, ...replay.notCompared];
-		return {
-			summary: replay.summary,
-			// The replay only knows the person's own exercises, so a built-in one is named by its ID.
-			// Each sentence starts with that name.
-			sentences: items.map(({ exercise, exerciseName, sentence }) => {
-				const name = exerciseNames.get(exercise) ?? exerciseName;
-				return name + sentence.slice(exerciseName.length);
-			})
-		};
+		return { summary: replay.summary, sentences: items.map(({ sentence }) => sentence) };
 	} catch (error) {
 		console.error(`Couldn't replay proposal ${proposalId}`, error);
 		return 'failed';

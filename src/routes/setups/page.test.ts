@@ -291,6 +291,34 @@ test('a change to the workout screen shows both layouts, out of reach', async ()
 	expect(body).not.toContain('What it would have done');
 });
 
+test("a change to the cue's message shows both layouts", async () => {
+	proposeEdited((setup) => {
+		setup.voice.beforeSet = 'Brace first.';
+	});
+
+	expect(await firstPreview()).toMatchObject({ replay: null });
+	const pictures = renderPage(await pageData())
+		.split('class="picture')
+		.slice(1);
+	expect(pictures).toHaveLength(2);
+	expect(pictures[0]).toContain('Finish with a rep or two still in you.');
+	expect(pictures[1]).toContain('Brace first.');
+});
+
+test("a change to the cue's message shows no preview when the screen has no cue", async () => {
+	const withoutCue = structuredClone(defaultSetup);
+	withoutCue.screens.workout = withoutCue.screens.workout.filter(
+		({ component }) => component !== 'cue'
+	);
+	saveRevisions(withoutCue);
+	proposeEdited((setup) => {
+		setup.screens.workout = withoutCue.screens.workout;
+		setup.voice.beforeSet = 'Brace first.';
+	});
+
+	expect(await firstPreview()).toEqual({ replay: null, screen: null });
+});
+
 test('a change to neither shows no preview', async () => {
 	proposeEdited((setup) => {
 		setup.name = 'Renamed';

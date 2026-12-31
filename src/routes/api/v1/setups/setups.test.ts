@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
@@ -7,7 +8,10 @@ import { startSession } from '#lib/server/auth/sessions.ts';
 import { addAccount, Device } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
+import { addEquipment } from '#lib/server/equipment/index.ts';
+import { addSession, addSet } from '#lib/server/history/index.ts';
 import { approveProposal } from '#lib/server/setups/decide.ts';
+import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
 import * as currentRoute from './current/+server.ts';
 import * as proposalsRoute from './proposals/+server.ts';
@@ -19,6 +23,7 @@ import * as revisionRoute from './revisions/[revision]/+server.ts';
 let db: Db;
 let ann: Device;
 let bob: Device;
+let annId: number;
 
 vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
 	...(await original()),
@@ -27,7 +32,9 @@ vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
 
 beforeEach(async () => {
 	db = createTestDb();
-	ann = await signedIn('Ann');
+	ann = new Device();
+	annId = (await addAccount(db, 'Ann')).id;
+	startSession(db, ann.cookies, annId);
 	bob = await signedIn('Bob');
 });
 
@@ -192,6 +199,55 @@ test("replays the person's own proposal, and nobody else's", async () => {
 		expect((await replay(bob, id)).status).toBe(404);
 	}
 	expect((await replay(new Device(), '1')).status).toBe(401);
+});
+
+/** Stores two push sessions of Ann's, the first with every set at the bottom of the rep range. */
+function trainTwice() {
+	const equipment = addEquipment(db, annId, {
+		name: 'Gym bar',
+		type: 'barbell',
+		weights: { listKg: [32, 34] }
+	}).id;
+	for (const date of ['2026-12-01', '2026-12-03']) {
+		const sessionId = randomUUID();
+		const startedAt = `${date}T10:00:00.000Z`;
+		addSession(db, annId, { id: sessionId, date, startedAt, setupDay: 'push' });
+		for (let set = 0; set < 3; set++) {
+			addSet(db, annId, {
+				id: randomUUID(),
+				sessionId,
+				exercise: 'barbell-bench-press',
+				equipment,
+				position: 1,
+				weightKg: 32,
+				fullReps: 8,
+				partialReps: 0,
+				restPauseReps: 0,
+				isWarmup: false,
+				reachedFailure: false,
+				setupRevision: 1,
+				completedAt: startedAt
+			});
+		}
+	}
+}
+
+test.each([
+	['kg', 'set 34 kg for 6 reps instead of 32 kg for 9 reps'],
+	['lb', 'set 74.96 lb for 6 reps instead of 70.55 lb for 9 reps']
+] as const)('replays in %s for someone who chose it', async (unit, weights) => {
+	setWeightUnit(db, annId, unit);
+	trainTwice();
+	const setup = structuredClone(defaultSetup);
+	// Moves up as soon as every set reaches the bottom of the rep range.
+	setup.progression.double[1].when = { allSetsAtLeast: 'range.min' };
+	await propose(ann, { setup, baseRevision: 1 });
+
+	const { body } = await send(ann, replayRoute.GET, { params: { id: '1' } });
+
+	expect(body.differences).toEqual([
+		expect.objectContaining({ sentence: expect.stringContaining(weights) })
+	]);
 });
 
 const routes = {

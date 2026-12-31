@@ -29,6 +29,13 @@
 			"when": 1798741411697,
 			"tag": "0003_equipment",
 			"breakpoints": true
+		},
+		{
+			"idx": 4,
+			"version": "6",
+			"when": 1798741932411,
+			"tag": "0004_setups",
+			"breakpoints": true
 		}
 	]
 }

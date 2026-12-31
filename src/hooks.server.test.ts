@@ -6,7 +6,7 @@ import { handle, init } from './hooks.server.ts';
 import { finishSignIn } from './lib/server/auth/sign-in.ts';
 import { addAccount, Device, redirectOf } from './lib/server/auth/testing.ts';
 import { getDb, type Db } from './lib/server/db/index.ts';
-import { installation } from './lib/server/db/schema.ts';
+import { installation, users } from './lib/server/db/schema.ts';
 import { createTestDb } from './lib/server/db/testing.ts';
 
 const env = vi.hoisted(() => ({ building: false, dev: true }));
@@ -127,7 +127,8 @@ describe('requests', () => {
 			});
 		});
 		const cacheControl = response?.headers.get('cache-control');
-		return { reached, status: response?.status, redirectedTo, cacheControl };
+		const account = response?.headers.get('x-ironaut-account');
+		return { reached, status: response?.status, redirectedTo, cacheControl, account };
 	}
 
 	describe('signed out', () => {
@@ -195,9 +196,14 @@ describe('requests', () => {
 			'/.well-known/oauth-protected-resource/mcp',
 			'/.well-known/oauth-authorization-server',
 			'/oauth/token',
-			'/oauth/revoke'
+			'/oauth/revoke',
+			'/offline'
 		])('%s is open', async (path) => {
 			expect(await send(new Device(), path)).toMatchObject({ reached: true, cacheControl: null });
+		});
+
+		test.each(['/sign-in', '/health', '/api/made-up'])('%s names nobody', async (path) => {
+			expect((await send(new Device(), path)).account).toBe('none');
 		});
 
 		test('a made-up session cookie is no use', async () => {
@@ -217,6 +223,12 @@ describe('requests', () => {
 			const { cacheControl } = await send(await signedInDevice(), path);
 
 			expect(cacheControl).toBe('private, no-store');
+		});
+
+		test.each(['/', '/api/made-up', '/health'])('%s names their account', async (path) => {
+			const { account } = await send(await signedInDevice(), path);
+
+			expect(account).toBe(String(db.select().from(users).get()!.id));
 		});
 
 		test('a route can set its own cache-control', async () => {
@@ -279,8 +291,9 @@ describe('requests', () => {
 			);
 		});
 
-		test('a public page can', async () => {
-			expect((await send(new Device(), '/health')).reached).toBe(true);
+		test('a public page can, and names nobody', async () => {
+			const { reached, account } = await send(new Device(), '/offline');
+			expect([reached, account]).toEqual([true, null]);
 		});
 	});
 });

@@ -3,8 +3,10 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { setContext, type Snippet } from 'svelte';
+	import Connection from '#lib/offline/Connection.svelte';
+	import OfflinePage from '#lib/offline/OfflinePage.svelte';
 	import BottomBar from '#lib/ui/BottomBar.svelte';
-	import { hasNavigation } from '#lib/ui/navigation.ts';
+	import { hasNavigation, navLinks, pagesWithoutNavigation } from '#lib/ui/navigation.ts';
 	import { IS_PROPOSAL_WAITING } from '#lib/ui/NavLinks.svelte';
 	import SideColumn from '#lib/ui/SideColumn.svelte';
 	import Sidebar from '#lib/ui/Sidebar.svelte';
@@ -16,7 +18,15 @@
 
 	setContext(IS_PROPOSAL_WAITING, () => data?.hasWaitingProposal ?? false);
 
-	let current = $derived(page.route.id);
+	/** A page that can't be reached has no route, so it's worked out from the address. */
+	function routeOfOfflinePage(path: string) {
+		const routes = [...navLinks.map(({ href }) => href), ...pagesWithoutNavigation];
+		// Route groups, such as `(auth)`, aren't in the address.
+		return routes.find((route) => route.replace(/\/\([^)]+\)/, '') === path) ?? null;
+	}
+
+	let isUnreachable = $derived(page.error?.offline ?? false);
+	let current = $derived(isUnreachable ? routeOfOfflinePage(page.url.pathname) : page.route.id);
 	let navigation = $derived(hasNavigation(current));
 </script>
 
@@ -26,8 +36,13 @@
 		<Sidebar {current} />
 	{/if}
 	<div class="column">
+		<Connection />
 		<main>
-			{@render children()}
+			{#if isUnreachable}
+				<OfflinePage />
+			{:else}
+				{@render children()}
+			{/if}
 		</main>
 		{#if navigation}
 			<BottomBar {current} />

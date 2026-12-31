@@ -112,6 +112,27 @@ export function addSet(
 }
 
 /**
+ * Stores a session with all its sets, or nothing if any of it fails. If the person already has a
+ * session with this ID, nothing is added, whatever the sets are.
+ */
+export function addWorkout(
+	db: Db,
+	userId: number,
+	session: WorkoutSession,
+	sets: readonly WorkoutSet[]
+): { isNew: boolean } {
+	return db.transaction(
+		() => {
+			const { isNew } = addSession(db, userId, session);
+			if (!isNew) return { isNew };
+			for (const set of sets) insertSet(db, userId, set);
+			return { isNew };
+		},
+		{ behavior: 'immediate' }
+	);
+}
+
+/**
  * Logs an edit, removal or putting back of a set, and returns the set as it is now. That isn't what
  * the edit says if a later one is already stored. `isNew` is false if the edit was sent before, and
  * then nothing changes. If the set itself hasn't arrived yet, the edit creates it. Nothing is stored
@@ -197,7 +218,8 @@ function sessionsWithSets(db: Db, condition: SQL | undefined): SessionWithSets[]
 	return [...sessions.values()];
 }
 
-function findSession(db: Db, userId: number, id: string): WorkoutSession | undefined {
+/** Undefined if the person has no such session. */
+export function findSession(db: Db, userId: number, id: string): WorkoutSession | undefined {
 	const row = db
 		.select(sessionColumns)
 		.from(workoutSessions)

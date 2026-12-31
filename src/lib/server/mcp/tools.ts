@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server';
+import { createExercise } from './create-exercise.ts';
 import { getSchema } from './get-schema.ts';
 import { getSetup } from './get-setup.ts';
+import { logWorkout } from './log-workout.ts';
 import { readHistory } from './read-history.ts';
 import { searchExercises } from './search-exercises.ts';
 
@@ -18,4 +20,11 @@ export interface Caller {
 export type AddTool = (server: McpServer, caller: Caller) => void;
 
 /** Every tool that apps are offered. */
-export const tools: readonly AddTool[] = [getSchema, getSetup, searchExercises, readHistory];
+export const tools: readonly AddTool[] = [
+	getSchema,
+	getSetup,
+	searchExercises,
+	createExercise,
+	readHistory,
+	logWorkout
+];

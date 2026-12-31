@@ -13,14 +13,14 @@ import { addAccount, signedInDevice } from '../auth/testing.ts';
 import type { User } from '../auth/accounts.ts';
 import type { Db } from '../db/index.ts';
 import { createTestDb } from '../db/testing.ts';
-import { addEquipment } from '../equipment/index.ts';
+import { addEquipment, listEquipment, removeEquipment } from '../equipment/index.ts';
 import { createCustomExercise, updateCustomExercise, userExerciseIds } from '../exercises/index.ts';
-import { addSession, addSet, editSet } from '../history/index.ts';
+import { addSession, addSet, editSet, readHistory } from '../history/index.ts';
 import { saveToken, startConnection } from '../oauth/connections.ts';
-import { ACCESS_LEVELS, READ } from '../oauth/scopes.ts';
+import { ACCESS_LEVELS, PROPOSE, READ } from '../oauth/scopes.ts';
 import { appFetch, ORIGIN } from '../oauth/testing.ts';
 import { approveProposal } from '../setups/decide.ts';
-import { proposeSetup } from '../setups/index.ts';
+import { currentRevision, listProposals, listRevisions, proposeSetup } from '../setups/index.ts';
 
 /** The tools as an app calls them: over HTTP, with a connection's access token. */
 
@@ -136,6 +136,27 @@ function useSetup(user: User, setup: Setup) {
 	approveProposal(db, signedInDevice(db, user).cookies, proposed.proposal.id);
 }
 
+const PROPOSES = `${READ} ${PROPOSE}`;
+
+const zercherSquat = {
+	requestId: uuid(1),
+	name: 'Zercher Squat',
+	equipment: 'barbell',
+	mainMuscles: ['quads'],
+	secondaryMuscles: ['abs']
+};
+
+const pushDay = {
+	requestId: uuid(2),
+	date: '2026-12-01',
+	setupDay: 'push',
+	exercises: [{ exercise: 'barbell-bench-press', sets: [{ weightKg: 60, fullReps: 8 }] }]
+};
+
+const add = (name: string, args: object, user = ann) => call(name, args, user, PROPOSES);
+const allHistory = (user = ann) =>
+	readHistory(db, user.id, { from: '2000-01-01', to: '2100-01-01' });
+
 describe('every tool', () => {
 	test.each(ACCESS_LEVELS)('works with $label', async ({ scope }) => {
 		logWorkout(ann, 1, 1);
@@ -144,7 +165,9 @@ describe('every tool', () => {
 			'get_schema',
 			'get_setup',
 			'search_exercises',
-			'read_history'
+			'create_exercise',
+			'read_history',
+			'log_workout'
 		]);
 
 		for (const [name, args] of [
@@ -159,13 +182,14 @@ describe('every tool', () => {
 		}
 	});
 
-	test('is described, says it only reads, and describes each input', async () => {
+	test('is described, says whether it only reads, and describes each input', async () => {
 		const { tools } = await (await connect(ann)).listTools();
-		for (const { title, description, inputSchema, outputSchema, annotations } of tools) {
+		for (const { name, title, description, inputSchema, outputSchema, annotations } of tools) {
 			expect(title).toBeTruthy();
 			expect(description).toBeTruthy();
 			expect(outputSchema).toBeDefined();
-			expect(annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+			const readOnlyHint = !['create_exercise', 'log_workout'].includes(name);
+			expect(annotations).toMatchObject({ readOnlyHint, destructiveHint: false });
 			for (const input of Object.values(inputSchema.properties ?? {})) {
 				expect(input).toHaveProperty('description');
 			}
@@ -177,9 +201,11 @@ describe('every tool', () => {
 			['get_schema', {}],
 			['get_setup', {}],
 			['search_exercises', { query: 'bench' }],
-			['read_history', december]
+			['read_history', december],
+			['create_exercise', zercherSquat],
+			['log_workout', pushDay]
 		] as const) {
-			const { isError, text } = await call(name, { ...args, userId: ben.id });
+			const { isError, text } = await call(name, { ...args, userId: ben.id }, ann, PROPOSES);
 			expect(isError, name).toBe(true);
 			expect(text).toContain('userId');
 		}
@@ -444,5 +470,307 @@ describe('read_history', () => {
 		const { tools } = await (await connect(ann)).listTools();
 		const { description } = tools.find(({ name }) => name === 'read_history')!;
 		expect(description).toContain('All weights are in kg');
+	});
+});
+
+describe('tools that add something', () => {
+	test.each([
+		['create_exercise', zercherSquat],
+		['log_workout', pushDay]
+	])('%s is refused with Read only, which says why', async (name, args) => {
+		await expect(call(name, args)).rejects.toMatchObject({
+			requiredScope: PROPOSES,
+			errorDescription: expect.stringMatching(
+				/needs the access level Read and propose, and this connection has Read only\./
+			)
+		});
+		expect(allHistory()).toEqual([]);
+		expect((await call('search_exercises', { query: 'zercher' })).data.totalMatches).toBe(0);
+	});
+
+	test('leave the setup as it was', async () => {
+		const before = currentRevision(db, ann.id);
+		await add('create_exercise', zercherSquat);
+		await add('log_workout', pushDay);
+
+		expect(currentRevision(db, ann.id)).toEqual(before);
+		expect(listRevisions(db, ann.id)).toHaveLength(1);
+		expect(listProposals(db, ann.id)).toEqual([]);
+	});
+
+	test('refuse a requestId that is not a UUID in lowercase', async () => {
+		for (const requestId of ['1', 'ABCDEF00-0000-4000-8000-000000000000']) {
+			const { isError, text } = await add('log_workout', { ...pushDay, requestId });
+			expect(isError).toBe(true);
+			expect(text).toContain('requestId: Use a UUID in lowercase');
+		}
+	});
+});
+
+describe('create_exercise', () => {
+	test("adds an exercise to the person's own, and returns its ID", async () => {
+		const { data } = await add('create_exercise', zercherSquat);
+		expect(data).toEqual({
+			isRepeat: false,
+			id: expect.stringMatching(/^custom-/),
+			name: 'Zercher Squat'
+		});
+
+		const found = await call('search_exercises', { query: 'zercher' });
+		expect(found.data.exercises).toEqual([
+			{
+				id: data.id,
+				name: 'Zercher Squat',
+				equipment: 'barbell',
+				mainMuscles: ['quads'],
+				secondaryMuscles: ['abs'],
+				isCustom: true
+			}
+		]);
+		expect((await call('search_exercises', { query: 'zercher' }, ben)).data.totalMatches).toBe(0);
+	});
+
+	test('adds nothing for a requestId it has had, and gives the first exercise', async () => {
+		const first = await add('create_exercise', zercherSquat);
+		const again = await add('create_exercise', { ...zercherSquat, name: 'Other' });
+		expect(again.data).toEqual({ ...first.data, isRepeat: true });
+		expect((await call('search_exercises', { query: 'other' })).data.totalMatches).toBe(0);
+
+		// Another person's IDs are their own.
+		expect((await add('create_exercise', zercherSquat, ben)).data.isRepeat).toBe(false);
+	});
+
+	test.each([
+		[{ name: ' ' }, 'name: '],
+		[{ equipment: 'sled' }, 'equipment: '],
+		[{ mainMuscles: [] }, 'mainMuscles: '],
+		[{ secondaryMuscles: ['quads'] }, 'secondaryMuscles[0]: Listed twice']
+	])('refuses %o and names the field', async (change, message) => {
+		const { isError, text } = await add('create_exercise', { ...zercherSquat, ...change });
+		expect(isError).toBe(true);
+		expect(text).toContain(message);
+	});
+});
+
+describe('log_workout', () => {
+	const bench = pushDay.exercises[0];
+	const pieceOf = (type: string) => listEquipment(db, ann.id).find((piece) => piece.type === type)!;
+
+	test('stores every field, on the date given', async () => {
+		const bar = addEquipment(db, ann.id, {
+			name: 'Garage bar',
+			type: 'barbell',
+			weights: { listKg: [20, 60] }
+		});
+		const { id: zercher } = (await add('create_exercise', zercherSquat)).data;
+		const fullSet = {
+			weightKg: 61.23496995,
+			fullReps: 8,
+			partialReps: 2,
+			restPauseReps: 3,
+			isWarmup: false,
+			reachedFailure: true,
+			completedAt: '2026-12-01T23:50:00+01:00'
+		};
+		const { data } = await add('log_workout', {
+			...pushDay,
+			startedAt: '2026-12-01T23:30:00+01:00',
+			setupRevision: 1,
+			exercises: [
+				{
+					exercise: 'barbell-bench-press',
+					equipment: bar.id,
+					sets: [{ weightKg: 20, fullReps: 10, isWarmup: true }, fullSet]
+				},
+				{ exercise: zercher, sets: [{ weightKg: 40, fullReps: 5 }] }
+			]
+		});
+
+		const [session, ...others] = allHistory();
+		expect(others).toEqual([]);
+		expect(session).toMatchObject({
+			id: data.sessionId,
+			date: '2026-12-01',
+			startedAt: '2026-12-01T22:30:00.000Z',
+			setupDay: 'push'
+		});
+		const benchSet = {
+			id: expect.any(String),
+			sessionId: session.id,
+			exercise: 'barbell-bench-press',
+			equipment: bar.id,
+			position: 1,
+			setupRevision: 1
+		};
+		const simpleSet = { partialReps: 0, restPauseReps: 0, isWarmup: false, reachedFailure: false };
+		expect(session.sets).toEqual([
+			{
+				...benchSet,
+				...simpleSet,
+				weightKg: 20,
+				fullReps: 10,
+				isWarmup: true,
+				completedAt: '2026-12-01T22:30:00.000Z'
+			},
+			{ ...benchSet, ...fullSet, completedAt: '2026-12-01T22:50:00.000Z' },
+			{
+				...benchSet,
+				...simpleSet,
+				exercise: zercher,
+				equipment: pieceOf('barbell').id,
+				position: 2,
+				weightKg: 40,
+				fullReps: 5,
+				completedAt: '2026-12-01T22:50:00.000Z'
+			}
+		]);
+		expect(data).toMatchObject({
+			isRepeat: false,
+			date: '2026-12-01',
+			setupRevision: 1,
+			exercises: [
+				{ position: 1, exerciseName: 'Barbell Bench Press', equipmentName: 'Garage bar' },
+				{ position: 2, exerciseName: 'Zercher Squat', equipmentName: 'Barbell' }
+			]
+		});
+		expect(data.exercises[0].sets).toHaveLength(2);
+		expect(allHistory(ben)).toEqual([]);
+	});
+
+	test('fills in the time and revision, and keeps the sets in order', async () => {
+		useSetup(ann, heavyDutyExampleSetup);
+		const [setupDay] = Object.keys(heavyDutyExampleSetup.programme.days);
+		const sets = [8, 7, 6].map((fullReps) => ({ weightKg: 60, fullReps }));
+		await add('log_workout', { ...pushDay, setupDay, exercises: [{ ...bench, sets }] });
+
+		const [session] = allHistory();
+		expect(session.startedAt).toBe('2026-12-01T12:00:00.000Z');
+		expect(session.sets.map(({ fullReps }) => fullReps)).toEqual([8, 7, 6]);
+		expect(session.sets[0]).toMatchObject({ setupRevision: 2, completedAt: session.startedAt });
+	});
+
+	test('starts no later than the first set or the present', async () => {
+		const early = { weightKg: 60, fullReps: 8, completedAt: '2026-12-01T07:00:00Z' };
+		await add('log_workout', { ...pushDay, exercises: [{ ...bench, sets: [early] }] });
+		expect(allHistory()[0].startedAt).toBe('2026-12-01T07:00:00.000Z');
+
+		const today = new Date().toISOString().slice(0, 10);
+		const { data } = await add('log_workout', { ...pushDay, requestId: uuid(3), date: today });
+		expect(data.date).toBe(today);
+		expect(Date.parse(data.startedAt)).toBeLessThanOrEqual(Date.now());
+	});
+
+	test('uses the equipment last used, then the first of the right type, then none', async () => {
+		const spare = addEquipment(db, ann.id, {
+			name: 'Spare bar',
+			type: 'barbell',
+			weights: { listKg: [20] }
+		});
+		const equipmentUsed = async (number: number, equipment?: string) => {
+			const { data } = await add('log_workout', {
+				...pushDay,
+				requestId: uuid(number),
+				date: `2026-12-${number}`,
+				exercises: [{ ...bench, equipment }]
+			});
+			return data.exercises[0].equipment;
+		};
+		const barbell = pieceOf('barbell').id;
+		expect(await equipmentUsed(11)).toBe(barbell);
+		expect(await equipmentUsed(12, spare.id)).toBe(spare.id);
+		expect(await equipmentUsed(13)).toBe(spare.id);
+		removeEquipment(db, ann.id, spare.id);
+		expect(await equipmentUsed(14)).toBe(barbell);
+		removeEquipment(db, ann.id, barbell);
+		expect(await equipmentUsed(15)).toBe('none');
+	});
+
+	test('adds nothing for a requestId it has had, and gives the first result', async () => {
+		const equipment = pieceOf('barbell').id;
+		const workout = { ...pushDay, exercises: [{ ...bench, equipment }] };
+		const first = await add('log_workout', workout);
+		const [{ sets }] = allHistory();
+		editSet(db, ann.id, {
+			id: uuid(9),
+			editedAt: '2026-12-02T00:00:00.000Z',
+			isRemoved: false,
+			set: { ...sets[0], fullReps: 12 }
+		});
+		removeEquipment(db, ann.id, equipment);
+		const stored = allHistory();
+
+		for (const repeat of [workout, { ...workout, date: '2026-12-05' }]) {
+			const again = await add('log_workout', repeat);
+			expect(again.data).toEqual({ ...first.data, isRepeat: true });
+		}
+		expect(allHistory()).toEqual(stored);
+
+		// Another person's IDs are their own.
+		expect((await add('log_workout', pushDay, ben)).data.isRepeat).toBe(false);
+	});
+
+	test('stores nothing if a set fails partway through', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		db.$client.exec(
+			`CREATE TRIGGER fail_second BEFORE INSERT ON workout_sets WHEN NEW.full_reps = 7
+			BEGIN SELECT RAISE(ABORT, 'broken'); END`
+		);
+		const sets = [8, 7].map((fullReps) => ({ weightKg: 60, fullReps }));
+		const { isError } = await add('log_workout', { ...pushDay, exercises: [{ ...bench, sets }] });
+		expect(isError).toBe(true);
+		expect(allHistory()).toEqual([]);
+	});
+
+	test('refuses an exercise that is unknown or belongs to someone else', async () => {
+		for (const exercise of ['made-up', addExercise(ben, 'Zercher Squat')]) {
+			const { isError, text } = await add('log_workout', {
+				...pushDay,
+				exercises: [bench, { ...bench, exercise }]
+			});
+			expect(isError).toBe(true);
+			expect(text).toContain(
+				`exercises[1].exercise: There is no exercise with the ID "${exercise}"`
+			);
+			expect(text).toContain('search_exercises');
+			expect(text).toContain('create_exercise');
+		}
+		expect(allHistory()).toEqual([]);
+	});
+
+	const withSet = (values: object) => ({
+		exercises: [{ ...bench, sets: [{ ...bench.sets[0], ...values }] }]
+	});
+	test.each([
+		[{ date: '2026-02-30' }, 'date: Use a real date'],
+		[{ date: '2999-01-01' }, "date: This day hasn't come yet"],
+		[{ startedAt: '2026-12-01T18:00:00' }, 'startedAt: Use a time with its offset'],
+		[{ startedAt: '2026-12-04T18:00:00Z' }, "startedAt: This doesn't fit a workout on 2026-12-01"],
+		[{ setupDay: 'arms' }, 'setupDay: Use a day from revision 1: push, pull, legs'],
+		[{ setupRevision: 7 }, 'setupRevision: There is no such revision'],
+		[{ exercises: [] }, 'exercises: Give at least one exercise'],
+		[{ exercises: [{ ...bench, sets: [] }] }, 'exercises.0.sets: Give at least one set'],
+		[{ exercises: [{ ...bench, equipment: 'gone' }] }, 'exercises[0].equipment: They have no'],
+		[withSet({ weightKg: -1 }), 'exercises.0.sets.0.weightKg: Use a weight in kg'],
+		[withSet({ fullReps: 7.5 }), 'exercises.0.sets.0.fullReps: Use a whole number'],
+		[withSet({ completedAt: '2026-12-08T18:00:00Z' }), 'exercises[0].sets[0].completedAt: This'],
+		[
+			{ startedAt: '2026-12-01T18:00:00Z', ...withSet({ completedAt: '2026-12-01T17:00:00Z' }) },
+			'exercises[0].sets[0].completedAt: This is before startedAt'
+		]
+	])('refuses %o, names the field and stores nothing', async (change, message) => {
+		const { isError, text } = await add('log_workout', { ...pushDay, ...change });
+		expect(isError).toBe(true);
+		expect(text).toContain(message);
+		expect(allHistory()).toEqual([]);
+	});
+
+	test('names every field to fix at once', async () => {
+		const { text } = await add('log_workout', {
+			...pushDay,
+			setupDay: 'arms',
+			exercises: [{ ...bench, exercise: 'made-up' }]
+		});
+		expect(text).toContain('setupDay: ');
+		expect(text).toContain('exercises[0].exercise: ');
 	});
 });

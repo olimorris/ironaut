@@ -31,6 +31,16 @@ DATABASE_PATH=ironaut.db node scripts/reset-password.ts <email or username>
 
 It asks for the new password, then signs the person out on every device. Without a terminal, it reads the password from one line of input.
 
+### Turning off two-factor sign-in for someone
+
+For someone who has lost both their phone and their recovery codes:
+
+```sh
+DATABASE_PATH=ironaut.db node scripts/turn-off-2fa.ts <email or username>
+```
+
+It deletes their key and recovery codes. Their password still works, and their devices stay signed in.
+
 ### Changing the database
 
 Edit `src/lib/server/db/schema.ts`, then run `bun run db:generate --name=<what_it_does>` and commit what it adds to `drizzle/`. The app applies it the next time it starts. Never edit a migration that's on main.

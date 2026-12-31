@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { endAllSessions } from '#lib/server/auth/sessions.ts';
 import { getDb } from '#lib/server/db/index.ts';
+import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
 import { setWeightUnit, weightUnit } from '#lib/server/weight/unit.ts';
 import { WEIGHT_UNITS } from '#lib/weight.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -8,7 +9,8 @@ import type { Actions, PageServerLoad } from './$types';
 // `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
 
 export const load: PageServerLoad = ({ locals }) => ({
-	weightUnit: weightUnit(getDb(), locals.user!.id)
+	weightUnit: weightUnit(getDb(), locals.user!.id),
+	twoFactorOn: hasTwoFactor(getDb(), locals.user!.id)
 });
 
 export const actions: Actions = {

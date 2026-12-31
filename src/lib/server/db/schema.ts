@@ -87,7 +87,42 @@ export const knownDevices = sqliteTable(
 	(table) => [primaryKey({ columns: [table.tokenHash, table.userId] })]
 );
 
-/** Wrong guesses at passwords, counted per account name, visitor address or known device. */
+/**
+ * Each person's authenticator app. Someone has 2FA on only if `enabledAt` is set. Until then they've
+ * started setting it up, and it changes nothing about how they sign in.
+ */
+export const authenticators = sqliteTable('authenticators', {
+	userId: userId().primaryKey(),
+	/** In base32, unencrypted, because the server needs it to check a code (ADR 0020). */
+	key: text('key').notNull(),
+	createdAt: createdAt(),
+	enabledAt: integer('enabled_at', { mode: 'timestamp_ms' }),
+	/** The 30-second period of the last code accepted. That code and older ones are refused. */
+	lastPeriod: integer('last_period')
+});
+
+/** Unused recovery codes. Using one deletes it. */
+export const recoveryCodes = sqliteTable(
+	'recovery_codes',
+	{
+		userId: userId(),
+		codeHash: text('code_hash').notNull()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.codeHash] })]
+);
+
+/** Devices that have given the right password and still have to give a code. */
+export const pendingSignIns = sqliteTable(
+	'pending_sign_ins',
+	{
+		tokenHash: text('token_hash').primaryKey(),
+		userId: userId(),
+		createdAt: createdAt()
+	},
+	(table) => [index('pending_sign_ins_user').on(table.userId)]
+);
+
+/** Wrong guesses at passwords and codes, counted per account, visitor address or known device. */
 export const signInLimits = sqliteTable('sign_in_limits', {
 	/** A hash, so that what people type into the sign-in form isn't kept. */
 	key: text('key').primaryKey(),

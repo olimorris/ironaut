@@ -8,23 +8,24 @@ import { addressLimit, deviceLimit, startGuess, type Limit } from './limits.ts';
 export type Visitor = Pick<RequestEvent, 'cookies' | 'getClientAddress'>;
 
 /**
- * Asks to make one guess at an account's password. It counts as wrong until `right` is
+ * Asks to make one guess at an account's password or code. It counts as wrong until `right` is
  * called. Returns how long to wait in milliseconds if there have been too many.
  *
- * `account` is the limit for the account name that was typed.
+ * `account` is the account's own limit. `kind` turns each other limit into the one for what's guessed.
  */
 export function startVisitorGuess(
 	db: Db,
 	visitor: Visitor,
 	userId: number | undefined,
-	account: Limit
+	account: Limit,
+	kind = (limit: Limit) => limit
 ): { wait: number } | { right(): void } {
 	const deviceId = userId && knownDevice(db, visitor.cookies, userId);
 
 	// A device that has signed in to this account before has a limit to itself. So someone guessing
 	// from elsewhere can't keep the account's owner out.
-	const own = userId && deviceId ? deviceLimit(deviceId, userId) : account;
-	const shared = deviceId ? undefined : addressLimit(visitorAddress(visitor));
+	const own = userId && deviceId ? kind(deviceLimit(deviceId, userId)) : account;
+	const shared = deviceId ? undefined : kind(addressLimit(visitorAddress(visitor)));
 
 	const guess = startGuess(db, shared ? [own, shared] : [own]);
 	if ('wait' in guess) return guess;

@@ -88,6 +88,7 @@ test('the page has the units, Appearance, the links to equipment and password, a
 		'Match device',
 		'href="/settings/equipment"',
 		'href="/settings/password"',
+		'href="/settings/two-factor"',
 		'action="?/signOutEverywhere"'
 	]) {
 		expect(body).toContain(part);

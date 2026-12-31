@@ -1,0 +1,74 @@
+# Working out
+
+## Before your first workout
+
+Open **Settings**, then **Equipment**, and check the weights against what your gym has. Targets, warm-ups and the plus and minus buttons all use them. See [Equipment and exercises](equipment.md).
+
+## Your first workout
+
+You start with a Push, Pull, Legs setup. **Today** shows your next workout and its exercises.
+
+1. Press **Start Push**
+2. Enter a **Starting weight** that you can lift for the number of reps it names, then press **Use this weight**. For a bodyweight exercise, 0 means your bodyweight alone
+3. Do any warm-ups. Press **Warm-up sets** to see them, if the exercise has some. They're a guide only, so don't press **Done** for them
+4. Lift. Set **Weight** and **Reps** to what you did, with the minus and plus buttons or by typing
+5. Press **Done**
+
+The rest timer starts when you press **Done**. It counts down from 2 minutes, then says **Rest over**. It makes no sound and sends no notification.
+
+Carry on until the last set. The workout then ends by itself.
+
+Ironaut asks for a starting weight whenever it has no history for an exercise on the equipment you're using.
+
+To train a different day, press **Start** beside it under **Do another day**. The next workout then follows on from the day you did. If your setup asks for rest days and you haven't had them, Today says so, but you can still start.
+
+If you leave a workout part way, **Continue workout** on Today takes you back. The workout in progress is only on that device, so you can't carry it on from another one. It keeps the setup it started with, even if you change your setup meanwhile.
+
+## Reading targets
+
+A target such as **60 kg x 8** means 8 full reps at 60 kg. The message with it says to finish with a rep or two still in you. Every set of the exercise has the same target, although **Weight** starts at what you used for the set before.
+
+**Last time** shows what you did before with this exercise on this equipment, such as `60 kg x 8, 7, 7`.
+
+With the setup you start with, each new target comes from your last workout with that exercise and equipment. Only the sets at your heaviest weight count.
+
+| Last time                                                                      | Next target                                            |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| You did all the sets at that weight, and each reached the top of the rep range | The next weight up, for the bottom of the range        |
+| Otherwise                                                                      | The same weight, for one rep more than your lowest set |
+
+For example, the bench press is 3 sets of 6 to 10 reps. After 60 kg for 8, 7 and 7, the target is 60 kg x 8. After 10, 10 and 10, it's 62.5 kg x 6, if your barbell goes up in 2.5 kg steps. If there's no heavier weight on the equipment, the weight stays the same.
+
+If you do worse than the time before, twice in a row, the weight stays the same even if every set reached the top. The target is one rep more than your lowest set, and a message tells you to check your sleep, food and rest. Worse means a lighter weight, or fewer reps in total at the same weight, for the exercise in the same place in the workout. Doing fewer sets, such as by finishing early, can count.
+
+A different setup can have [its own rules](changing-your-setup.md).
+
+## Undo a set
+
+Press **Undo** to take back the last set. You're returned to it, with what you logged filled in. Press it again to go back further.
+
+Once the workout has ended you can't use it, so [correct the set in History](#correct-history).
+
+## Swap an exercise
+
+Press **Swap** and pick another exercise, such as when a machine is taken. It takes over the sets that are left, with the same rep range and rules. Sets you've already done stay under the old exercise.
+
+The swap is for this workout only. To go back, swap again.
+
+To do the same exercise on different equipment, press **Equipment** and pick another piece. It's used for that exercise for the rest of the workout, and picked again next time.
+
+## Finish early
+
+Press **Finish**, then **Finish workout**. The sets you've logged are kept, and you can't reopen the workout. If you logged none, it doesn't count as a workout.
+
+## Correct history
+
+**History** lists your workouts, newest first. **Filter by exercise** shows one exercise's sets from each.
+
+1. Open a workout
+2. Press **Edit** beside the set
+3. Change the weight, full reps, partial reps, rest-pause reps, **Warm-up** or **Reached failure**, then press **Save**. Or press **Remove set**
+
+**Undo** shows for a few seconds after either one. Later targets use the corrected sets.
+
+You can't add a set in History, or change a set's exercise or equipment. A workout leaves the list once all its sets are removed.

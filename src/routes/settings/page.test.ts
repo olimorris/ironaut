@@ -12,6 +12,7 @@ import {
 import type { Db } from '#lib/server/db/index.ts';
 import { users } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
+import { createKey, revokeOwnKey } from '#lib/server/keys/keys.ts';
 import { startConnection } from '#lib/server/oauth/connections.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
 import type { PageData } from './$types';
@@ -105,17 +106,58 @@ test('only the admin sees the link to People', async () => {
 	expect(await openSettings(signedInDevice(db, ann))).not.toContain('/settings/people');
 });
 
+const connect = (user: User, appName: string) =>
+	startConnection(db, { userId: user.id, appId: 'app', appName, scope: 'ironaut:read' });
+
+const makeKey = (user: User) =>
+	createKey(db, { userId: user.id, name: 'Claude Code', scope: 'ironaut:read' });
+
+/** The quieter line of the Connections row. */
+const connectionsDetail = async (device: Device) =>
+	(await openSettings(device)).match(
+		/>Connections<\/span>.*?<span class="detail[^"]*">([^<]*)</s
+	)?.[1];
+
 test("names the person's connected apps once each, and nobody else's", async () => {
-	const connect = (user: User, appName: string) =>
-		startConnection(db, { userId: user.id, appId: 'app', appName, scope: 'ironaut:read' });
 	connect(ann, 'Claude');
 	connect(ann, 'Claude');
 	connect(ben, "Ben's app");
 
-	const body = await openSettings(signedInDevice(db, ann));
+	expect(await connectionsDetail(signedInDevice(db, ann))).toBe('Claude');
+});
 
-	expect(body.match(/Claude/g)).toHaveLength(1);
-	expect(body).not.toContain("Ben's app");
+test.each([
+	[1, '1 key'],
+	[2, '2 keys']
+])('with %i of them and no apps, counts the keys as "%s"', async (count, detail) => {
+	for (let made = 0; made < count; made++) makeKey(ann);
+
+	expect(await connectionsDetail(signedInDevice(db, ann))).toBe(detail);
+});
+
+test('names the connected apps and counts the keys', async () => {
+	connect(ann, 'Claude');
+	connect(ann, 'ChatGPT');
+	makeKey(ann);
+	makeKey(ann);
+
+	const detail = await connectionsDetail(signedInDevice(db, ann));
+
+	expect(detail).toContain('Claude');
+	expect(detail).toContain('ChatGPT');
+	expect(detail).toMatch(/ and 2 keys$/);
+});
+
+test("doesn't count revoked keys or other people's", async () => {
+	revokeOwnKey(db, ann.id, makeKey(ann).id);
+	makeKey(ben);
+	const device = signedInDevice(db, ann);
+
+	expect(await connectionsDetail(device)).toBe('Nothing is connected');
+
+	makeKey(ann);
+
+	expect(await connectionsDetail(device)).toBe('1 key');
 });
 
 describe('the weight unit', () => {

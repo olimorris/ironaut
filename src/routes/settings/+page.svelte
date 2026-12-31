@@ -15,7 +15,12 @@
 	let weightUnit = $derived(data.weightUnit);
 	let message = $state.raw<Shown | null>(null);
 
-	let connectedApps = $derived(new Intl.ListFormat('en-GB').format(data.connectedApps));
+	/** Such as "Claude and 2 keys". Empty when nothing can get into the account. */
+	let connections = $derived.by(() => {
+		const { connectedApps, keyCount } = data;
+		const keys = keyCount === 1 ? '1 key' : `${keyCount} keys`;
+		return new Intl.ListFormat('en-GB').format(keyCount ? [...connectedApps, keys] : connectedApps);
+	});
 
 	const [kg, lb] = WEIGHT_UNITS.map((unit) => ({ value: unit, label: unit }));
 
@@ -71,7 +76,7 @@
 	/>
 	<ListRow
 		title="Connections"
-		detail={connectedApps || 'Nothing is connected'}
+		detail={connections || 'Nothing is connected'}
 		href="/settings/connections"
 	/>
 </Card>

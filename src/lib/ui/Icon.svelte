@@ -2,6 +2,8 @@
 <script lang="ts" module>
 	/** Drawn on a 24 x 24 grid. */
 	const PATHS = {
+		today:
+			'M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM8 3v4M16 3v4M4 10h16',
 		plus: 'M12 5v14M5 12h14',
 		minus: 'M5 12h14',
 		check: 'm5 12.5 4.5 4.5L19 7.5',

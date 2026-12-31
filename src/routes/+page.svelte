@@ -2,6 +2,4 @@
 	<title>Ironaut</title>
 </svelte:head>
 
-<main>
-	<h1>Ironaut</h1>
-</main>
+<h1>Ironaut</h1>

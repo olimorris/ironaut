@@ -47,7 +47,7 @@
 	}
 
 	@media (min-width: 768px) {
-		.under h1 {
+		:global(:where(:root:not([data-layout='split']))) .under h1 {
 			font-size: var(--text-title);
 			letter-spacing: -0.01em;
 		}

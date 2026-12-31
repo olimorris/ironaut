@@ -1,0 +1,99 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRawSnippet } from 'svelte';
+import { render } from 'svelte/server';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import Layout from '../../routes/+layout.svelte';
+import BottomBar from './BottomBar.svelte';
+import { navLinks, pagesWithoutNavigation } from './navigation.ts';
+import SideColumn from './SideColumn.svelte';
+import Sidebar from './Sidebar.svelte';
+
+const page = vi.hoisted(() => ({ route: { id: '/' as string | null } }));
+vi.mock('$app/state', () => ({ page }));
+
+const PLACES = { 'bottom bar': BottomBar, 'side strip': SideColumn, sidebar: Sidebar };
+type Place = keyof typeof PLACES;
+const places = Object.keys(PLACES) as Place[];
+
+/** Each link's name as a screen reader says it, its address, and whether it's the current page. */
+const linksIn = (body: string) =>
+	[...body.matchAll(/<a\s([^>]*)>(.*?)<\/a>/gs)].map(([, attributes, inside]) => ({
+		name: inside.replace(/<svg.*?<\/svg>|<[^>]*>/gs, '').trim(),
+		current: attributes.includes('aria-current="page"')
+	}));
+const linksOf = (place: Place, current: string | null) =>
+	linksIn(render(PLACES[place], { props: { current } }).body);
+
+afterEach(() => {
+	page.route.id = '/';
+	pagesWithoutNavigation.length = 0;
+});
+
+test.each(places)('the %s has every link of the one list, in its order', (place) => {
+	expect(linksOf(place, '/').map(({ name }) => name)).toEqual(navLinks.map(({ label }) => label));
+});
+
+test('only pages that exist are listed', () => {
+	expect(navLinks.map(({ label }) => label)).toEqual(['Today']);
+});
+
+test.each(places)('only the current page is marked in the %s', (place) => {
+	expect(linksOf(place, '/').filter(({ current }) => current)).toMatchObject([{ name: 'Today' }]);
+	expect(linksOf(place, null).some(({ current }) => current)).toBe(false);
+});
+
+test('the side strip shows icons, and keeps the names for screen readers', () => {
+	const { body } = render(SideColumn, { props: { current: '/' } });
+	const links = body.match(/<a\s.*?<\/a>/gs)!;
+
+	expect(links).toHaveLength(navLinks.length);
+	for (const link of links) {
+		expect(link).toContain('<svg');
+		expect(link).toMatch(/<span class="visually-hidden[^"]*">[^<]+<\/span>/);
+	}
+});
+
+describe('the frame', () => {
+	const children = createRawSnippet(() => ({ render: () => '<p>Content</p>' }));
+	const frame = () => render(Layout, { props: { children } }).body;
+	const count = (body: string) => body.match(/<nav\s/g)?.length ?? 0;
+
+	test('has all three navigations, and CSS picks which shows', () => {
+		expect(count(frame())).toBe(3);
+	});
+
+	test('has none on a page that hides it, and keeps the content', () => {
+		pagesWithoutNavigation.push('/');
+
+		expect(count(frame())).toBe(0);
+		expect(frame()).toContain('<p>Content</p>');
+	});
+});
+
+test('no wide-screen style applies to a folding phone open on its side', () => {
+	const unguarded = readdirSync('src', { recursive: true, encoding: 'utf8' })
+		.filter((file) => /\.(svelte|css)$/.test(file))
+		.flatMap((file) => {
+			const source = readFileSync(`src/${file}`, 'utf8');
+			// Each wide media query's block, up to the brace that closes it at the same indent.
+			const blocks = source.matchAll(/^(\t*)@media \(min-width: 768px\) \{\n(.*?)^\1\}/gms);
+			return [...blocks].flatMap(([, , block]) =>
+				[...block.matchAll(/^[^{}]+(?=\{)/gm)]
+					.map(([selector]) => selector.replace(/\/\*.*?\*\//gs, '').trim())
+					.filter((selector) => !selector.includes(":not([data-layout='split'])"))
+					.map((selector) => `${file}: ${selector}`)
+			);
+		});
+
+	expect(unguarded).toEqual([]);
+});
+
+test('the page links the manifest, which opens Ironaut as an installed app', () => {
+	expect(readFileSync('src/app.html', 'utf8')).toMatch(
+		/<link rel="manifest" href="%sveltekit\.assets%\/manifest\.webmanifest"/
+	);
+	expect(JSON.parse(readFileSync('static/manifest.webmanifest', 'utf8'))).toMatchObject({
+		name: 'Ironaut',
+		display: 'standalone'
+	});
+});

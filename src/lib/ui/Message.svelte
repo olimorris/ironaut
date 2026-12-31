@@ -72,9 +72,9 @@
 <style>
 	.place {
 		position: fixed;
-		right: calc(var(--space-3) + var(--safe-right));
-		bottom: calc(var(--space-5) + var(--safe-bottom));
-		left: calc(var(--space-3) + var(--safe-left));
+		right: calc(var(--space-3) + var(--room-right));
+		bottom: calc(var(--space-5) + var(--room-bottom));
+		left: calc(var(--space-3) + var(--room-left));
 		z-index: 3;
 	}
 
@@ -124,8 +124,13 @@
 		place-items: center;
 	}
 
+	/* Over the right-hand pane, clear of the fold. */
+	:global(:root[data-layout='split']) .place {
+		left: calc(50vw + var(--space-3));
+	}
+
 	@media (min-width: 768px) {
-		.place {
+		:global(:where(:root:not([data-layout='split']))) .place {
 			right: auto;
 			left: 50%;
 			width: 23.75rem;

@@ -170,9 +170,8 @@
 		flex-direction: column;
 		gap: var(--space-3-5);
 		max-height: calc(100% - var(--safe-top) - var(--space-5));
-		padding: 18px calc(var(--page-side) + var(--safe-right))
-			max(var(--space-5), calc(var(--safe-bottom) + var(--space-2)))
-			calc(var(--page-side) + var(--safe-left));
+		margin: 0 var(--room-right) 0 var(--room-left);
+		padding: 18px var(--page-side) max(var(--space-5), calc(var(--safe-bottom) + var(--space-2)));
 		border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 		background: var(--color-card);
 		overflow-y: auto;
@@ -214,8 +213,13 @@
 		font-size: var(--text-second);
 	}
 
+	/* Over the right-hand pane, clear of the fold. */
+	:global(:root[data-layout='split']) .panel {
+		margin-left: 50vw;
+	}
+
 	@media (min-width: 768px) {
-		.panel {
+		:global(:where(:root:not([data-layout='split']))) .panel {
 			width: 100%;
 			max-width: 32rem;
 			margin: 0 auto;

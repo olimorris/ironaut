@@ -1,11 +1,12 @@
 import { fillMessage } from '#lib/voice/index.ts';
-import { editable } from '#lib/ui/number.ts';
+import { formatConverted } from '#lib/weight.ts';
 import type { WorkoutValues } from './types.ts';
 
 export const NO_WEIGHT_YET = 'Enter a starting weight';
 
+/** For a weight that's already in the person's unit, as all of `WorkoutValues` are. */
 export const formatWeight = (weight: number, unit: WorkoutValues['unit']) =>
-	`${editable(weight)} ${unit}`;
+	formatConverted(weight, unit);
 
 /** The target in the setup's words. Plain text, so show it as text and never as HTML. */
 export function targetText(

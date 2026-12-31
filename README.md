@@ -1,6 +1,6 @@
 # Ironaut
 
-Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far you can only create the admin account and sign in. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
+Ironaut is a self-hosted strength training app that your own AI agent can reshape. It's early: so far you can only create the admin account, sign in and change your settings. The [v1 spec](docs/spec/ironaut-v1.md) says where it's going.
 
 ## Development
 
@@ -22,6 +22,14 @@ DATABASE_PATH=ironaut.db ORIGIN=http://localhost:3000 bun run start
 ```
 
 `ORIGIN` is the address people open the app at. Without it, the app expects HTTPS and refuses forms sent from an `http://` page. Anywhere but `localhost`, signing in needs HTTPS.
+
+### Resetting a forgotten password
+
+```sh
+DATABASE_PATH=ironaut.db node scripts/reset-password.ts <email or username>
+```
+
+It asks for the new password, then signs the person out on every device. Without a terminal, it reads the password from one line of input.
 
 ### Changing the database
 

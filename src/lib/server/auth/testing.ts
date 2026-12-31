@@ -1,7 +1,17 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { isRedirect } from '@sveltejs/kit';
 import type { Db } from '../db/index.ts';
-import { createAccount } from './accounts.ts';
+import {
+	customExercises,
+	equipment,
+	installation,
+	knownDevices,
+	sessions,
+	signInLimits,
+	users
+} from '../db/schema.ts';
+import { createAccount, type User } from './accounts.ts';
+import { finishSignIn } from './sign-in.ts';
 
 /** Set-up shared by the auth tests. */
 
@@ -65,3 +75,16 @@ export async function redirectOf(run: () => unknown): Promise<string | undefined
 		throw error;
 	}
 }
+
+/** A new browser that's signed in to the account. */
+export function signedInDevice(db: Db, user: User) {
+	const device = new Device();
+	finishSignIn(db, device.cookies, user);
+	return device;
+}
+
+/** Every row in the database, to show what a change left alone. */
+export const everyRow = (db: Db) =>
+	[installation, users, sessions, knownDevices, signInLimits, customExercises, equipment].map(
+		(table) => db.select().from(table).all()
+	);

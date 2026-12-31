@@ -1,12 +1,11 @@
 import type { MESSAGE_PLACEHOLDERS } from '../setup/schema';
+import { formatKg, type WeightUnit } from '../weight.ts';
 
 // Runs in the browser and on the server. `cases.json` defines the behaviour for every client.
 
-export type WeightUnit = 'kg' | 'lb';
+export type { WeightUnit };
 
 export type MessageValues = { weightKg: number; aimReps: number; exercise: string };
-
-const KG_PER_LB = 0.45359237;
 
 /**
  * Fills in the placeholders in a `voice` message or a target's `wording`. Anything else in braces
@@ -16,7 +15,7 @@ const KG_PER_LB = 0.45359237;
  */
 export function fillMessage(message: string, values: MessageValues, unit: WeightUnit): string {
 	const replacements: Record<(typeof MESSAGE_PLACEHOLDERS)[number], string> = {
-		weight: formatWeight(values.weightKg, unit),
+		weight: formatKg(values.weightKg, unit),
 		aimReps: String(values.aimReps),
 		exercise: values.exercise
 	};
@@ -26,10 +25,4 @@ export function fillMessage(message: string, values: MessageValues, unit: Weight
 			? replacements[name as keyof typeof replacements]
 			: placeholder
 	);
-}
-
-/** A weight with its unit and at most two decimal places, such as "32.5 kg". */
-function formatWeight(weightKg: number, unit: WeightUnit): string {
-	const weight = unit === 'kg' ? weightKg : weightKg / KG_PER_LB;
-	return `${Math.round(weight * 100) / 100} ${unit}`;
 }

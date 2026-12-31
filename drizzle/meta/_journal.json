@@ -43,6 +43,13 @@
 			"when": 1798742216701,
 			"tag": "0005_history",
 			"breakpoints": true
+		},
+		{
+			"idx": 6,
+			"version": "6",
+			"when": 1798742952483,
+			"tag": "0006_weight_unit",
+			"breakpoints": true
 		}
 	]
 }

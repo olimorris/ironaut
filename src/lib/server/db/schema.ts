@@ -14,6 +14,7 @@ import {
 import type { Weights } from '../../equipment/index.ts';
 import type { EquipmentType, Muscle } from '../../exercises/exercise.ts';
 import type { Setup } from '../../setup/schema.ts';
+import { WEIGHT_UNITS } from '../../weight.ts';
 
 // These build new columns on each call, because a Drizzle column belongs to one table.
 
@@ -55,6 +56,8 @@ export const users = sqliteTable(
 		role: text('role', { enum: ['admin', 'member'] }).notNull(),
 		/** Argon2id, with its parameters and salt. */
 		passwordHash: text('password_hash').notNull(),
+		/** What they see and type weights in. Stored weights are always in kg. */
+		weightUnit: text('weight_unit', { enum: WEIGHT_UNITS }).notNull().default('kg'),
 		createdAt: createdAt()
 	},
 	(table) => [check('users_role', sql`${table.role} in ('admin', 'member')`)]

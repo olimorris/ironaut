@@ -101,7 +101,9 @@ export function startWorkout(
 		startingWeightsKg: {},
 		typedStartingWeight: null,
 		enteredSet: null,
-		timerStartPressedAt: {}
+		timerStartPressedAt: {},
+		swappedInExerciseIds: {},
+		pickedEquipmentIds: {}
 	});
 }
 
@@ -166,13 +168,19 @@ function chooseSetup(
 /**
  * Finished workouts from the server and those still on the device, oldest first. The server can have
  * a session without its sets, so one on the device counts even then. `receiveTodayData` has already
- * removed those whose sets were all sent, which may since have been removed in History.
+ * removed those whose sets were all sent, which may since have been removed in History. One whose
+ * sets were all undone doesn't count, even if the server hasn't been told.
  */
 function pastSessions(storage: WorkoutStorage, { sessions }: TodayData): WorkoutSession[] {
-	const onServer = sessions.filter(({ hasSets }) => hasSets);
+	const onDevice = storage.readSessions();
+	const undoneSessionIds = new Set(
+		onDevice
+			.filter(({ sets, undoneSets }) => sets.length === 0 && undoneSets.length > 0)
+			.map(({ session }) => session.id)
+	);
+	const onServer = sessions.filter(({ id, hasSets }) => hasSets && !undoneSessionIds.has(id));
 	const countedIds = new Set(onServer.map(({ id }) => id));
-	const onlyOnDevice = storage
-		.readSessions()
+	const onlyOnDevice = onDevice
 		.filter(({ session, sets }) => sets.length > 0 && !countedIds.has(session.id))
 		.map(({ session }) => session);
 	return [...onServer, ...onlyOnDevice].sort((a, b) => a.startedAt.localeCompare(b.startedAt));

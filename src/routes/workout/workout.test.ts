@@ -32,6 +32,7 @@ import {
 import { load as loadToday } from '../+page.server.ts';
 import { POST as postSession } from '../api/v1/sessions/+server.ts';
 import { POST as postSet } from '../api/v1/sets/+server.ts';
+import { POST as postSetEdit } from '../api/v1/sets/edits/+server.ts';
 import Today from '#lib/workout/Today.svelte';
 import { load as loadWorkout } from './+page.server.ts';
 import { GET as getAccount } from './account/+server.ts';
@@ -93,7 +94,8 @@ const connection = (async (path: string, init: RequestInit = {}) => {
 	const handlers: Record<string, (event: never) => unknown> = {
 		'/workout/account': getAccount,
 		'/api/v1/sessions': postSession,
-		'/api/v1/sets': postSet
+		'/api/v1/sets': postSet,
+		'/api/v1/sets/edits': postSetEdit
 	};
 	const request = new Request(`http://localhost${path}`, init);
 	return (await handlers[path]({ locals: { user: signedIn }, request } as never)) as Response;
@@ -160,6 +162,13 @@ function useSetup(setup: unknown, revision: number) {
 		.run();
 }
 
+function expectControls(html: string) {
+	for (const name of ['Undo last set', 'Swap exercise', 'Finish workout']) {
+		expect(html).toContain(`aria-label="${name}"`);
+	}
+	expect(html).toContain('Equipment:');
+}
+
 const storedSets = (user = ann) => readHistory(db, user.id, EVERY_DATE).flatMap(({ sets }) => sets);
 
 const deviceSets = () =>
@@ -223,6 +232,7 @@ describe.each([
 			const html = workoutHtml(await openWorkout());
 			expect(html).toContain('Done');
 			expect(html).toContain('Reps');
+			expectControls(html);
 		});
 
 		const after = await today();
@@ -236,6 +246,28 @@ describe.each([
 		expect(storedSets().every(({ setupRevision }) => setupRevision === 2)).toBe(true);
 		// The server has it all, so the device doesn't need its copy.
 		expect(deviceSets()).toEqual([]);
+	});
+
+	test('undo, swap and finish work from the first question to the last set', async () => {
+		useSetup(setup, 2);
+		start(await today());
+		let workout = await openWorkout();
+		expect(workout.needsStartingWeight).toBe(true);
+		expectControls(workoutHtml(workout));
+
+		workout.swapExercise('machine-chest-press');
+		giveStartingWeight(workout, '40');
+		await pressDone(workout);
+		workout.undoLastSet();
+		await sending;
+		expect(workout.currentSet).toMatchObject({ position: 1, setNumber: 1 });
+		await pressDone(workout);
+		workout = await openWorkout();
+		workout.finishEarly();
+		await sending;
+
+		expect(storedSets()).toMatchObject([{ exercise: 'machine-chest-press', weightKg: 40 }]);
+		expect((await today()).dayInProgress).toBeNull();
 	});
 
 	test('a setup that breaks before a workout is replaced by the last working one', async () => {
@@ -709,6 +741,278 @@ describe('saving and sending', () => {
 		stop();
 
 		expect(workout.unsentSetCount).toBe(0);
+	});
+});
+
+describe('undo', () => {
+	async function workoutWithOneSet() {
+		start(await today());
+		const workout = await openWorkout();
+		giveStartingWeight(workout, '60');
+		workout.changes.onWeightChange(62.5);
+		workout.changes.onRepsChange(9);
+		workout.changes.onPartialsChange(2);
+		workout.changes.onRestPauseRepsChange(1);
+		await pressDone(workout);
+		return workout;
+	}
+
+	async function undo(workout: ActiveWorkout) {
+		workout.undoLastSet();
+		await sending;
+	}
+
+	const loggedValues = { weight: 62.5, reps: 9, partials: 2, restPauseReps: 1 };
+
+	test('a sent set is removed from the server, and its values are filled in', async () => {
+		const workout = await workoutWithOneSet();
+		expect(storedSets()).toHaveLength(1);
+		workout.changes.onRepsChange(4);
+		await undo(workout);
+
+		expect(storedSets()).toEqual([]);
+		for (const page of [workout, await openWorkout()]) {
+			expect(page.currentSet).toMatchObject({ position: 1, setNumber: 1 });
+			expect(page.values).toMatchObject({ ...loggedValues, lastSetSavedAt: null });
+			expect(page.loggedSetCount).toBe(0);
+		}
+	});
+
+	test('a set that was never sent does not turn up later', async () => {
+		intercept = () => new Response(null, { status: 503 });
+		const workout = await workoutWithOneSet();
+		await undo(workout);
+		expect(workout.values).toMatchObject(loggedValues);
+		expect(workout.unsentSetCount).toBe(0);
+
+		intercept = () => undefined;
+		await pressDone(workout);
+		expect(storedSets().map(({ id }) => id)).toEqual(deviceSets().map(({ set }) => set.id));
+		expect(storedSets()).toHaveLength(1);
+	});
+
+	test('a set undone while it is being sent stays undone', async () => {
+		const workout = await workoutWithOneSet();
+		vi.setSystemTime(Date.now() + 1000);
+		workout.changes.onDone();
+		const firstSend = sending;
+		const undoneId = deviceSets()[1].set.id;
+		workout.undoLastSet();
+		await firstSend;
+
+		const sentPaths = deviceAtRequests.map(({ path }) => path);
+		expect(sentPaths.slice(-3)).toEqual(['/api/v1/sets', '/workout/account', '/api/v1/sets/edits']);
+		for (const ids of [storedSets().map(({ id }) => id), deviceSets().map(({ set }) => set.id)]) {
+			expect(ids).toHaveLength(1);
+			expect(ids).not.toContain(undoneId);
+		}
+		expect((await openWorkout()).currentSet?.setNumber).toBe(2);
+	});
+
+	test('a set whose reply was lost is still removed', async () => {
+		start(await today());
+		const workout = await openWorkout();
+		giveStartingWeight(workout, '60');
+		// The server stores it, and the device never hears.
+		intercept = (path, body) => {
+			if (path !== '/api/v1/sets') return undefined;
+			addSet(db, ann.id, JSON.parse(body));
+			throw new TypeError('Failed to fetch');
+		};
+		await pressDone(workout);
+		expect(storedSets()).toHaveLength(1);
+
+		intercept = () => undefined;
+		await undo(workout);
+		expect(storedSets()).toEqual([]);
+	});
+
+	test('goes back to the last exercise', async () => {
+		const workout = await workoutWithOneSet();
+		await pressDone(workout);
+		await pressDone(workout);
+		expect(workout.currentSet?.position).toBe(2);
+
+		await undo(workout);
+		expect(workout.exerciseName).toBe('Barbell Bench Press');
+		expect(workout.currentSet).toMatchObject({ position: 1, setNumber: 3 });
+	});
+
+	test('goes back to the exercise and equipment the set was done with', async () => {
+		const workout = await workoutWithOneSet();
+		const { equipmentId } = workout;
+		workout.useEquipment(annsEquipment('machine').id);
+		workout.swapExercise('machine-chest-press');
+		await undo(workout);
+
+		expect(workout).toMatchObject({ exerciseId: 'barbell-bench-press', equipmentId });
+		expect(workout.values).toMatchObject(loggedValues);
+	});
+
+	test('does nothing when no set has been done', async () => {
+		start(await today());
+		const workout = await openWorkout();
+		expect(workoutHtml(workout)).toMatch(/aria-label="Undo last set" aria-disabled="true"/);
+		await undo(workout);
+
+		expect(workout.currentSet?.setNumber).toBe(1);
+		expect(deviceAtRequests).toEqual([]);
+	});
+
+	test('a workout whose only set was undone does not count, even before the server knows', async () => {
+		const workout = await workoutWithOneSet();
+		intercept = () => new Response(null, { status: 503 });
+		await undo(workout);
+		workout.finishEarly();
+		await sending;
+
+		expect(storedSets()).toHaveLength(1);
+		expect((await today()).nextDay.key).toBe('push');
+		start(await today());
+		expect((await openWorkout()).needsStartingWeight).toBe(true);
+	});
+
+	test('a set the device cannot undo stays logged', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const workout = await workoutWithOneSet();
+		vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+			throw new DOMException('Full', 'QuotaExceededError');
+		});
+		await undo(workout);
+
+		expect(workout.problem).toContain("couldn't undo the set");
+		expect(workout.loggedSetCount).toBe(1);
+	});
+});
+
+describe('swapping', () => {
+	const machinePress = 'machine-chest-press';
+
+	test('gives the new exercise its own target from history', async () => {
+		const equipment = annsEquipment('machine').id;
+		storeSet(1, { exercise: machinePress, equipment, weightKg: 50, fullReps: 7 });
+		start(await today(), 'push');
+		const workout = await openWorkout();
+		workout.swapExercise(machinePress);
+
+		expect(workout.needsStartingWeight).toBe(false);
+		expect(workout).toMatchObject({ exerciseName: 'Machine Chest Press', equipmentId: equipment });
+		expect(workout.values).toMatchObject({ targetWeight: 50, weight: 50 });
+	});
+
+	test('part-way through, asks for a weight, covers the sets left and survives a reload', async () => {
+		start(await today());
+		let workout = await openWorkout();
+		giveStartingWeight(workout, '60');
+		await pressDone(workout);
+		workout.changes.onRepsChange(3);
+		workout.swapExercise(machinePress);
+
+		workout = await openWorkout();
+		expect(workout.needsStartingWeight).toBe(true);
+		giveStartingWeight(workout, '30');
+		expect(workout.values).toMatchObject({ weight: 30, reps: 6 });
+		await pressDone(workout);
+		await pressDone(workout);
+
+		expect(workout.exerciseName).toBe('Dumbbell Shoulder Press');
+		expect(storedSets().map(({ exercise, position }) => ({ exercise, position }))).toEqual([
+			{ exercise: 'barbell-bench-press', position: 1 },
+			{ exercise: machinePress, position: 1 },
+			{ exercise: machinePress, position: 1 }
+		]);
+	});
+
+	test('changes only this workout', async () => {
+		start(await today(), 'push');
+		const before = structuredClone(storageOf(ann).readWorkout()!.setup);
+		const workout = await openWorkout();
+		workout.swapExercise(machinePress);
+		expect(storageOf(ann).readWorkout()!.setup).toEqual(before);
+		workout.finishEarly();
+
+		start(await today(), 'push');
+		expect((await openWorkout()).exerciseId).toBe('barbell-bench-press');
+	});
+
+	test('a workout started before swapping existed can still be opened', async () => {
+		start(await today());
+		const stored = storageOf(ann).readWorkout()!;
+		const older: Partial<typeof stored> = { ...stored };
+		delete older.swappedInExerciseIds;
+		delete older.pickedEquipmentIds;
+		storageOf(ann).saveWorkout(older as typeof stored);
+
+		const workout = await openWorkout();
+		workout.swapExercise(machinePress);
+		expect(workout.exerciseId).toBe(machinePress);
+	});
+});
+
+describe('picking equipment', () => {
+	test('the target follows it, and a reload keeps it', async () => {
+		const [barbell, machine] = ['barbell', 'machine'].map((type) => annsEquipment(type).id);
+		storeSet(1, { equipment: machine, weightKg: 45 });
+		storeSet(2, { equipment: barbell, weightKg: 60 });
+		start(await today(), 'push');
+		const workout = await openWorkout();
+		expect(workout.values.targetWeight).toBe(60);
+		workout.changes.onWeightChange(70);
+		workout.useEquipment(machine);
+
+		for (const page of [workout, await openWorkout()]) {
+			expect(page.values).toMatchObject({ targetWeight: 45, weight: 45 });
+			expect(workoutHtml(page)).toContain(annsEquipment('machine').name);
+		}
+		await pressDone(workout);
+		expect(storedSets().at(-1)).toMatchObject({ equipment: machine, weightKg: 45 });
+	});
+
+	test('asks for a starting weight on equipment with no history', async () => {
+		start(await today());
+		const workout = await openWorkout();
+		giveStartingWeight(workout, '60');
+		await pressDone(workout);
+		workout.useEquipment(annsEquipment('machine').id);
+
+		expect(workout.needsStartingWeight).toBe(true);
+	});
+
+	test("offers all of the person's equipment, with the exercise's type first", async () => {
+		start(await today());
+		const { equipmentChoices } = await openWorkout();
+
+		expect(equipmentChoices[0].type).toBe('barbell');
+		expect(equipmentChoices).toHaveLength(listEquipment(db, ann.id).length);
+	});
+});
+
+describe('finishing early', () => {
+	test('keeps every set, sends those waiting, and moves on to the next day', async () => {
+		start(await today());
+		const workout = await openWorkout();
+		giveStartingWeight(workout, '60');
+		intercept = () => new Response(null, { status: 503 });
+		await pressDone(workout);
+		await pressDone(workout);
+		expect(workout.setsLeft).toBe(programmedSetCount(defaultSetup, 'push') - 2);
+		intercept = () => undefined;
+		workout.finishEarly();
+		await sending;
+
+		expect(workout.isFinished).toBe(true);
+		expect(workoutHtml(workout)).toContain('Workout finished');
+		expect(storedSets()).toHaveLength(2);
+		expect(storageOf(ann).readWorkout()).toBeUndefined();
+		expect(await today()).toMatchObject({ dayInProgress: null, nextDay: { key: 'pull' } });
+	});
+
+	test('with nothing logged, the day is still next', async () => {
+		start(await today());
+		(await openWorkout()).finishEarly();
+		await sending;
+
+		expect(await today()).toMatchObject({ dayInProgress: null, nextDay: { key: 'push' } });
 	});
 });
 

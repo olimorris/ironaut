@@ -18,11 +18,7 @@ export const load: PageServerLoad = ({ locals }) => {
 		accountId: userId,
 		weightUnit: weightUnit(db, userId),
 		equipment: listEquipment(db, userId),
-		exercises: listUserExercises(db, userId).map(({ id, name, equipment }) => ({
-			id,
-			name,
-			equipment
-		})),
+		exercises: listUserExercises(db, userId),
 		// All of it, because rules can count back through any number of sessions.
 		history: readHistory(db, userId, { from: '0000-01-01', to: '9999-12-31' })
 	};

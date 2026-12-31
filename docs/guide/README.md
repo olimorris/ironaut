@@ -1,10 +1,22 @@
 # Ironaut guides
 
-Ironaut is a strength training app you host yourself. These guides cover installing it and looking after it. The README lists [what it does today](../../README.md#sparkles-what-it-does-today) and what's [planned](../../README.md#world_map-planned).
+Ironaut is a strength training app you host yourself. These guides cover training with it, installing it and looking after it.
+
+**Were you invited?** Start with [Put it on your phone](phone.md) and [Working out](working-out.md).
 
 These guides describe the newest code on `main`.
 
 ## The guides
+
+For training:
+
+- [Put it on your phone](phone.md)
+- [Working out](working-out.md): your first workout, targets, undo, swap, finishing early and correcting history
+- [Equipment and exercises](equipment.md): the weights you can load, and your own exercises
+- [Train without a connection](offline.md): what works offline, and waiting sets
+- [Changing your setup](changing-your-setup.md): accept, reject, undo, export and import
+
+For looking after it:
 
 - [Install](install.md): install Ironaut, change how it's served, or look up a setting
 - [Upgrade](install.md#upgrade): get the newest version

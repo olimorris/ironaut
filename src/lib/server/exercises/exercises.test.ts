@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { exercises, searchExercises } from '../../exercises/index.ts';
+import { exercises } from '../../exercises/index.ts';
 import { validateSetup } from '../../setup/index.ts';
 import { defaultSetup } from '../../setup/built-in/default.ts';
 import { addAccount } from '../auth/testing.ts';
@@ -15,7 +15,6 @@ import {
 	updateCustomExercise,
 	userExerciseIds
 } from './index.ts';
-import { matchesQuery } from './search.ts';
 
 const input = {
 	requestId: 'request-1',
@@ -48,14 +47,12 @@ test('no built-in ID starts with the prefix of custom IDs', () => {
 	expect(exercises.filter(({ id }) => id.startsWith(CUSTOM_ID_PREFIX))).toEqual([]);
 });
 
-test.each(['', 'bench', 'front delts', 'Cable', 'dumbbell bench press', 'ell', 'low-to-high'])(
-	'matches built-in exercises as the library does for "%s"',
-	(query) => {
-		expect(exercises.filter((exercise) => matchesQuery(exercise, query))).toEqual(
-			searchExercises(query)
-		);
-	}
-);
+test('finds hyphenated exercises, built-in and custom, by their joined spelling', () => {
+	const { id } = add(ann, { name: 'Step-Up' }).exercise;
+
+	expect(found(ann, 'pushup')).toContain('push-up');
+	expect(found(ann, 'stepup')).toContain(id);
+});
 
 test('a custom exercise has the fields of a built-in one', () => {
 	const { exercise } = add();

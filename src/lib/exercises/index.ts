@@ -6,7 +6,7 @@ import { exercises } from './library';
 
 export { EQUIPMENT_TYPES, MUSCLES } from './exercise';
 export type { EquipmentType, Exercise, Muscle } from './exercise';
-export { searchExercises } from './search';
+export { matchesQuery, searchExercises } from './search';
 export { exercises };
 
 export const exerciseIds: ReadonlySet<string> = new Set(exercises.map((exercise) => exercise.id));

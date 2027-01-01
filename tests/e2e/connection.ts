@@ -26,6 +26,7 @@ export class Connection {
 	private appPort = 0;
 	private sockets = new Set<Socket>();
 	private repliesToLose: { method: string; path: string; onLost: () => void }[] = [];
+	private repliesToHold: { method: string; path: string; onHeld: () => Promise<void> }[] = [];
 	private proxy: Server;
 
 	private constructor() {
@@ -76,6 +77,17 @@ export class Connection {
 		return new Promise<void>((onLost) => this.repliesToLose.push({ method, path, onLost }));
 	}
 
+	/**
+	 * The app gets the next request like this and answers it, but the phone only hears back once the
+	 * test releases the reply. Resolves, with what releases it, once the app has answered.
+	 */
+	holdNextReply(method: string, path: string) {
+		return new Promise<() => void>((giveRelease) => {
+			const onHeld = () => new Promise<void>((release) => giveRelease(release));
+			this.repliesToHold.push({ method, path, onHeld });
+		});
+	}
+
 	close() {
 		this.goDown();
 		this.proxy.close();
@@ -99,6 +111,13 @@ export class Connection {
 			reply.destroy();
 			onLost();
 			return;
+		}
+		const held = this.repliesToHold.findIndex(
+			(held) => held.method === method && held.path === path
+		);
+		if (held >= 0) {
+			const [{ onHeld }] = this.repliesToHold.splice(held, 1);
+			await onHeld();
 		}
 		// Chrome sends a request again by itself if a connection it's reusing closes. Without reuse, only
 		// the app's own code sends anything twice.

@@ -182,6 +182,67 @@ export class Person {
 		});
 	}
 
+	/** Swaps the exercise on the screen for another, for this workout. */
+	async swapExercise(name: string) {
+		await this.tapButton('Swap exercise');
+		await this.typeInto('dialog[open] input[type="search"]', name);
+		await this.tap(`dialog[open] li button::-p-text(${name})`);
+	}
+
+	/**
+	 * Where a finger would go to tap this button, scrolling from the top only as far as it takes to
+	 * show it. Fails if something covers that point.
+	 */
+	async pickTapPoint(name: string) {
+		const button = await this.waitToSee(`::-p-aria([name="${name}"][role="button"])`);
+		await this.scrollToTop();
+		await button!.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
+		const point = await button!.evaluate((element) => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			const [x, y] = [left + width / 2, top + height / 2];
+			return element.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+		});
+		if (!point) throw new Error(`Something covers ${name}`);
+		return point;
+	}
+
+	/** Taps whatever is at this point now, as a finger that's already on its way would. */
+	tapPoint({ x, y }: { x: number; y: number }) {
+		return this.page.touchscreen.tap(x, y);
+	}
+
+	/** Waits until the line about unsent sets says this, or says nothing if it's empty. */
+	async seesUnsentLine(text: string) {
+		await this.page.waitForFunction(
+			(text) =>
+				[...document.querySelectorAll('main [role="status"]')].some(
+					(status) => status.textContent === text
+				),
+			{ timeout: WAIT.timeout },
+			text
+		);
+	}
+
+	/** Where the first stepper that shows is, with the page at its top. */
+	async readFirstStepperPlace() {
+		await this.waitToSee('.workout-screen');
+		await this.scrollToTop();
+		return this.page.$$eval('.workout-screen .number', (steppers) => {
+			// One behind "Change weight" is in the page but doesn't show.
+			const first = steppers.find((stepper) => stepper.checkVisibility())!;
+			const { left, top } = first.getBoundingClientRect();
+			return { left, top };
+		});
+	}
+
+	private scrollToTop() {
+		return this.page.evaluate(() => {
+			for (const scrolled of [window, ...document.querySelectorAll('.pane')]) {
+				scrolled.scrollTo(0, 0);
+			}
+		});
+	}
+
 	/** Leaves a mark that a reload would wipe. */
 	markPage() {
 		return this.page.evaluate(() => void Object.assign(window, { isSamePage: true }));

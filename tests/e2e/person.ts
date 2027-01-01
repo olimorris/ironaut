@@ -98,6 +98,14 @@ export class Person {
 		await this.page.waitForSelector('#svelte-announcer');
 	}
 
+	/**
+	 * Switches to another app and back, as far as Ironaut can tell. It sends what's waiting, without
+	 * reloading the page and cutting off a request that's on its way.
+	 */
+	async returnToApp() {
+		await this.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+	}
+
 	readScreen() {
 		return this.page.evaluate(() => document.body.innerText);
 	}

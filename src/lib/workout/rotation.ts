@@ -1,11 +1,26 @@
 import type { Programme } from '#lib/setup/index.ts';
 
 /**
- * The day after the last one done, or the first day if there's none or it's no longer in the setup.
- *
- * @param daysDone the day of each past session, oldest first
+ * The `setupDay` of a workout started with no exercises. It's in people's history, and History shows
+ * it as the workout's name, so it can't change.
  */
-export function nextDay({ rotation }: Pick<Programme, 'rotation'>, daysDone: readonly string[]) {
+export const UNPLANNED_WORKOUT_DAY = 'Unplanned workout';
+
+/**
+ * The day after the last one done, or the first day if there's none or it's no longer in the setup.
+ * Unplanned workouts are skipped, unless the setup has a day with that key.
+ *
+ * @param allDaysDone the day of each past session, oldest first
+ */
+export function nextDay(
+	{ rotation, days = {} }: Pick<Programme, 'rotation'> & Partial<Pick<Programme, 'days'>>,
+	allDaysDone: readonly string[]
+) {
+	const isDayInSetup =
+		rotation.includes(UNPLANNED_WORKOUT_DAY) || Object.hasOwn(days, UNPLANNED_WORKOUT_DAY);
+	const daysDone = isDayInSetup
+		? allDaysDone
+		: allDaysDone.filter((day) => day !== UNPLANNED_WORKOUT_DAY);
 	const lastDone = daysDone.at(-1);
 	const places = rotation.flatMap((day, place) => (day === lastDone ? [place] : []));
 	if (places.length === 0) return rotation[0];

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { HistoryFilter, SessionWithSets } from '../../history/index.ts';
+import { UNPLANNED_WORKOUT_DAY } from '../../workout/rotation.ts';
 import type { Db } from '../db/index.ts';
 import { equipmentNames } from '../equipment/index.ts';
 import { readHistory as readStoredHistory } from '../history/index.ts';
@@ -81,7 +82,9 @@ const output = z.object({
 				setupDay: z
 					.string()
 					.describe(
-						'The key of the training day they did, such as "push". A workout imported from another app can have a name here instead, which is not a day in the setup.'
+						'The key of the training day they did, such as "push". ' +
+							`"${UNPLANNED_WORKOUT_DAY}" means they started with no exercises and added them as they went, so it was not a day in the setup. ` +
+							'A workout imported from another app can have a name here instead, which is not a day in the setup.'
 					),
 				sets: z
 					.array(setOutput)

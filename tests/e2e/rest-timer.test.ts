@@ -157,10 +157,12 @@ test('a rest and its changes are kept through a reload with no connection', asyn
 	await tick(`${PRESS}, set 1`);
 	await person.tapButton('15 seconds more');
 	await expectAbout(105);
+	await person.hasSavedRest(105);
 	await person.open('/workout');
 	await expectAbout(105);
 
 	await person.tapButton('Skip rest');
+	await person.hasSavedRest(null);
 	await person.open('/workout');
 	await person.sees('Start rest');
 	expect(await readSecondsLeft()).toBeNull();

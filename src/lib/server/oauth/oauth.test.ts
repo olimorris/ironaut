@@ -580,12 +580,13 @@ describe('the access levels an app is offered', () => {
 
 	test.each([
 		['asks for both scopes', READ_AND_PROPOSE],
-		['does not say what it wants', undefined]
+		['does not say what it wants', undefined],
+		['sends an empty scope', '']
 	])('an app that %s gets only what the person picks', async (_, scope) => {
 		const { device } = await signedIn();
 		const asked = await ask();
-		if (scope) asked.searchParams.set('scope', scope);
-		else asked.searchParams.delete('scope');
+		if (scope === undefined) asked.searchParams.delete('scope');
+		else asked.searchParams.set('scope', scope);
 
 		expect((await visit(device, asked)).page!.accessLevels).toMatchObject([
 			{ scope: READ_ONLY },

@@ -45,7 +45,8 @@
 	/>
 	<p id="{uid}-ends">
 		This device stays signed in. Your other devices are signed out. Connected apps are disconnected
-		and your keys stop working, so you have to connect the apps again and make new keys.
+		and your keys stop working, so you have to connect the apps again and make new keys. Apps you
+		added yourself are removed, so you have to add those again before connecting them.
 	</p>
 	<Button type="submit" size="large" aria-describedby="{uid}-ends">Change password</Button>
 </form>

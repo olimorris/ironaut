@@ -112,8 +112,10 @@ async function start(
 	userId: number
 ): Promise<{ exchange: Exchange; approval: Approval }> {
 	const asked = new URLSearchParams(query);
-	// An app may leave out what it wants to do. The person is then offered every choice.
-	if (!asked.has('scope')) asked.set('scope', SCOPES.join(' '));
+	// An app may leave out what it wants to do, or send it empty. The person is then offered every
+	// choice.
+	const namesNoScope = asked.getAll('scope').every((scope) => scope === '');
+	if (namesNoScope) asked.set('scope', SCOPES.join(' '));
 
 	const exchange = new Exchange(userId);
 	const added = findOwnAddedApp(getDb(), userId, asked.get('client_id') ?? '');

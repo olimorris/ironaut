@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { EQUIPMENT_TYPES, MUSCLES } from '#lib/exercises/index.ts';
+	import { EQUIPMENT_TYPES, MUSCLES, matchesQuery } from '#lib/exercises/index.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import ChoiceChips from '#lib/ui/ChoiceChips.svelte';
-	import ExercisePicker, { matchesQuery } from '#lib/ui/ExercisePicker.svelte';
+	import ExercisePicker from '#lib/ui/ExercisePicker.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';

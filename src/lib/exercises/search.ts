@@ -9,15 +9,25 @@ function toWords(text: string): string[] {
 		.filter((word) => word !== '');
 }
 
-function matches(exercise: Exercise, queryWords: string[]): boolean {
+/** The words of a text, plus each hyphenated word written as one: "Push-Up" also gives "pushup". */
+function toSearchableWords(text: string): string[] {
+	const joinedWords = text
+		.split(/\s+/)
+		.filter((word) => word.includes('-'))
+		.map((word) => word.replaceAll('-', ''));
+	return [...toWords(text), ...toWords(joinedWords.join(' '))];
+}
+
+/** Whether every word of the query starts a word of the name, equipment or a muscle. */
+export function matchesQuery(exercise: Exercise, query: string): boolean {
 	const searchedTexts = [
 		exercise.name,
 		exercise.equipment,
 		...exercise.mainMuscles,
 		...exercise.secondaryMuscles
 	];
-	const exerciseWords = searchedTexts.flatMap(toWords);
-	return queryWords.every((queryWord) =>
+	const exerciseWords = searchedTexts.flatMap(toSearchableWords);
+	return toWords(query).every((queryWord) =>
 		exerciseWords.some((exerciseWord) => exerciseWord.startsWith(queryWord))
 	);
 }
@@ -28,6 +38,5 @@ function matches(exercise: Exercise, queryWords: string[]): boolean {
  * An empty query returns the whole library.
  */
 export function searchExercises(query: string): Exercise[] {
-	const queryWords = toWords(query);
-	return exercises.filter((exercise) => matches(exercise, queryWords));
+	return exercises.filter((exercise) => matchesQuery(exercise, query));
 }

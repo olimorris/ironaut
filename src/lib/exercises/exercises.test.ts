@@ -76,6 +76,27 @@ describe('searchExercises', () => {
 		expect(idsFor('ell')).toEqual([]);
 	});
 
+	it.each([
+		['pushup', ['push-up', 'diamond-push-up']],
+		['pullup', ['pull-up', 'assisted-pull-up']],
+		['situp', ['sit-up']]
+	])('finds hyphenated names for "%s"', (query, expected) => {
+		expect(idsFor(query)).toEqual(expect.arrayContaining(expected));
+	});
+
+	it('does not take "pushup" to mean "pushdown"', () => {
+		expect(idsFor('pushup')).not.toContain('triceps-pushdown');
+	});
+
+	it('still finds hyphenated names by their separate words', () => {
+		expect(idsFor('push up')).toContain('push-up');
+		expect(idsFor('PUSH-UP')).toContain('push-up');
+	});
+
+	it('does not join words separated by spaces', () => {
+		expect(idsFor('benchpress')).toEqual([]);
+	});
+
 	it('returns everything for an empty query', () => {
 		expect(searchExercises('  ')).toHaveLength(exercises.length);
 	});

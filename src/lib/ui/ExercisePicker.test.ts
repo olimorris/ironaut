@@ -1,7 +1,6 @@
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import { exercises, searchExercises } from '../exercises/index.ts';
-import ExercisePicker, { matchesQuery, type PickableExercise } from './ExercisePicker.svelte';
+import ExercisePicker, { type PickableExercise } from './ExercisePicker.svelte';
 
 const custom: PickableExercise = {
 	id: 'custom-1',
@@ -17,17 +16,16 @@ const hidden = { ...custom, id: 'custom-2', name: 'Old Carry', isHidden: true };
 const show = (query: string, onadd?: (name: string) => void) =>
 	render(ExercisePicker, { props: { exercises: [custom, hidden], query, onadd } }).body;
 
-test.each(['', 'row', 'front delts', 'FRONT-DELTS', 'dumbbell chest', 'nothing at all'])(
-	'matches %j as the built-in search does',
-	(query) => {
-		const matched = exercises.filter((exercise) => matchesQuery(exercise, query));
-
-		expect(matched).toEqual(searchExercises(query));
-	}
-);
-
 test.each(['zercher', 'abs', 'upper back', 'barbell'])('finds an exercise by %j', (query) => {
 	expect(show(query)).toContain('Zercher Carry');
+});
+
+test('finds a hyphenated exercise by its joined spelling', () => {
+	const pushUp = { ...custom, id: 'custom-3', name: 'Ring Push-Up' };
+
+	const { body } = render(ExercisePicker, { props: { exercises: [pushUp], query: 'pushup' } });
+
+	expect(body).toContain('Ring Push-Up');
 });
 
 test('marks custom exercises and leaves hidden ones out', () => {

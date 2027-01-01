@@ -10,31 +10,6 @@
 		readonly isHidden: boolean;
 	}
 
-	/** Lowercase words, so that "Front delts", "front-delts" and "FRONT DELTS" all compare equal. */
-	function toWords(text: string): string[] {
-		return text
-			.toLowerCase()
-			.split(/[\s-]+/)
-			.filter((word) => word !== '');
-	}
-
-	// The same matching as `searchExercises` in `src/lib/exercises/search.ts`, which only searches the
-	// built-in library. A test checks that the two agree.
-
-	/** Whether every word of the query starts a word of the name, equipment or a muscle. */
-	export function matchesQuery(exercise: Exercise, query: string): boolean {
-		const searchedTexts = [
-			exercise.name,
-			exercise.equipment,
-			...exercise.mainMuscles,
-			...exercise.secondaryMuscles
-		];
-		const exerciseWords = searchedTexts.flatMap(toWords);
-		return toWords(query).every((queryWord) =>
-			exerciseWords.some((exerciseWord) => exerciseWord.startsWith(queryWord))
-		);
-	}
-
 	/** A muscle or equipment type as it's shown, such as "Front delts" for `front-delts`. */
 	export function toLabel(value: string): string {
 		return value.charAt(0).toUpperCase() + value.slice(1).replaceAll('-', ' ');
@@ -43,6 +18,7 @@
 
 <script lang="ts" generics="Item extends PickableExercise">
 	import type { Snippet } from 'svelte';
+	import { matchesQuery } from '../exercises/index.ts';
 	import Button from './Button.svelte';
 	import Card from './Card.svelte';
 	import ListRow from './ListRow.svelte';

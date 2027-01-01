@@ -4,11 +4,10 @@
 
 import { randomBytes } from 'node:crypto';
 import { and, asc, eq } from 'drizzle-orm';
-import { exercises, findExercise, type Exercise } from '../../exercises/index.ts';
+import { exercises, findExercise, matchesQuery, type Exercise } from '../../exercises/index.ts';
 import type { Db } from '../db/index.ts';
 import { customExercises } from '../db/schema.ts';
 import { exerciseChangesSchema, newExerciseSchema, parseInput, type FieldError } from './input.ts';
-import { matchesQuery } from './search.ts';
 
 export type { FieldError } from './input.ts';
 

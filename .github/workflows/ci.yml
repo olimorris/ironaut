@@ -37,3 +37,6 @@ jobs:
       - uses: actions/checkout@v7
       # Builds the image, starts it and checks /health.
       - run: bash docker/smoke-test.sh
+      # Moves to a new server and undoes an upgrade, as docs/guide/backups.md says to. It builds
+      # from the layers the step above has just built.
+      - run: bash docker/restore-test.sh

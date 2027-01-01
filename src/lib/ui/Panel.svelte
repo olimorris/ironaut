@@ -44,8 +44,20 @@
 		else dialog.close();
 	});
 
+	/**
+	 * `open` can't wait for the close event, which comes later: a press that opens the panel again
+	 * before then would change nothing.
+	 */
+	function close() {
+		dialog.close();
+		open = false;
+	}
+
 	function closed() {
 		from = down = null;
+		// Reopened before this event arrived.
+		if (dialog.open) return;
+		// Escape closes the dialog without calling `close`.
 		open = false;
 		onclose?.();
 	}
@@ -75,7 +87,7 @@
 		if (event.pointerId !== from?.pointer) return;
 		const far = (down ?? 0) > FAR;
 		from = down = null;
-		if (far) dialog.close();
+		if (far) close();
 	}
 
 	function cancel(event: PointerEvent) {
@@ -105,7 +117,7 @@
 	aria-labelledby="{uid}-title"
 	onclose={closed}
 	onpointerdown={(event) => (behind = event.target === dialog)}
-	onclick={(event) => behind && event.target === dialog && dialog.close()}
+	onclick={(event) => behind && event.target === dialog && close()}
 >
 	{#if open}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -124,7 +136,7 @@
 					<h2 id="{uid}-title">{title}</h2>
 					{#if detail}<p>{detail}</p>{/if}
 				</div>
-				<Button variant="round" label="Close" onclick={() => dialog.close()}>
+				<Button variant="round" label="Close" onclick={close}>
 					<Icon name="close" size={22} />
 				</Button>
 			</header>

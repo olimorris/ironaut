@@ -11,13 +11,13 @@ Ask Gemini for a new programme, or "what did I lift last week?", and it works fr
 - Ironaut has to be reachable from the public internet over HTTPS. Gemini connects from Google's servers, not from your computer, so an address that only works at home or over a VPN won't do
 - Your server has to be able to reach `accountlinking.google.com`, where Google describes Gemini
 - `ORIGIN` has to be set to the address people open. The [install guide](install.md) sets it for the public setups. Without it, connecting apps is off
-- What Gemini reads is sent to Google: your setup, workout history, equipment names and exercises, as far as your questions need them
+- What Gemini reads is sent to Google: your setup, exercises and workout history, with the names of the equipment you used, as far as your questions need them
 
 ## What you can allow
 
 You pick one when you connect:
 
-- **Read only**: Gemini can read your setup, workout history, equipment and exercises. It can't change anything
+- **Read only**: Gemini can read your setup, exercises and workout history, with the names of the equipment you used. It can't change anything
 - **Read and propose**: Gemini can also suggest changes to your setup, which wait for you to accept them. It can add exercises and log workouts, and both take effect straight away
 
 Neither can approve a change to your setup. [The full list](agents.md#what-you-can-allow).

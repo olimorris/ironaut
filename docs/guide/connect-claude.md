@@ -10,13 +10,13 @@ For Claude Code, follow [Connect Claude Code and Codex](connect-claude-code-and-
 
 - Ironaut has to be reachable from the public internet over HTTPS. Claude connects from Anthropic's servers, not from your phone or computer, so an address that only works at home or over a VPN won't do
 - `ORIGIN` has to be set to the address people open. The [install guide](install.md) sets it for the public setups. Without it, connecting apps is off
-- What Claude reads is sent to Anthropic: your setup, workout history, equipment names and exercises, as far as your questions need them
+- What Claude reads is sent to Anthropic: your setup, exercises and workout history, with the names of the equipment you used, as far as your questions need them
 
 ## What you can allow
 
 You pick one when you connect:
 
-- **Read only**: Claude can read your setup, workout history, equipment and exercises. It can't change anything
+- **Read only**: Claude can read your setup, exercises and workout history, with the names of the equipment you used. It can't change anything
 - **Read and propose**: Claude can also suggest changes to your setup, which wait for you to accept them. It can add exercises and log workouts, and both take effect straight away
 
 Neither can approve a change to your setup. [The full list](agents.md#what-you-can-allow).

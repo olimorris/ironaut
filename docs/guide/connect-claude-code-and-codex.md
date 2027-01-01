@@ -10,13 +10,13 @@ For Claude on the web, on the desktop or on your phone, follow [Connect Claude](
 
 - The computer you run the tool on has to be able to reach Ironaut. The internet doesn't. An address that only works at home or over a VPN is fine
 - `ORIGIN` doesn't have to be set
-- What the tool reads is sent to the company that runs its model, such as Anthropic for Claude Code or OpenAI for Codex: your setup, workout history, equipment names and exercises, as far as your questions need them
+- What the tool reads is sent to the company that runs its model, such as Anthropic for Claude Code or OpenAI for Codex: your setup, exercises and workout history, with the names of the equipment you used, as far as your questions need them
 
 ## What you can allow
 
 You pick one when you make a key:
 
-- **Read only**: the tool can read your setup, workout history, equipment and exercises. It can't change anything
+- **Read only**: the tool can read your setup, exercises and workout history, with the names of the equipment you used. It can't change anything
 - **Read and propose**: the tool can also suggest changes to your setup, which wait for you to accept them. It can add exercises and log workouts, and both take effect straight away
 
 Neither can approve a change to your setup. [The full list](agents.md#what-you-can-allow).

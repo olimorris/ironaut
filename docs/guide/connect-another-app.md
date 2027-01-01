@@ -15,7 +15,7 @@ Adding your own app has been tested with stand-in requests, not with a real app.
 
 - Ironaut has to be reachable from the public internet over HTTPS, if the app connects from its company's servers. Many do
 - `ORIGIN` has to be set to the address people open. The [install guide](install.md) sets it for the public setups. Without it, you can't add an app
-- What the app reads is sent to the company that runs it: your setup, workout history, equipment names and exercises, as far as your questions need them
+- What the app reads is sent to the company that runs it: your setup, exercises and workout history, with the names of the equipment you used, as far as your questions need them
 
 ## Add it
 

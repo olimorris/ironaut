@@ -49,7 +49,9 @@ A `when` has one or more of these, and all of them must hold.
 
 ## What the rules look at
 
-The latest session with the same exercise on the same equipment, wherever it was in the workout. Its **weight** is its heaviest working set, and only the working sets at that weight count. So a programmed set that's missing, or was lighter, counts as falling short: an unfinished session can't earn an increase.
+The latest session with the same exercise on the same equipment, wherever it was in the workout. If that session has the exercise in more than one place on that equipment, only one place counts: the same place as now, or else the last one. The sets are never pooled.
+
+The session's **weight** is its heaviest working set, and only the working sets at that weight count. So a programmed set that's missing, or was lighter, counts as falling short: an unfinished session can't earn an increase.
 
 Warm-up sets never count. Equipment means one particular piece, so two cable machines each have their own history.
 
@@ -77,7 +79,7 @@ Any lower weight counts, including one a `reduce` rule asked for. Declines are c
 
 Sessions with the same exercise, on the same equipment, in the same place in the workout. An exercise often goes worse done third than done first, so moving it starts a new line of comparison.
 
-Only `declines` needs comparable sessions. The other conditions, and `last+1`, use the exercise and equipment in any place. Other sessions stay in history.
+Only `declines` needs comparable sessions. The other conditions, and `last+1`, use the exercise and equipment in any place, taking [one place from each session](#what-the-rules-look-at). Other sessions stay in history.
 
 ## Examples
 

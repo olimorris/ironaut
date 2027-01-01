@@ -16,7 +16,7 @@ Pick your agent:
 | Claude Code and Codex                               | [Connect Claude Code and Codex](connect-claude-code-and-codex.md) | A key                            |
 | Anything else that speaks MCP                       | [Connect another app](connect-another-app.md)                     | A client ID and secret, or a key |
 
-Whatever your agent reads is sent to the company that runs its model. That can be your setup, your workout history, the names of your equipment and your exercises.
+Whatever your agent reads is sent to the company that runs its model. That can be your setup, your exercises and your workout history, with the names of the equipment you used.
 
 ## What you can allow
 
@@ -24,7 +24,7 @@ You pick one when you connect:
 
 | Access level         | The agent can                                                                                                                            | It can't                        |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Read only**        | Read your setup, workout history, equipment and exercises, and replay a proposed change over your history                                | Add, change or suggest anything |
+| **Read only**        | Read your setup, exercises and workout history, with the names of the equipment you used, and replay a proposed change over your history | Add, change or suggest anything |
 | **Read and propose** | Everything above, plus suggest changes to your setup. It can also add exercises and log workouts, and **both take effect straight away** | Approve a change to your setup  |
 
 No agent can approve a change to your setup, delete anything, change your equipment or touch your account. It also can't change or remove a workout or an exercise after adding it. To fix a workout it got wrong, [correct it in History](working-out.md#correct-history). To get rid of an exercise, [hide it](equipment.md#add-your-own-exercise).
@@ -35,7 +35,7 @@ To ask for a programme, you need **Read and propose**.
 
 ### Before you start
 
-Your agent can't see your list of equipment. Open **Settings**, then **Equipment**, and [check the weights](equipment.md) against what your gym has. Targets use them, whatever programme you pick.
+Your agent can't look up your list of equipment or its weights, only the names of what you used in past workouts. Open **Settings**, then **Equipment**, and [check the weights](equipment.md) against what your gym has. Targets use them, whatever programme you pick.
 
 ### 1. Send the first message
 

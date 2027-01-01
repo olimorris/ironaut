@@ -10,13 +10,13 @@ Ironaut has been tested against a stand-in for ChatGPT, not yet against ChatGPT 
 - Use ChatGPT on the web to connect. OpenAI says custom servers aren't available on mobile
 - Ironaut has to be reachable from the public internet over HTTPS. ChatGPT connects from OpenAI's servers, not from your computer, so an address that only works at home or over a VPN won't do
 - `ORIGIN` has to be set to the address people open. The [install guide](install.md) sets it for the public setups. Without it, connecting apps is off
-- What ChatGPT reads is sent to OpenAI: your setup, workout history, equipment names and exercises, as far as your questions need them
+- What ChatGPT reads is sent to OpenAI: your setup, exercises and workout history, with the names of the equipment you used, as far as your questions need them
 
 ## What you can allow
 
 You pick one when you connect:
 
-- **Read only**: ChatGPT can read your setup, workout history, equipment and exercises. It can't change anything
+- **Read only**: ChatGPT can read your setup, exercises and workout history, with the names of the equipment you used. It can't change anything
 - **Read and propose**: ChatGPT can also suggest changes to your setup, which wait for you to accept them. It can add exercises and log workouts, and both take effect straight away
 
 Neither can approve a change to your setup. [The full list](agents.md#what-you-can-allow).

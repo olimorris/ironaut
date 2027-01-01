@@ -50,7 +50,7 @@
 </script>
 
 <svelte:head>
-	<title>{path === '/' ? 'Today' : title} · Ironaut</title>
+	<title>{path === '/' ? 'Today' : title} - Ironaut</title>
 </svelte:head>
 
 {#snippet needsConnection()}

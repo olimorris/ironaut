@@ -34,7 +34,7 @@
 </script>
 
 <svelte:head>
-	<title>Today · Ironaut</title>
+	<title>Today - Ironaut</title>
 </svelte:head>
 
 <PageHeader title="Today" />

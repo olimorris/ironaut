@@ -43,7 +43,7 @@
 </script>
 
 <svelte:head>
-	<title>Workout · Ironaut</title>
+	<title>Workout - Ironaut</title>
 </svelte:head>
 
 {#if workout !== undefined}

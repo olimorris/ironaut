@@ -40,7 +40,7 @@ test('after one visit, Today opens in the usual layout with the server stopped',
 	await see("There's no connection.");
 	await see('Next workout');
 	expect(await heading()).toBe('Today');
-	expect(await page.title()).toBe('Today · Ironaut');
+	expect(await page.title()).toBe('Today - Ironaut');
 	const current = await page.$$eval('nav a[aria-current="page"]', (links) =>
 		links.map((link) => link.getAttribute('href'))
 	);

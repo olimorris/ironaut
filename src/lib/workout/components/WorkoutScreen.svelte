@@ -127,7 +127,7 @@
 	}
 
 	/* A field scrolled into view, or reached with Tab, doesn't stop behind what's at the bottom. */
-	.has-bottom > .part :global(:is(input, button)) {
+	.has-bottom > .part :global(:is(input, button, summary)) {
 		scroll-margin-bottom: calc(var(--workout-large-control) + var(--space-7));
 	}
 </style>

@@ -38,6 +38,9 @@
 
 	const uid = $props.id();
 
+	/** Without the thousands separator, to match the target text (docs/adr/0018). */
+	const shown = (number: number | null) => editable(number).replaceAll(',', '');
+
 	function read(text: string): number | null {
 		const number = parseNumber(text);
 		const canUse =
@@ -48,7 +51,7 @@
 	let field = $state<HTMLInputElement>();
 	let typed = $state<string>();
 	/** Kept as it was typed, such as "80.", until something else changes the number. */
-	let text = $derived(typed !== undefined && read(typed) === value ? typed : editable(value));
+	let text = $derived(typed !== undefined && read(typed) === value ? typed : shown(value));
 	/** What a press came to, because screen readers only say the button's name. */
 	let announcement = $state('');
 
@@ -58,7 +61,7 @@
 		onChange(next);
 		// The caller has the last word on the value, so wait to hear it.
 		await tick();
-		announcement = value === null ? '' : `${editable(value)} ${spokenUnit}`;
+		announcement = value === null ? '' : `${shown(value)} ${spokenUnit}`;
 	}
 
 	async function type(input: HTMLInputElement) {

@@ -51,7 +51,7 @@ bun run test
 bun run build
 ```
 
-Some tests in `bun run test` drive Google Chrome, so it has to be installed. Set `CHROME_PATH` if they can't find it.
+`bun run test` needs Google Chrome, because some of the tests drive it. They look in the usual places on macOS and Linux. If yours is somewhere else, set `CHROME_PATH` to the path of the Chrome program.
 
 CI also tests the Docker install:
 
@@ -71,7 +71,7 @@ That needs Docker with Compose and port 4766 free. It ignores `.env` and uses vo
 - `src/lib/setup/`: the setup format, its checks and the built-in setups
 - `src/lib/rules/`: the rules that set the next target
 
-Tests sit next to the code, as `*.test.ts`. The tests of whole journeys in a browser are in `tests/e2e/`.
+Tests are named `*.test.ts`. The end-to-end tests, of whole journeys in a browser, are in `tests/e2e/`. The others sit next to the code they test.
 
 ## Pull request titles
 

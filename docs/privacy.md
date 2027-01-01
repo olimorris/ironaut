@@ -46,10 +46,18 @@ Removing a person deletes their account and all their data from the database. Ba
 - **Cookies** that keep you signed in, hold a sign-in that's waiting for a two-factor code, and remember that this device has signed in before (up to 400 days, even after signing out)
 - **Your Light or Dark choice**
 - **The app's own files**, so that it opens without a connection
-- **A copy for training without a connection:** your setup, equipment, exercises, weight unit and recent workouts, and any workout in progress. Signing out removes it, and so does your session ending or someone else signing in. A device that's offline keeps it until it next reaches the server
-- **Sets, edits and removals not yet sent to the server**, including any it refused. **These stay after signing out.** They're kept for your account, sent when you next sign in on that device, and Ironaut doesn't show them to anyone else. They go once the server has them, if you discard a refused one, or if you clear the site's data in the browser
+- **While you're signed in, what it takes to train without a connection.** It's kept from when you open the app, not only during a workout:
+  - your setup
+  - downloaded history: your recent workouts, and older ones that your targets depend on
+  - the exercises, both built-in and added by you, your equipment and your weight unit
+  - the workout in progress, and the sessions and sets logged on the device
+- **Sets that haven't been sent to the server**, including changes and removals, and any the server refused
 
-None of this is encrypted by Ironaut.
+**Signing out removes what's kept for training without a connection, and so does someone else signing in.** It's also removed if your sign-in ends some other way, once the app finds out. A device that's offline can't know, so if your sign-in ends while it is, the data stays until the app next reaches the server.
+
+**Sets that haven't been sent stay on the device after you sign out**, and you aren't asked about them. They're sent only when you sign in again on that device, and Ironaut doesn't show them to other accounts. They go once the server has them, if you discard a refused one, or if you clear the site's data in the browser.
+
+Ironaut doesn't encrypt what it keeps here, including unsent sets. **Anyone with access to the browser's storage can read them**, so think about that before using Ironaut on a shared device.
 
 ## Connected agents
 

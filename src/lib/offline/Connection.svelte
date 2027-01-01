@@ -4,11 +4,11 @@
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { afterNavigate, invalidateAll } from '$app/navigation';
-	import { page } from '$app/state';
+	import { afterNavigate, beforeNavigate, invalidateAll } from '$app/navigation';
+	import { navigating, page } from '$app/state';
 	import { hasNavigation } from '#lib/ui/navigation.ts';
 	import { askWho } from './ask-who.ts';
-	import { connection, openAgain, sending } from './connection.svelte.ts';
+	import { connection, openAgain, openChosenPageInstead, sending } from './connection.svelte.ts';
 	import { refreshSavedData } from './refresh.ts';
 	import { sendWaiting } from './send.ts';
 
@@ -16,6 +16,8 @@
 	const TRY_EVERY_MS = 5000;
 	/** When to send again if the server answers, but couldn't take something. */
 	const SEND_AGAIN_AFTER_MS = 30_000;
+	/** Longer than the service worker waits for a page, so by then this one would have gone. */
+	const LEAVE_WITHIN_MS = 15_000;
 
 	const lostConnection = () => (connection.isOffline = true);
 	let tryNow = () => {};
@@ -51,8 +53,27 @@
 	/** Set on an offline page whose server is back. */
 	let canReopen = $state(false);
 
+	/** Set while the browser opens a full page in place of this one. */
+	let isLeaving = $state(false);
+	let leavingTimer: ReturnType<typeof setTimeout> | undefined;
+
+	beforeNavigate((navigation) => {
+		if (!navigation.willUnload) {
+			openChosenPageInstead(navigation);
+			return;
+		}
+		isLeaving = true;
+		clearTimeout(leavingTimer);
+		// Nothing says so if the person stops it, or if it turns out to be a download.
+		leavingTimer = setTimeout(() => (isLeaving = false), LEAVE_WITHIN_MS);
+	});
+
 	$effect(() => {
-		if (canReopen && page.error?.offline && !connection.keepPageOpen) openAgain(page.url);
+		// Opening this page again would cancel a navigation to another.
+		const isNavigating = isLeaving || navigating.to !== null;
+		if (!canReopen || !page.error?.offline || connection.keepPageOpen || isNavigating) return;
+		canReopen = false;
+		openAgain(page.url);
 	});
 
 	function backOnline() {

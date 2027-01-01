@@ -1,3 +1,5 @@
+import type { BeforeNavigate } from '$app/navigation';
+
 /** Whether the open page can reach the server. Only the browser changes what's here. */
 export const connection = $state({
 	isOffline: false,
@@ -15,12 +17,28 @@ export const sending = $state({
 	timesLeftWaiting: 0
 });
 
+/** Stays set, because the page goes once the server answers. If it doesn't, links open full pages. */
+let isOpeningAgain = false;
+
 /**
  * Opens a page again, at the same address. It isn't reloaded, because that could send a form a second
  * time. A query that starts with a slash is the form's, so it's left out.
  */
 export function openAgain({ pathname, search }: Pick<URL, 'pathname' | 'search'>) {
+	isOpeningAgain = true;
 	location.replace(pathname + (isFormAction(search) ? '' : search));
+}
+
+/**
+ * Call before each navigation within the app. While a page is being opened again, its reply would
+ * replace whatever SvelteKit had opened meanwhile. So this loads the chosen page in full, which makes
+ * the browser drop the other one.
+ */
+export function openChosenPageInstead({ type, to, cancel }: BeforeNavigate) {
+	// Going back or forward already makes the browser drop it.
+	if (!isOpeningAgain || !to || type === 'popstate') return;
+	cancel();
+	location.assign(to.url);
 }
 
 export const isFormAction = (search: string) => search.startsWith('?/');

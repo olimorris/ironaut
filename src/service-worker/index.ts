@@ -25,7 +25,7 @@ const filePaths = new Set(
 	[...immutable, ...assets].map(({ path }) => `/${path.replace(/^\//, '')}`)
 );
 
-/** How long the server has to answer. */
+/** How long the server has to answer, including any wait for the device's storage first. */
 const ANSWER_WITHIN_MS = 10_000;
 /** After that, how long pages are told so straight away. They check for themselves meanwhile. */
 const STAY_DOWN_MS = 30_000;
@@ -33,7 +33,7 @@ const STAY_DOWN_MS = 30_000;
 /** Forms that sign someone in. Their replies name whoever was signed in before. */
 const SIGN_IN_PATHS = ['/sign-in', '/setup', '/invite'];
 
-/** When the server last couldn't be reached, or 0 if it has answered since. */
+/** When a page last ran out of time or couldn't reach the server, or 0 if it has answered since. */
 let downSince = 0;
 const isDown = () => Date.now() - downSince < STAY_DOWN_MS;
 
@@ -107,7 +107,7 @@ async function loadPageData(event: FetchEvent, url: URL) {
 
 async function loadNewestVersion(request: Request) {
 	if (isDown()) return Response.error();
-	return fetchInTime(request).catch(() => Response.error());
+	return inTime(fetch(request), startTimeLimit()).catch(() => Response.error());
 }
 
 /**
@@ -117,13 +117,20 @@ async function loadNewestVersion(request: Request) {
  */
 async function ask(event: FetchEvent, url: URL): Promise<Response> {
 	const { request } = event;
-	const before = await readOwner().catch(() => null);
 	// A form may have been saved even if the reply is slow, so there's no limit on those here. The API's
 	// callers set their own.
 	const hasLimit = request.method === 'GET' && !url.pathname.startsWith('/api/');
+	const timeLimit = hasLimit ? startTimeLimit() : undefined;
+	let before: Owner | null;
 	let reply: Response;
 	try {
-		reply = await (hasLimit ? fetchInTime(request) : fetch(request));
+		// A page can hold the storage for as long as it likes. Without the owner, a reply for someone else
+		// couldn't remove the owner's data, so if this runs out of time, nothing is sent.
+		before = await inTime(
+			readOwner().catch(() => null),
+			timeLimit
+		);
+		reply = await inTime(fetch(request), timeLimit);
 	} catch (error) {
 		// A page can stop a request itself.
 		if (hasLimit && !request.signal.aborted) downSince = Date.now();
@@ -181,12 +188,12 @@ async function sendsToSignIn(reply: Response) {
 	return body?.type === 'redirect' && String(body.location).startsWith('/sign-in');
 }
 
-/** Rejects if there's no answer in time. */
-function fetchInTime(request: Request) {
-	return new Promise<Response>((done, failed) => {
-		const timer = setTimeout(() => failed(new Error('No answer')), ANSWER_WITHIN_MS);
-		fetch(request)
-			.then(done, failed)
-			.finally(() => clearTimeout(timer));
+const startTimeLimit = () => AbortSignal.timeout(ANSWER_WITHIN_MS);
+
+/** Rejects if `work` isn't done by the time limit. Without one, it waits for as long as it takes. */
+function inTime<T>(work: Promise<T>, timeLimit?: AbortSignal) {
+	return new Promise<T>((done, failed) => {
+		timeLimit?.addEventListener('abort', () => failed(timeLimit.reason), { once: true });
+		work.then(done, failed);
 	});
 }

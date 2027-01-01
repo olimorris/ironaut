@@ -11,6 +11,7 @@ import {
 	pressNamed,
 	see,
 	site,
+	SOON,
 	startApp,
 	startWorkout,
 	text,
@@ -73,4 +74,72 @@ test.each([
 	});
 	await see('Set 3 of 3');
 	expect(await text()).toContain(problem);
+});
+
+/** Keeps a transaction open on the private data, as a page that's stuck would, until `letGo`. */
+const holdPrivateData = () =>
+	page.evaluate(
+		() =>
+			new Promise<void>((held, failed) => {
+				let isHeld = true;
+				Object.assign(window, { letGo: () => (isHeld = false) });
+				const opening = indexedDB.open('ironaut-private', 1);
+				opening.onerror = () => failed(opening.error);
+				opening.onsuccess = () => {
+					const store = opening.result.transaction('private', 'readwrite').objectStore('private');
+					// A transaction ends once it has nothing left to do.
+					const keepBusy = () => {
+						held();
+						if (isHeld) store.get('owner').onsuccess = keepBusy;
+						else opening.result.close();
+					};
+					store.get('owner').onsuccess = keepBusy;
+				};
+			})
+	);
+
+const letGo = () => page.evaluate(() => (window as unknown as { letGo: () => void }).letGo());
+
+test('a page opens offline after 10 seconds if another page holds the private data', async () => {
+	await use();
+	const other = await newPage();
+	await holdPrivateData();
+	site.requests = [];
+
+	await inPage(other, async () => {
+		const openedAt = Date.now();
+		await open('/exercises');
+		await see('needs a connection');
+		const took = Date.now() - openedAt;
+		expect(took).toBeGreaterThan(9000);
+		// The app then waits up to 3 seconds for the same storage. The rest is for a busy machine.
+		expect(took).toBeLessThan(19_000);
+	});
+	// Nothing could be done with a reply, so the server wasn't asked.
+	expect(site.requests.filter((request) => request.includes('/exercises'))).toEqual([]);
+
+	await letGo();
+	await inPage(other, async () => {
+		await vi.waitFor(() => expect(site.requests).toContain('GET /exercises'), SOON);
+		await see('Barbell Bench Press');
+		expect(await text()).not.toContain('needs a connection');
+	});
+});
+
+test('a page still opens from the server if the service worker has no storage', async () => {
+	await use();
+	const target = await page
+		.browserContext()
+		.waitForTarget((target) => target.type() === 'service_worker');
+	const serviceWorker = await target.worker();
+	await serviceWorker!.evaluate(() => {
+		IDBFactory.prototype.open = () => {
+			throw new DOMException('Blocked', 'SecurityError');
+		};
+	});
+
+	const openedAt = Date.now();
+	await open('/exercises');
+	await see('Barbell Bench Press');
+	expect(Date.now() - openedAt).toBeLessThan(9000);
 });

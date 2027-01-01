@@ -89,6 +89,7 @@ test('the page has the units, Appearance, the links to equipment and password, a
 		'aria-label="Appearance"',
 		'Match device',
 		'href="/settings/equipment"',
+		'href="/settings/import"',
 		'href="/settings/password"',
 		'href="/settings/two-factor"',
 		'href="/settings/connections"',

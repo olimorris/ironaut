@@ -65,6 +65,11 @@
 
 <Card rows>
 	<ListRow title="Equipment" href="/settings/equipment" />
+	<ListRow
+		title="Import from Strong"
+		detail="Bring your workouts with you"
+		href="/settings/import"
+	/>
 	{#if data.isAdmin}
 		<ListRow title="People" detail="Invite and remove people" href="/settings/people" />
 	{/if}

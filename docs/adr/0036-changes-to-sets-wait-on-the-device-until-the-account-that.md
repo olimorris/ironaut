@@ -3,6 +3,7 @@ date: 2026-12-31
 topics: ["offline", "history", "api"]
 paths: ["src/lib/offline/**", "src/lib/workout/**", "src/routes/history/**", "src/routes/api/v1/sessions/**", "src/routes/api/v1/sets/**", "src/lib/server/history/replies.ts"]
 amends: [16, 28, 31, 34, 35]
+amended_by: [T131]
 ---
 
 # Changes to sets wait on the device until the account that made them can send them

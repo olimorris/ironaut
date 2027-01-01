@@ -13,11 +13,14 @@ const now = new Date('2026-12-31T12:00:00Z');
 
 /** Adds a person with a session and a known device, and returns their ID. */
 function addPerson(db: Db, username: string) {
-	const { id } = db
-		.insert(users)
-		.values({ username, usernameKey: username, role: 'member', passwordHash: 'made-up' })
-		.returning()
-		.get();
+	// In SQL, because Drizzle names every column of today's schema, and some databases here are older.
+	const { lastInsertRowid } = db.$client
+		.prepare(
+			`INSERT INTO users (username, username_key, role, password_hash, created_at)
+			VALUES (?, ?, 'member', 'made-up', ?)`
+		)
+		.run(username, username, now.getTime());
+	const id = Number(lastInsertRowid);
 	db.insert(sessions)
 		.values({ tokenHash: `session of ${username}`, userId: id, lastUsedAt: now })
 		.run();
@@ -107,9 +110,15 @@ describe('upgrading', () => {
 		const before = openDatabase(path, migrationsBefore('invites'));
 		addPerson(before, 'ann');
 		addPerson(before, 'ben');
-		const accountRows = (db: Db) =>
-			[users, sessions, knownDevices].map((table) => db.select().from(table).all());
+		const userColumns = before.$client.pragma('table_info(users)') as { name: string }[];
+		const userColumnNames = userColumns.map(({ name }) => name).join(', ');
+		const accountRows = (db: Db) => [
+			// Only the columns from before, because later migrations add more.
+			db.$client.prepare(`SELECT ${userColumnNames} FROM users`).all(),
+			...[sessions, knownDevices].map((table) => db.select().from(table).all())
+		];
 		const saved = accountRows(before);
+		expect(saved[0]).toHaveLength(2);
 		expect(() => createInvite(before)).toThrow();
 		before.$client.close();
 

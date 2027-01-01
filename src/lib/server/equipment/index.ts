@@ -1,7 +1,7 @@
 // The only code that reads and writes the equipment table. Every function takes the person's ID and
 // touches only their equipment.
 
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
 import type { Equipment, EquipmentChange, NewEquipment } from '../../equipment/index.ts';
 import { EQUIPMENT_TYPES } from '../../exercises/index.ts';
 import type { Db } from '../db/index.ts';
@@ -30,6 +30,14 @@ export function listEquipment(db: Db, userId: number): Equipment[] {
 		.all();
 }
 
+/** Leaves out removed pieces. Doesn't add the starting equipment, unlike `listEquipment`. */
+export const countEquipment = (db: Db, userId: number): number =>
+	db
+		.select({ count: count() })
+		.from(equipment)
+		.where(and(eq(equipment.userId, userId), isNull(equipment.removedAt)))
+		.get()!.count;
+
 export function addEquipment(db: Db, userId: number, piece: NewEquipment): Equipment {
 	// First, or adding a barbell would stand in for the starting one.
 	addStartingEquipment(db, userId);
@@ -55,8 +63,8 @@ export function changeEquipment(
 }
 
 /**
- * Hides a piece. It's never deleted while its owner has an account, because history refers to it by
- * ID. Returns false if the person has no such piece.
+ * Hides a piece. Its row stays until its owner clears their training data or their account goes,
+ * because history refers to it by ID. Returns false if the person has no such piece.
  */
 export function removeEquipment(db: Db, userId: number, id: string): boolean {
 	const removed = db

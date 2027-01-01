@@ -1,6 +1,7 @@
 /**
  * Changes to sets that the server hasn't confirmed. They're in a database of their own, because nothing
- * else has them: the private data in `store.ts` is removed when someone signs out, and these never are.
+ * else has them: the private data in `store.ts` is removed when someone signs out, and these aren't. They
+ * only go unsent if their owner undoes or discards them, or deletes their workouts.
  * See the ADR on sending waiting sets in docs/adr.
  *
  * `src/lib/workout/storage.ts` changes these, and `send.ts` also reads them.
@@ -114,6 +115,13 @@ export const clearRefusal = (id: string) =>
 /** Drops a refused change for good. */
 export const discardRefused = (id: string) =>
 	changeWaiting(id, (waiting) => (waiting?.refusal ? undefined : waiting));
+
+/** Drops everything that `isGone` is true of, refused or not, because its owner deleted it. */
+export const removeClearedSets = (isGone: (unsent: UnsentSet) => boolean) =>
+	transact('readwrite', async (store) => {
+		const waiting: UnsentSet[] = await result(store.getAll());
+		for (const unsent of waiting) if (isGone(unsent)) store.delete(unsent.id);
+	});
 
 /** Changes what's waiting for one set, in one transaction. Undefined means nothing is. */
 const changeWaiting = (

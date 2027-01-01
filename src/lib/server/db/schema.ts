@@ -59,6 +59,11 @@ export const users = sqliteTable(
 		passwordHash: text('password_hash').notNull(),
 		/** What they see and type weights in. Stored weights are always in kg. */
 		weightUnit: text('weight_unit', { enum: WEIGHT_UNITS }).notNull().default('kg'),
+		/**
+		 * When the person last deleted all their workouts. What devices send from before then is refused.
+		 * Null if they never have. Only `src/lib/server/history/` reads and writes it.
+		 */
+		workoutsClearedAt: integer('workouts_cleared_at', { mode: 'timestamp_ms' }),
 		createdAt: createdAt()
 	},
 	(table) => [check('users_role', sql`${table.role} in ('admin', 'member')`)]
@@ -278,8 +283,8 @@ export const equipment = sqliteTable(
 );
 
 /**
- * Every setup a person has had, numbered from 1. The highest number is the current one. Rows are
- * only ever added, by `src/lib/server/setups/`.
+ * Every setup a person has had since they last cleared their training data. The highest number is the
+ * current one, and no number is used twice. Only `src/lib/server/setups/` adds and deletes rows.
  */
 export const setupRevisions = sqliteTable(
 	'setup_revisions',

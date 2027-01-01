@@ -355,7 +355,7 @@ export class ActiveWorkout {
 		const { weightKg, fullReps, partialReps, restPauseReps } = this.#entered;
 
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
-		const completedAt = new Date().toISOString();
+		const completedAt = this.#storage.laterThanClear(new Date()).toISOString();
 
 		// A set that this refuses would be refused by the server every time it was sent.
 		const checked = readWorkoutSet({

@@ -12,6 +12,12 @@
 
 import { askWho } from '#lib/offline/ask-who.ts';
 import { announceDeviceChange, onDeviceChange } from '#lib/offline/changes.ts';
+import {
+	isAfterClear,
+	isConfirmedSetCleared,
+	isSessionCleared,
+	isUnsentSetCleared
+} from '#lib/offline/cleared.ts';
 import { SAVED_DATA_FORMAT } from '#lib/offline/format.ts';
 import {
 	changeIdOf,
@@ -20,6 +26,7 @@ import {
 	keepUnsentSet,
 	markRefused,
 	readUnsentSets,
+	removeClearedSets,
 	removeSentSet,
 	startSending,
 	withChange,
@@ -30,8 +37,10 @@ import {
 } from '#lib/offline/queue.ts';
 import {
 	nobody,
+	readEntries,
 	readOwner,
 	readPrivateData,
+	readPrivateEntry,
 	updateOwner,
 	writePrivateData,
 	type Owner
@@ -194,6 +203,8 @@ interface AccountWorkouts {
 	lastWorkingSetup?: SetupRevision;
 	workout?: WorkoutInProgress;
 	savedData?: SavedData;
+	/** When they last deleted all their workouts, as far as this device has heard. */
+	workoutsClearedAt?: string;
 	sessions: Map<string, { session: WorkoutSession; isConfirmed: boolean }>;
 	confirmedSets: Map<string, ConfirmedSet>;
 	waitingSets: Map<string, UnsentSet>;
@@ -230,6 +241,7 @@ const KEYS = {
 	lastWorkingSetup: 'last-working-setup',
 	workout: 'workout-in-progress',
 	savedData: 'saved-data',
+	workoutsClearedAt: 'workouts-cleared-at',
 	session: (id: string) => `sessions/${id}`,
 	confirmedSet: (id: string) => `sets/${id}`
 };
@@ -319,7 +331,7 @@ export class WorkoutStorage {
 		const lastWorkingSetup = copy(lastWorking);
 		this.#changePrivateData(
 			(workouts) => (workouts.lastWorkingSetup = lastWorkingSetup),
-			(store) => store.put(lastWorkingSetup, KEYS.lastWorkingSetup)
+			(store) => putUnlessOlder(store, lastWorkingSetup)
 		);
 	}
 
@@ -328,11 +340,15 @@ export class WorkoutStorage {
 		return stored && { swappedInExerciseIds: {}, pickedEquipmentIds: {}, ...stored };
 	}
 
+	/** Does nothing if the workout has been cleared, which this tab may not have noticed yet. */
 	saveWorkout(changed: WorkoutInProgress) {
 		const workout = copy(changed);
+		const isCleared = (clearedAt?: string) => isSessionCleared(workout.session, clearedAt);
 		this.#changePrivateData(
-			(workouts) => (workouts.workout = workout),
-			(store) => store.put(workout, KEYS.workout)
+			(workouts) => {
+				if (!isCleared(workouts.workoutsClearedAt)) workouts.workout = workout;
+			},
+			(store) => unlessCleared(store, isCleared, () => store.put(workout, KEYS.workout))
 		);
 	}
 
@@ -348,25 +364,61 @@ export class WorkoutStorage {
 	/** Undefined until something has been downloaded, or if another version of the app saved it. */
 	readSavedData = () => this.#workouts.savedData;
 
+	/** Undefined if they never have, or if this device hasn't heard. */
+	readWorkoutsClearedAt = () => this.#workouts.workoutsClearedAt;
+
+	/**
+	 * `time`, unless this device's clock is behind the last clear. Then it's just after the clear and after
+	 * everything done here since, so that the server takes it and sets stay in order.
+	 */
+	laterThanClear(time: Date): Date {
+		const { workoutsClearedAt } = this.#workouts;
+		if (!workoutsClearedAt || isAfterClear(time.toISOString(), workoutsClearedAt)) return time;
+		const timesUsed = this.readSessions().flatMap(({ session, sets }) => [
+			session.startedAt,
+			...sets.map(({ set }) => set.completedAt)
+		]);
+		const latest = [workoutsClearedAt, ...timesUsed].reduce((a, b) => (b > a ? b : a));
+		return new Date(Date.parse(latest) + 1);
+	}
+
 	/**
 	 * Replaces the saved data, and the last working setup if there's a new one, together or not at all.
+	 * If the person has deleted their workouts, the same step drops what this device has from before then.
 	 * It's refused if the device has changed hands since `ownerBefore`, which is from before the server
 	 * was asked. Unlike other changes, nothing sees this one until it's saved. Rejects if this device
 	 * can't save it.
 	 */
 	async saveDownload(
-		{ savedData, workingSetup }: { savedData: SavedData; workingSetup: SetupRevision | null },
+		{
+			savedData,
+			workingSetup,
+			workoutsClearedAt
+		}: {
+			savedData: SavedData;
+			workingSetup: SetupRevision | null;
+			workoutsClearedAt?: string | null;
+		},
 		ownerBefore: Owner
 	) {
 		const download: AccountSave = {
 			account: this.#account,
 			owner: ownerBefore,
-			save: (to) =>
-				savePrivately(to, (store) => {
+			save: async (to) => {
+				const outcome = await savePrivately(to, async (store) => {
 					store.put({ format: SAVED_DATA_FORMAT, data: savedData }, KEYS.savedData);
 					store.delete(OLD_WORKOUT_DATA_KEY);
 					if (workingSetup) putUnlessOlder(store, workingSetup);
-				})
+					// The server's answer is the one that counts, even if it's earlier than what's here. A backup
+					// from before the clear may have been restored.
+					if (workoutsClearedAt) await clearPrivately(store, workoutsClearedAt);
+					else store.delete(KEYS.workoutsClearedAt);
+				});
+				if (outcome === 'saved' && workoutsClearedAt) {
+					await clearUnsent(to.account, (unsent) => isUnsentSetCleared(unsent, workoutsClearedAt));
+				}
+				return outcome;
+			}
 		};
 		const outcome = await addWork(queueOf(this.#account), () => trySaving(download));
 		if (outcome !== 'saved') return;
@@ -378,9 +430,15 @@ export class WorkoutStorage {
 	saveSession(changed: WorkoutSession, { isConfirmed }: { isConfirmed: boolean }) {
 		if (!isConfirmed) checkDeviceCanSave();
 		const session = copy(changed);
+		const isCleared = (clearedAt?: string) => isSessionCleared(session, clearedAt);
 		this.#changePrivateData(
-			({ sessions }) => sessions.set(session.id, { session, isConfirmed }),
-			(store) => store.put({ session, isConfirmed }, KEYS.session(session.id))
+			({ sessions, workoutsClearedAt }) => {
+				if (!isCleared(workoutsClearedAt)) sessions.set(session.id, { session, isConfirmed });
+			},
+			(store) =>
+				unlessCleared(store, isCleared, () =>
+					store.put({ session, isConfirmed }, KEYS.session(session.id))
+				)
 		);
 		tellListeners();
 	}
@@ -436,18 +494,21 @@ export class WorkoutStorage {
 		const { id } = sent.set;
 		const sentChangeId = changeIdOf(sent);
 		const confirmed = copy(confirmedSet(sent, stored));
+		const session = this.readSessions().find((entry) => entry.session.id === sent.set.sessionId);
+		const isCleared = (clearedAt?: string) =>
+			isConfirmedSetCleared(confirmed, session?.session, clearedAt);
 		makeChange({
 			account: this.#account,
-			applyTo: ({ confirmedSets, waitingSets }) => {
+			applyTo: ({ confirmedSets, waitingSets, workoutsClearedAt }) => {
 				const waiting = waitingSets.get(id);
 				if (waiting && changeIdOf(waiting) !== sentChangeId) return;
-				confirmedSets.set(id, confirmed);
+				if (!isCleared(workoutsClearedAt)) confirmedSets.set(id, confirmed);
 				waitingSets.delete(id);
 			},
 			save: async (to) => {
 				// Kept in one place before it's removed from the other, in case the page closes between.
 				const outcome = await savePrivately(to, (store) =>
-					store.put(confirmed, KEYS.confirmedSet(id))
+					unlessCleared(store, isCleared, () => store.put(confirmed, KEYS.confirmedSet(id)))
 				);
 				if (outcome === 'unknown') return outcome;
 				if (localChangeId(to.account, id) === sentChangeId) {
@@ -467,6 +528,23 @@ export class WorkoutStorage {
 			sent.id,
 			(waiting) => (changeIdOf(waiting) === sentChangeId ? withRefusal(waiting, refusal) : waiting),
 			() => markRefused(sent.id, sentChangeId, refusal)
+		);
+	}
+
+	/**
+	 * Drops a workout that the server refused because it's from before they deleted their workouts, with
+	 * all its sets, and everything else from before then.
+	 */
+	dropClearedSession(sessionId: string, workoutsClearedAt: string) {
+		this.#dropCleared(workoutsClearedAt, ({ session }) => session.id === sessionId);
+	}
+
+	/** As `dropClearedSession`, for a set or change. One made since it was sent stays. */
+	dropClearedSet(sent: UnsentSet, workoutsClearedAt: string) {
+		const sentChangeId = changeIdOf(sent);
+		this.#dropCleared(
+			workoutsClearedAt,
+			(unsent) => unsent.id === sent.id && changeIdOf(unsent) === sentChangeId
 		);
 	}
 
@@ -564,13 +642,42 @@ export class WorkoutStorage {
 		return found.session;
 	}
 
-	/** Always later than the last change to the set here, even if the clock has gone back since. */
+	#dropCleared(workoutsClearedAt: string, isRefused: (unsent: UnsentSet) => boolean) {
+		makeChange({
+			account: this.#account,
+			applyTo: (workouts) => {
+				workouts.workoutsClearedAt = workoutsClearedAt;
+				for (const [id, unsent] of workouts.waitingSets) {
+					if (isRefused(unsent)) workouts.waitingSets.delete(id);
+				}
+				removeCleared(workouts);
+			},
+			save: async (to) => {
+				const outcome = await savePrivately(to, (store) =>
+					clearPrivately(store, workoutsClearedAt)
+				);
+				if (outcome === 'unknown') return outcome;
+				await clearUnsent(
+					to.account,
+					(unsent) => isRefused(unsent) || isUnsentSetCleared(unsent, workoutsClearedAt)
+				);
+				return outcome;
+			}
+		});
+		tellListeners();
+	}
+
+	/**
+	 * Always later than the last clear, and than the last change to the set here, even if the clock is
+	 * behind or has gone back since.
+	 */
 	#newChange(setId: string, madeAt: Date): SetChange {
 		const { confirmedSets, waitingSets } = this.#workouts;
 		const last = waitingSets.get(setId) ?? confirmedSets.get(setId);
 		const lastEditedAt = (last?.removal ?? last?.edit)?.editedAt;
 		const earliest = lastEditedAt ? Date.parse(lastEditedAt) + 1 : 0;
-		const editedAt = new Date(Math.max(madeAt.getTime(), earliest)).toISOString();
+		const time = this.laterThanClear(madeAt).getTime();
+		const editedAt = new Date(Math.max(time, earliest)).toISOString();
 		return { id: crypto.randomUUID(), editedAt };
 	}
 
@@ -605,7 +712,7 @@ export class WorkoutStorage {
 
 	#changePrivateData(
 		applyTo: (workouts: AccountWorkouts) => void,
-		write: (store: IDBObjectStore) => void
+		write: (store: IDBObjectStore) => unknown
 	) {
 		const save = (to: AccountSave) => savePrivately(to, write);
 		makeChange({ account: this.#account, applyTo, save });
@@ -691,7 +798,7 @@ async function trySaving(to: AccountSave): Promise<SaveOutcome> {
 /** Saves private data, if the device is still the account's. */
 async function savePrivately(
 	{ account, owner, ownerFoundLater }: AccountSave,
-	write: (store: IDBObjectStore) => void
+	write: (store: IDBObjectStore) => unknown
 ): Promise<SaveOutcome> {
 	const expected = owner.account === account ? owner : ownerFoundLater;
 	if (!expected) return 'unknown';
@@ -706,6 +813,67 @@ function putUnlessOlder(store: IDBObjectStore, received: SetupRevision) {
 		const kept: SetupRevision | undefined = reading.result;
 		if (!kept || kept.revision <= received.revision) store.put(received, KEYS.lastWorkingSetup);
 	};
+}
+
+/** Checks in the same transaction as it writes, because another tab may have heard of a clear since. */
+function unlessCleared(
+	store: IDBObjectStore,
+	isCleared: (workoutsClearedAt?: string) => boolean,
+	put: () => void
+) {
+	const reading = store.get(KEYS.workoutsClearedAt);
+	reading.onsuccess = () => {
+		if (!isCleared(reading.result)) put();
+	};
+}
+
+/** Notes the clear, and deletes the private data from before it. */
+async function clearPrivately(store: IDBObjectStore, workoutsClearedAt: string) {
+	store.put(workoutsClearedAt, KEYS.workoutsClearedAt);
+	const entries = await readEntries(store);
+	const before = privateWorkouts(entries);
+	const after = privateWorkouts(entries);
+	removeCleared(after);
+	if (before.workout && !after.workout) store.delete(KEYS.workout);
+	for (const id of before.sessions.keys()) {
+		if (!after.sessions.has(id)) store.delete(KEYS.session(id));
+	}
+	for (const id of before.confirmedSets.keys()) {
+		if (!after.confirmedSets.has(id)) store.delete(KEYS.confirmedSet(id));
+	}
+}
+
+/** Drops an account's sets and changes that are still to be sent, wherever they're kept. */
+async function clearUnsent(account: string, isGone: (unsent: UnsentSet) => boolean) {
+	const isTheirsAndGone = (unsent: UnsentSet) => unsent.account === account && isGone(unsent);
+	// First, because what's here could otherwise be moved to the queue afterwards.
+	for (const unsent of localUnsentSets().filter(isTheirsAndGone)) {
+		localStorage.removeItem(localSetKey(account, unsent.id));
+	}
+	await removeClearedSets(isTheirsAndGone);
+}
+
+/** Takes what's from before the last clear out of these workouts. */
+function removeCleared(workouts: AccountWorkouts) {
+	const { workout, sessions, confirmedSets, waitingSets, workoutsClearedAt } = workouts;
+	if (workoutsClearedAt === undefined) return;
+	if (workout && isSessionCleared(workout.session, workoutsClearedAt)) delete workouts.workout;
+
+	for (const [id, confirmed] of confirmedSets) {
+		const session = sessions.get(confirmed.set.sessionId)?.session;
+		if (isConfirmedSetCleared(confirmed, session, workoutsClearedAt)) confirmedSets.delete(id);
+	}
+	for (const [id, unsent] of waitingSets) {
+		if (isUnsentSetCleared(unsent, workoutsClearedAt)) waitingSets.delete(id);
+	}
+	// An old workout that was added again is still needed if it has been changed here since.
+	const neededIds = new Set(
+		[...confirmedSets.values(), ...waitingSets.values()].map(({ set }) => set.sessionId)
+	);
+	for (const [id, { session }] of sessions) {
+		const isFromBefore = !isAfterClear(session.startedAt, workoutsClearedAt);
+		if (isFromBefore && !neededIds.has(id)) sessions.delete(id);
+	}
 }
 
 /**
@@ -738,6 +906,9 @@ function confirmedSet(
 	return { ...confirmed, ...(change && { edit: change }) };
 }
 
+const readWorkoutsClearedAt = async (account: string) =>
+	(await readPrivateEntry(account, KEYS.workoutsClearedAt)) as string | undefined;
+
 function queueUnsentSet(made: UnsentSet) {
 	const { id, account } = made;
 	makeChange({
@@ -747,7 +918,16 @@ function queueUnsentSet(made: UnsentSet) {
 		save: async () => {
 			// It may have been changed, or sent by another tab, since this was asked for.
 			const isStillWanted = () => localChangeId(account, id) === changeIdOf(made);
-			const kept = await keepUnsentSet(made, isStillWanted);
+			let kept = await keepUnsentSet(made, isStillWanted);
+			// Another tab may have heard of a clear meanwhile. This is asked after the set is kept, so either
+			// this or the other tab's clearing finds it.
+			const clearedAt = await readWorkoutsClearedAt(account);
+			if (kept && isUnsentSetCleared(kept, clearedAt)) {
+				await removeClearedSets(
+					(unsent) => unsent.id === id && isUnsentSetCleared(unsent, clearedAt)
+				);
+				kept = undefined;
+			}
 			if (isStillWanted()) localStorage.removeItem(localSetKey(account, id));
 			// Another tab may have started to send it, and then it's kept differently from what's here.
 			const inMemory = workoutsOf(account).waitingSets.get(id);
@@ -762,8 +942,10 @@ function queueUnsentSet(made: UnsentSet) {
  * A confirmed copy is newer than the same one that's waiting, because the page can close before the
  * waiting one is removed. But a set can be changed after it was confirmed.
  */
-function addUnsentSet({ confirmedSets, waitingSets }: AccountWorkouts, made: UnsentSet) {
+function addUnsentSet(workouts: AccountWorkouts, made: UnsentSet) {
+	const { confirmedSets, waitingSets, workoutsClearedAt } = workouts;
 	const { id } = made;
+	if (isUnsentSetCleared(made, workoutsClearedAt)) return;
 	const confirmed = confirmedSets.get(id);
 	const isNewSet = !made.edit && !made.removal;
 	if (confirmed && (isNewSet || changeIdOf(confirmed) === changeIdOf(made))) return;
@@ -813,12 +995,14 @@ async function readDevice() {
 	}
 	for (const unsent of unsentSets) addUnsentSet(workoutsOf(unsent.account), unsent);
 	for (const { account, applyTo } of pendingChanges) applyTo(workoutsOf(account));
+	for (const workouts of workoutsByAccount.values()) removeCleared(workouts);
 }
 
 function privateWorkouts(entries: Map<string, unknown>): AccountWorkouts {
 	const workouts = noWorkouts();
 	workouts.lastWorkingSetup = entries.get(KEYS.lastWorkingSetup) as SetupRevision | undefined;
 	workouts.workout = entries.get(KEYS.workout) as WorkoutInProgress | undefined;
+	workouts.workoutsClearedAt = entries.get(KEYS.workoutsClearedAt) as string | undefined;
 	const saved = entries.get(KEYS.savedData) as { format: number; data: SavedData } | undefined;
 	if (saved?.format === SAVED_DATA_FORMAT) workouts.savedData = saved.data;
 

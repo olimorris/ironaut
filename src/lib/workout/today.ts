@@ -155,7 +155,7 @@ function saveNewWorkout(
 	const session: WorkoutSession = {
 		id: crypto.randomUUID(),
 		date: localDate(now),
-		startedAt: now.toISOString(),
+		startedAt: storage.laterThanClear(now).toISOString(),
 		setupDay
 	};
 	storage.saveSession(session, { isConfirmed: false });
@@ -266,7 +266,7 @@ function chooseSetup(
 	const lastWorking = storage.readLastWorkingSetup();
 	// It can have stopped working since, such as when an update changes the setup format.
 	const stillWorks = lastWorking && validateWith(data.exercises, lastWorking.setup).ok;
-	// The server stores the default setup as everyone's revision 1 (docs/adr/0014).
+	// Everyone starts with the default setup as revision 1 (docs/adr/0014).
 	const setupInUse = stillWorks ? lastWorking : { revision: 1, setup: defaultSetup };
 	return { setupInUse, isReceivedSetupBroken: true };
 }

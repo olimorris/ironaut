@@ -2,8 +2,12 @@ import { json } from '@sveltejs/kit';
 import { readWorkoutSet } from '#lib/history/index.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import { badInput, readJson, signInFirst } from '#lib/server/equipment/requests.ts';
-import { addSet } from '#lib/server/history/index.ts';
-import { refuseIfLoggedByAnother, sendSessionFirst } from '#lib/server/history/replies.ts';
+import { receiveSet } from '#lib/server/history/from-device.ts';
+import {
+	refuseAsCleared,
+	refuseIfLoggedByAnother,
+	sendSessionFirst
+} from '#lib/server/history/replies.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -20,7 +24,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	const input = readWorkoutSet(body.value);
 	if ('problem' in input) return badInput(input.problem);
 
-	const result = addSet(getDb(), locals.user.id, input.value);
+	const result = receiveSet(getDb(), locals.user.id, input.value);
+	if ('clearedAt' in result) return refuseAsCleared(result.clearedAt, 'completedAt');
 	if ('missingSessionId' in result) return sendSessionFirst();
 	const reply = result.isRemoved ? { ...result.set, isRemoved: true } : result.set;
 	return json(reply, { status: result.isNew ? 201 : 200 });

@@ -229,7 +229,8 @@ export function findSession(db: Db, userId: number, id: string): WorkoutSession 
 	return row && toSession(row);
 }
 
-function findSet(db: Db, userId: number, id: string): StoredSet | undefined {
+/** Includes a set that was removed. */
+export function findSet(db: Db, userId: number, id: string): StoredSet | undefined {
 	const row = db
 		.select({ set: setColumns, isRemoved: workoutSets.isRemoved })
 		.from(workoutSets)
@@ -247,7 +248,8 @@ function insertSet(db: Db, userId: number, set: WorkoutSet) {
 const hasEditLog = (db: Db, userId: number, setId: string) =>
 	loggedVersions(db, userId, setId).length > 0;
 
-function hasEdit(db: Db, userId: number, { id, set }: SetEdit): boolean {
+/** Whether this edit has been sent before. */
+export function hasEdit(db: Db, userId: number, { id, set }: SetEdit): boolean {
 	const found = db
 		.select({ id: workoutSetVersions.id })
 		.from(workoutSetVersions)

@@ -35,11 +35,11 @@ const REASON = 'No sets of 66 kg today.';
 startApp([
 	[
 		'src/routes/api/v1/sets/+server.ts',
-		'	const result = addSet(',
+		'	const result = receiveSet(',
 		`	if (input.value.weightKg === ${REFUSED_WEIGHT}) {
 		return badInput({ field: 'weightKg', message: '${REASON}' });
 	}
-	const result = addSet(`
+	const result = receiveSet(`
 	]
 ]);
 

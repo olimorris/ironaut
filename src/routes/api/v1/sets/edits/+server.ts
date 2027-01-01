@@ -1,8 +1,13 @@
 import { json } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
 import { badInput, errorReply, readJson, signInFirst } from '#lib/server/equipment/requests.ts';
-import { editSet, readSetVersions } from '#lib/server/history/index.ts';
-import { refuseIfLoggedByAnother, sendSessionFirst } from '#lib/server/history/replies.ts';
+import { receiveEdit } from '#lib/server/history/from-device.ts';
+import { readSetVersions } from '#lib/server/history/index.ts';
+import {
+	refuseAsCleared,
+	refuseIfLoggedByAnother,
+	sendSessionFirst
+} from '#lib/server/history/replies.ts';
 import { readSetEdit } from '#lib/server/history/set-edit.ts';
 import type { RequestHandler } from './$types';
 
@@ -34,7 +39,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	const input = readSetEdit(body.value);
 	if ('problem' in input) return badInput(input.problem);
 
-	const result = editSet(getDb(), locals.user.id, input.value);
+	const result = receiveEdit(getDb(), locals.user.id, input.value);
+	if ('clearedAt' in result) return refuseAsCleared(result.clearedAt, 'editedAt');
 	if ('missingSessionId' in result) return sendSessionFirst();
 	const { set, isRemoved, isNew } = result;
 	return json({ set, isRemoved }, { status: isNew ? 201 : 200 });

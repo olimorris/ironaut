@@ -298,10 +298,21 @@ describe('access', () => {
 	});
 });
 
-describe('the code that approves, rejects and restores', () => {
+describe('the code that changes the setup in effect or deletes training data', () => {
 	const src = resolve(import.meta.dirname, '../../../..');
 	const decideFile = join(src, 'lib/server/setups/decide.ts');
 	const migrateFile = join(src, 'lib/server/setups/migrate-current.ts');
+	const clearFile = join(src, 'lib/server/training-data/clear.ts');
+	const clearingFiles = [
+		clearFile,
+		...globSync('lib/server/*/delete-all.ts', { cwd: src }).map((file) => join(src, file))
+	];
+
+	test('that deletes training data is found by this search', () => {
+		expect(clearingFiles).toHaveLength(5);
+		const reached = reachableFrom([clearFile]);
+		for (const file of clearingFiles) expect(reached).toContain(file);
+	});
 
 	/** The project's own files that a file imports. */
 	function importsOf(file: string): string[] {
@@ -341,6 +352,7 @@ describe('the code that approves, rejects and restores', () => {
 		expect(reached).not.toContain(decideFile);
 		// This one also puts setups into effect, but only when the app starts.
 		expect(reached).not.toContain(migrateFile);
+		for (const file of clearingFiles) expect(reached).not.toContain(file);
 	});
 
 	test('is never imported by any agents’ tool', () => {
@@ -352,5 +364,6 @@ describe('the code that approves, rejects and restores', () => {
 		const reached = reachableFrom(toolFiles);
 		expect(reached).not.toContain(decideFile);
 		expect(reached).not.toContain(migrateFile);
+		for (const file of clearingFiles) expect(reached).not.toContain(file);
 	});
 });

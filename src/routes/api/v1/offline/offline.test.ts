@@ -1,13 +1,14 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { OfflineDownload } from '#lib/offline/download.ts';
 import type { User } from '#lib/server/auth/accounts.ts';
-import { addAccount } from '#lib/server/auth/testing.ts';
+import { addAccount, signedInDevice } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { addEquipment } from '#lib/server/equipment/index.ts';
 import { createCustomExercise } from '#lib/server/exercises/index.ts';
 import { addSession, addSet } from '#lib/server/history/index.ts';
+import { clearTrainingData } from '#lib/server/training-data/clear.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import { fiveByFiveExampleSetup, type Setup } from '#lib/setup/index.ts';
 import { GET } from './+server.ts';
@@ -92,6 +93,15 @@ test('weights are in kg whatever unit the person sees', async () => {
 	expect(weightUnit).toBe('lb');
 	expect(history[0].sets[0].weightKg).toBe(102.5);
 	expect(equipment.find(({ name }) => name === 'anns-own')?.weights).toEqual({ listKg: [102.5] });
+});
+
+test('it says when the person last cleared their workouts', async () => {
+	expect((await download(ann)).workoutsClearedAt).toBeNull();
+	clearTrainingData(db, signedInDevice(db, ann).cookies, 'onlyWorkouts');
+
+	const { workoutsClearedAt } = await download(ann);
+	expect(Math.abs(Date.parse(workoutsClearedAt!) - Date.now())).toBeLessThan(10_000);
+	expect((await download(ben)).workoutsClearedAt).toBeNull();
 });
 
 test('a broken setup is sent as it is, with everything else', async () => {

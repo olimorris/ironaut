@@ -2,15 +2,22 @@ import type { Setup } from '../schema';
 import { changedCopy, findWorkout, moveItem } from './copy';
 
 /**
- * Adds an empty workout, last in the rotation. `usedWorkoutKeys` are the keys in the person's
- * history, which a new workout must never take, or it would be shown that history.
+ * Adds an empty workout, last in the rotation. Its key is never one from `usedWorkoutKeys`, the keys
+ * in the person's history, or it would be shown that history. Nor is it one from `openedSetup`, the
+ * setup as it was before any edits: a workout removed since then may still get history before the
+ * save, and the server would take a new workout with its key for the old one.
  */
 export function addWorkout(
 	setup: Setup,
 	name: string,
+	openedSetup: Setup,
 	usedWorkoutKeys: ReadonlySet<string>
 ): { setup: Setup; workoutKey: string } {
-	const takenKeys = new Set([...Object.keys(setup.programme.days), ...usedWorkoutKeys]);
+	const takenKeys = new Set([
+		...Object.keys(setup.programme.days),
+		...Object.keys(openedSetup.programme.days),
+		...usedWorkoutKeys
+	]);
 	const workoutKey = unusedKey(name, takenKeys);
 	const added = changedCopy(setup, ({ programme }) => {
 		programme.days[workoutKey] = { name, exercises: [] };

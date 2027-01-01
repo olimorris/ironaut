@@ -41,7 +41,7 @@ describe('workouts', () => {
 	test('adding puts an empty workout last in the rotation', () => {
 		const setup = fiveByFiveSetup();
 
-		const added = edit(setup, (opened) => addWorkout(opened, 'Arm Day', noHistory));
+		const added = edit(setup, (opened) => addWorkout(opened, 'Arm Day', opened, noHistory));
 
 		expect(added.workoutKey).toBe('arm-day');
 		expect(added.setup).toEqual(
@@ -62,10 +62,23 @@ describe('workouts', () => {
 		['only digits', '2', [], 'workout-2'],
 		['a name every object has', 'Constructor', [], 'constructor']
 	])('a new key copes with %s', (_, name, history, key) => {
-		const added = addWorkout(fiveByFiveSetup(), name, new Set(history));
+		const setup = fiveByFiveSetup();
+
+		const added = addWorkout(setup, name, setup, new Set(history));
 
 		expect(added.workoutKey).toBe(key);
 		expect(added.setup.programme.days[key].name).toBe(name);
+	});
+
+	test('a new workout never takes the key of one removed in the same edit', () => {
+		const opened = structuredClone(defaultSetup);
+		const removed = removeWorkout(opened, 'push');
+		if (!('setup' in removed)) throw new Error(removed.problem);
+
+		const added = addWorkout(removed.setup, 'Push', opened, noHistory);
+
+		expect(added.workoutKey).toBe('push-2');
+		expect(added.setup.programme.days).not.toHaveProperty('push');
 	});
 
 	test('renaming changes only the name', () => {
@@ -148,7 +161,7 @@ describe('exercises', () => {
 	test('a new workout can be filled, even after every exercise is removed', () => {
 		const opened = heavyDutySetup();
 		const emptied = removeExercise(opened, 'push', 0);
-		const { setup, workoutKey } = addWorkout(emptied, 'Pull', noHistory);
+		const { setup, workoutKey } = addWorkout(emptied, 'Pull', opened, noHistory);
 
 		const refilled = addExercise(
 			addExercise(setup, workoutKey, 'deadlift', opened),

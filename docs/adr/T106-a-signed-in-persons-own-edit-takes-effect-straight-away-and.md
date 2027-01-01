@@ -26,6 +26,7 @@ This replaces one part of 0014: approving and restoring are no longer the only w
 
 - A workout's key never changes. Renaming changes only its name
 - A new workout never takes a key that's in the person's history. The server checks this when saving, whatever the browser sent
+- Nor does it take the key of a workout removed in the same edit. Only the editing code can prevent that, because to the server it looks like the old workout, changed
 
 ## Alternatives rejected
 

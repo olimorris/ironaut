@@ -151,7 +151,12 @@ describe('workout keys', () => {
 	test('refuses a new key that history uses, even if it arrived after opening', () => {
 		const opened = readSetupToEdit(db, annId);
 		if (!('setup' in opened)) throw new Error('The setup could not be opened');
-		const { setup, workoutKey } = addWorkout(opened.setup, 'Arms', opened.usedWorkoutKeys);
+		const { setup, workoutKey } = addWorkout(
+			opened.setup,
+			'Arms',
+			opened.setup,
+			opened.usedWorkoutKeys
+		);
 		setup.programme.days[workoutKey].exercises = setup.programme.days.push.exercises;
 		train(annId, workoutKey);
 

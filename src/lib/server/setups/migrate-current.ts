@@ -1,5 +1,6 @@
 // Migrates people's setups after an upgrade. It's for when the app starts, not for requests: it's the
-// one way a setup changes without its person approving it. See the ADR on setup format changes.
+// one way a setup changes without its person making or approving the change. See the ADR on setup
+// format changes.
 
 import type { SetupError } from '../../setup/index.ts';
 import type { Db } from '../db/index.ts';

@@ -1,26 +1,9 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { isRedirect } from '@sveltejs/kit';
+import { getTableName, is } from 'drizzle-orm';
+import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../db/index.ts';
-import {
-	authenticators,
-	connections,
-	connectionTokens,
-	customExercises,
-	equipment,
-	installation,
-	invites,
-	knownDevices,
-	pendingSignIns,
-	recoveryCodes,
-	sessions,
-	setupProposals,
-	setupRevisions,
-	signInLimits,
-	users,
-	workoutSessions,
-	workoutSets,
-	workoutSetVersions
-} from '../db/schema.ts';
+import * as schema from '../db/schema.ts';
 import { createAccount, type User } from './accounts.ts';
 import { finishSignIn } from './sign-in.ts';
 
@@ -94,26 +77,8 @@ export function signedInDevice(db: Db, user: User) {
 	return device;
 }
 
-const tables = [
-	installation,
-	users,
-	sessions,
-	knownDevices,
-	authenticators,
-	recoveryCodes,
-	pendingSignIns,
-	signInLimits,
-	invites,
-	connections,
-	connectionTokens,
-	customExercises,
-	equipment,
-	setupRevisions,
-	setupProposals,
-	workoutSessions,
-	workoutSets,
-	workoutSetVersions
-];
+const tables = Object.values(schema).filter((value) => is(value, SQLiteTable));
 
-/** Every row in the database, to show what a change left alone. */
-export const everyRow = (db: Db) => tables.map((table) => db.select().from(table).all());
+/** Every row in the database, under the name of its table, to show what a change left alone. */
+export const everyRow = (db: Db): Record<string, unknown[]> =>
+	Object.fromEntries(tables.map((table) => [getTableName(table), db.select().from(table).all()]));

@@ -6,7 +6,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { weightsOf } from '#lib/equipment/index.ts';
 import type { WorkoutSet } from '#lib/history/index.ts';
-import { ACCOUNT_HEADER } from '#lib/offline/format.ts';
+import { ACCOUNT_HEADER, NOBODY } from '#lib/offline/format.ts';
+import { readOwner, readPrivateData, updateOwner } from '#lib/offline/store.ts';
 import type { User } from '#lib/server/auth/accounts.ts';
 import { addAccount } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
@@ -1682,6 +1683,27 @@ describe('the offer to save a finished workout', () => {
 
 		storage().removeOffer(id!);
 		await reopenApp();
+		expect(storage().readOffers()).toEqual([]);
+	});
+
+	test.each([
+		['the person signs out', async () => NOBODY],
+		['someone else signs in', async () => String((await addAccount(db, 'Ben')).id)]
+	])('is removed from the device when %s', async (_, nextAccount) => {
+		const workout = await startUnplanned();
+		workout.addExercise(BENCH);
+		workout.typeStartingWeight(workout.exercises[0].key, '60');
+		workout.giveStartingWeight(workout.exercises[0].key);
+		markDone(workout, workout.exercises[0].sets.at(-1)!.id);
+		workout.finish();
+		await reopenApp();
+		expect(storage().readOffers()).toHaveLength(1);
+
+		// As the service worker does, once a reply says who's signed in.
+		await updateOwner(await nextAccount(), await readOwner());
+		await reopenApp();
+
+		expect((await readPrivateData()).entries).toEqual(new Map());
 		expect(storage().readOffers()).toEqual([]);
 	});
 

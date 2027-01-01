@@ -63,10 +63,19 @@ function workout({ setup = defaultSetup, day = 'push' }: { setup?: Setup; day?: 
 		/** As `OpenWorkout` does it: ticked sets stay with the old exercise. */
 		swap(index: number, exercise: string): PlannedExercise {
 			const replaced = exercises[index];
+			const { position } = replaced;
+			const alreadyThere = exercises.find(
+				(other) => other.position === position && other.exercise === exercise
+			);
 			const isTicked = ({ id }: PlannedSet) => saved.some((set) => set.id === id);
 			const done = replaced.sets.filter(isTicked);
 			const added = { ...replaced, exercise, sets: replaced.sets.filter((set) => !isTicked(set)) };
 			const kept = done.length > 0 ? [{ ...replaced, sets: done }] : [];
+			if (alreadyThere) {
+				alreadyThere.sets.push(...added.sets);
+				exercises.splice(index, 1, ...kept);
+				return alreadyThere;
+			}
 			exercises.splice(index, 1, ...kept, added);
 			return added;
 		},
@@ -224,6 +233,29 @@ describe('an update', () => {
 		done.swap(0, MACHINE_PRESS);
 
 		expect(done.finish()).toBeUndefined();
+	});
+
+	test('keeps the original after swapping back to it and finishing on it', () => {
+		const done = workout();
+		done.tickWorking(done.exercises[0], 1);
+		done.tickWorking(done.swap(0, MACHINE_PRESS), 1);
+		done.tickWorking(done.swap(1, BENCH));
+		expect(done.finish()).toBeUndefined();
+
+		done.tickWorking(done.add(CURL), 2);
+		const offer = done.finish()!;
+
+		expect(describeChanges(offer)).toEqual([`Add ${CURL_NAME}, 2 sets`]);
+		expect(updated(offer).exercises.slice(0, -1)).toEqual(push.exercises);
+	});
+
+	test('is still a swap after swapping back with nothing more ticked', () => {
+		const done = workout();
+		done.tickWorking(done.exercises[0], 1);
+		done.tickWorking(done.swap(0, MACHINE_PRESS), 1);
+		done.swap(1, BENCH);
+
+		expect(changesOf(done.finish())).toEqual([`Swap ${BENCH_NAME} for Machine Chest Press`]);
 	});
 
 	test('tells two of the same exercise apart by their places', () => {

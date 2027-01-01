@@ -26,7 +26,6 @@
 
 	let detail = $derived.by(() => {
 		if (panel.kind === 'equipment') return `For ${exercise?.name}.`;
-		if (panel.kind === 'swap' || panel.kind === 'add') return 'For this workout only.';
 		if (panel.kind !== 'finish') return undefined;
 		const count = workout.untickedCount;
 		const left = count === 1 ? "1 set isn't ticked." : `${count} sets aren't ticked.`;

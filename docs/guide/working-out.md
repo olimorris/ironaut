@@ -141,7 +141,7 @@ After a workout on the one-page screen, Ironaut may offer to save it to your set
 - A different number of working sets, including those to failure. Making a warm-up a working set, or the reverse, changes it
 - An added exercise, a swapped-in exercise or an extra set, once you tick a working set of it
 
-Sets you left unticked don't count as removed. Changed weights, reps or equipment, and extra warm-ups, never count. A swapped-in exercise keeps the rep range, rules, warm-up, rest time and superset of the one it replaced, but not its note.
+Sets you left unticked don't count as removed. Changed weights, reps or equipment, and extra warm-ups, never count. A swapped-in exercise keeps the rep range, rules, warm-up, rest time and superset of the one it replaced, but not its note. If you swap back and finish on the original, it isn't a swap.
 
 A save is an edit of your setup, so you can press **Undo** on the message that shows. If a change is waiting for you on Setup, Ironaut warns you that you can't accept it after you save.
 

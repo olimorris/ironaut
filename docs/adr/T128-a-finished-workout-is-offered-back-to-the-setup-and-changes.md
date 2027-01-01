@@ -22,7 +22,7 @@ A workout on the one-page screen can be started empty, and its exercises and set
 - Only working sets count, including those to failure. Warm-ups, weights, reps, equipment and set type alone never do
 - Leaving something unticked isn't a removal. Only removing it is
 - An added exercise, a swapped-in one or an extra set counts only with a ticked working set. The new number of sets is the number listed if that's below the setup's, or else the larger of the setup's number and the number ticked. One that comes to no sets is removed
-- A swap part way through an exercise is a swap, and the sets of both count together
+- A swap part way through an exercise is a swap, and the sets of both count together. The exercise ticked last in that place is the one saved, so swapping back and finishing on the original isn't a swap
 - A swap keeps the entry's rep range, rules, warm-up, rest and superset, but not its note. An added exercise takes `findProgrammed`'s entry without a superset label. The others keep their entries, except that a superset left in pieces is tidied, and the offer says so
 
 **Order**

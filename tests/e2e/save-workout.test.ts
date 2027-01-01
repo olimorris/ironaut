@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { defaultSetup } from '#lib/setup/built-in/default.ts';
 import type { Setup, SetupExport } from '#lib/setup/index.ts';
@@ -82,6 +83,21 @@ async function importSetup(setup: Setup) {
 	const file: SetupExport = { format: 'ironaut-export/1', setup, exercises: [] };
 	writeFileSync(path, JSON.stringify(file));
 	await person.importSetup(path);
+}
+
+/** Puts it in the database, because the server refuses a setup that it can't read. */
+function storeUnreadableSetup(revision: number) {
+	const database = new Database(server.databasePath);
+	try {
+		database
+			.prepare(
+				`insert into setup_revisions (user_id, revision, setup, created_at)
+				select user_id, ?, ?, created_at from setup_revisions where revision = ?`
+			)
+			.run(revision, JSON.stringify({ ...defaultSetup, schema: 'ironaut/99' }), revision - 1);
+	} finally {
+		database.close();
+	}
 }
 
 test('an empty workout done offline is saved as a new workout once online', async () => {
@@ -228,6 +244,53 @@ describe('before saving', () => {
 		await person.tapButton('Dismiss');
 		await person.sees('Next workout');
 		expect((await readDays()).push.exercises).toEqual(push.exercises);
+	});
+
+	test('a setup changed while the offer is open is not overwritten, and trying again works', async () => {
+		await startPush();
+		await addCurl();
+		await finishWithSetsLeft();
+		await person.sees('Update Push?');
+		await vi.waitFor(async () => expect(await person.canPress('Update workout')).toBe(true));
+
+		const changed = (await person.readCurrentSetup()).setup;
+		changed.programme.days.pull.name = 'Back';
+		await person.inAnotherTab(async () => {
+			await importSetup(changed);
+			await person.acceptProposal();
+			await importSetup({ ...changed, name: 'Proposed' });
+		});
+		expect(await person.readScreen()).not.toContain('A change is waiting for you on Setup');
+
+		await person.tapButton('Update workout');
+		await person.sees('Not saved, because your setup had changed.');
+		// Only the latest setup has this.
+		await person.sees('A change is waiting for you on Setup');
+		const { revision, setup } = await person.readCurrentSetup();
+		expect(revision).toBe(3);
+		expect(setup.programme.days.push).toEqual(push);
+
+		await person.tapButton('Update workout');
+		await person.sees('Saved Push');
+		expect((await person.readCurrentSetup()).revision).toBe(4);
+		const days = await readDays();
+		expect(days.pull.name).toBe('Back');
+		expect(days.push.exercises.at(-1)).toMatchObject({ exercise: 'barbell-curl', sets: 1 });
+	});
+
+	test("a setup in a format that can't be read can't be saved to, and the offer is kept", async () => {
+		await startPush();
+		await addCurl();
+		storeUnreadableSetup(3);
+
+		await finishWithSetsLeft();
+
+		await person.sees("this version of Ironaut can't read its format");
+		expect(await person.canPress('Update workout')).toBe(false);
+		await person.open('/workouts');
+		await person.tapLink('Update Push');
+		await person.sees(`Add ${CURL}, 1 set`);
+		await person.sees("this version of Ironaut can't read its format");
 	});
 
 	test('a waiting proposal is warned about', async () => {

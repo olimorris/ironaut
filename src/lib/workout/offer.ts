@@ -116,13 +116,14 @@ function updatedExercises({ day, exercises }: WorkoutOffer): UpdatedExercise[] {
 		// A workout can't have an exercise with no working sets.
 		if (sets === 0) return [];
 
-		const swappedIn = atPlace
-			.filter((done) => done.exercise !== before.exercise && done.tickedSets > 0)
+		// It can be the original, if the person swapped back to it.
+		const lastDone = atPlace
+			.filter((done) => done.tickedSets > 0)
 			.sort((a, b) => a.lastDoneAt!.localeCompare(b.lastDoneAt!))
 			.at(-1);
 		const shownAs =
-			swappedIn ?? atPlace.find((done) => done.exercise === before.exercise) ?? atPlace[0];
-		const exercise = swappedIn?.exercise ?? before.exercise;
+			lastDone ?? atPlace.find((done) => done.exercise === before.exercise) ?? atPlace[0];
+		const exercise = lastDone?.exercise ?? before.exercise;
 		return [{ position, exercise, sets, before, order: exercises.indexOf(shownAs) }];
 	});
 	const added = exercises.flatMap(({ position, exercise, tickedSets }, order) =>

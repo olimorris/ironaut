@@ -211,7 +211,7 @@ export class Person {
 		return this.page.touchscreen.tap(x, y);
 	}
 
-	/** Waits until the line about unsent sets says this, or says nothing if it's empty. */
+	/** Waits until the line about unsent sets says this. */
 	async seesUnsentLine(text: string) {
 		await this.page.waitForFunction(
 			(text) =>
@@ -220,6 +220,20 @@ export class Person {
 				),
 			{ timeout: WAIT.timeout },
 			text
+		);
+	}
+
+	/**
+	 * Waits until nothing says that sets aren't sent. It looks for the words, because steppers and the
+	 * timer have a status of their own that's often empty.
+	 */
+	async seesUnsentLineGo() {
+		await this.page.waitForFunction(
+			() =>
+				[...document.querySelectorAll('main [role="status"]')].every(
+					(status) => !status.textContent.includes('not sent yet')
+				),
+			{ timeout: WAIT.timeout }
 		);
 	}
 

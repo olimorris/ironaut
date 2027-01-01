@@ -75,7 +75,7 @@ describe.each([
 		const point = await person.pickTapPoint('Use this weight');
 
 		release();
-		await person.seesUnsentLine('');
+		await person.seesUnsentLineGo();
 		await person.tapPoint(point);
 
 		try {
@@ -96,7 +96,7 @@ describe.each([
 		const place = await person.readFirstStepperPlace();
 
 		release();
-		await person.seesUnsentLine('');
+		await person.seesUnsentLineGo();
 
 		try {
 			expect(await person.readFirstStepperPlace()).toEqual(place);
@@ -126,7 +126,7 @@ describe.each([
 			expect(await person.isUncovered(ONE_UNSENT)).toBe(true);
 
 			release();
-			await person.seesUnsentLine('');
+			await person.seesUnsentLineGo();
 			await discardWorkout();
 		});
 	});

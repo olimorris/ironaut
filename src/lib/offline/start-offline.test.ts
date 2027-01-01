@@ -13,6 +13,7 @@ import {
 	pressNamed,
 	reopen,
 	see,
+	seeGone,
 	setsOnServer,
 	signIn,
 	signOut,
@@ -139,6 +140,45 @@ test('a device with nothing downloaded says that it needs a connection once', as
 	expect(await text()).not.toContain('Start ');
 	await reopen('/workout');
 	await see('Ironaut needs a connection once before you can do a workout on this device.');
+	await reopen('/workouts');
+	await see('Ironaut needs a connection once before it can show your workouts on this device.');
+	expect(await heading()).toBe('Workouts');
+	expect(await text()).toContain('Try again');
+});
+
+/** The words of every card, then of the preview of each one. */
+async function readWorkouts() {
+	await see('Not done yet');
+	const read = [await page.$eval('ul.workouts', (list) => (list as HTMLElement).innerText)];
+	for (const name of ['Push', 'Pull', 'Legs']) {
+		await press(`ul.workouts li button ::-p-text(${name})`);
+		await see(`Start ${name}`);
+		read.push(await page.$eval('dialog[open]', (panel) => (panel as HTMLElement).innerText));
+		await pressNamed('Close');
+		await seeGone(`Start ${name}`);
+	}
+	return read;
+}
+
+test('Workouts opens offline as it was online, and starts a workout that is not next', async () => {
+	await use();
+	await press('nav a[href="/workouts"]');
+	const online = await readWorkouts();
+
+	await site.set('stopped');
+	await reopen('/workouts');
+	await see("There's no connection.");
+	expect(await heading()).toBe('Workouts');
+	expect(await readWorkouts()).toEqual(online);
+
+	// And from the navigation.
+	await press('nav a[href="/"]');
+	await see('Do another day');
+	await press('nav a[href="/workouts"]');
+	await press('ul.workouts li button ::-p-text(Legs)');
+	await pressNamed('Start Legs');
+	await see('Starting weight');
+	expect(await heading()).toBe('Barbell Squat');
 });
 
 test("Ann's saved data is replaced by Bob's, and hers that arrives late isn't kept", async () => {

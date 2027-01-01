@@ -133,6 +133,15 @@ describe('what is kept', () => {
 		expect(needed).toHaveLength(31);
 	});
 
+	test('the last session of each day stays, however long ago it was', () => {
+		const legs = [0, 1].map((number) => session(number, [{ weightKg: 60 + number }], 'legs'));
+		const recent = Array.from({ length: 300 }, (_, index) => changing(index + 2));
+
+		const needed = neededHistory([...legs, ...recent], 3);
+
+		expect(needed.filter(({ setupDay }) => setupDay === 'legs')).toEqual([legs[1]]);
+	});
+
 	test('a rotation longer than usual is covered', () => {
 		const history = Array.from({ length: 300 }, (_, index) => changing(index));
 		expect(neededHistory(history, 50)).toHaveLength(50);

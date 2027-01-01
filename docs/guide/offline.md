@@ -7,6 +7,7 @@ Open Ironaut once on each device while you're online and signed in, so that it c
 ## What works offline
 
 - Starting your next workout, or another day
+- Looking through your workouts and previewing them in **Workouts**
 - Logging sets, with targets, warm-ups and timers
 - **Undo**, **Swap**, **Equipment** and **Finish**
 - Looking through recent workouts in **History**, and editing or removing their sets. The device saves at least your last 30, and older ones need a connection

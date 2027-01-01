@@ -1,5 +1,5 @@
-<!-- Shown in place of a page that can't be loaded: Today, the workout in progress, History, or what needs a
-	connection. -->
+<!-- Shown in place of a page that can't be loaded: Today, Workouts, the workout in progress, History, or
+	what needs a connection. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -17,6 +17,7 @@
 	import { offlineMessage } from './needs-connection.ts';
 	import OfflineToday from './OfflineToday.svelte';
 	import OfflineWorkout from './OfflineWorkout.svelte';
+	import OfflineWorkouts from './OfflineWorkouts.svelte';
 
 	let path = $derived(page.url.pathname);
 	let { title, message } = $derived(offlineMessage(path));
@@ -41,10 +42,20 @@
 	});
 	let isWorkoutOpen = $derived(workoutToOpen !== null && typeof workoutToOpen === 'object');
 
+	/** Where to show Workouts from. Null if nothing has been downloaded. */
+	let workoutsStorage = $derived.by(() => {
+		void timesLookedAgain;
+		if (path !== '/workouts') return null;
+		const account = accountToShowOffline();
+		if (account === null) return null;
+		const storage = new WorkoutStorage(account);
+		return storage.readSavedData() ? storage : null;
+	});
+
 	// The page can open before slow storage has been read.
 	onMount(() =>
 		onWorkoutStorageChange(() => {
-			if (!isWorkoutOpen) timesLookedAgain++;
+			if (!isWorkoutOpen && !workoutsStorage) timesLookedAgain++;
 		})
 	);
 </script>
@@ -70,6 +81,8 @@
 
 {#if path === '/'}
 	<OfflineToday />
+{:else if workoutsStorage}
+	<OfflineWorkouts storage={workoutsStorage} />
 {:else if path === '/history'}
 	<HistoryScreen>
 		<SavedHistoryList

@@ -24,6 +24,15 @@ To train a different day, press **Start** beside it under **Do another day**. Th
 
 If you leave a workout part way, **Continue workout** on Today takes you back. The workout in progress is only on that device, so you can't carry it on from another one. It keeps the setup it started with, even if you change your setup meanwhile.
 
+## Pick a workout
+
+**Workouts** shows every workout in your setup. Each card has its name, its first exercises and when you last did it. The one marked **Next workout** is the one Today suggests.
+
+1. Press a card to preview it. Each exercise has its number of sets, rep range, main muscles and next target, or **Needs a starting weight**
+2. Press the start button, such as **Start Legs**
+
+While a workout is in progress, you can still preview the others, but you can't start one. Press **Continue workout** instead.
+
 ## Reading targets
 
 A target such as **60 kg x 8** means 8 full reps at 60 kg. The message with it says to finish with a rep or two still in you. Every set of the exercise has the same target, although **Weight** starts at what you used for the set before.

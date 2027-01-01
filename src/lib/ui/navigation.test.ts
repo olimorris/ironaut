@@ -36,9 +36,9 @@ test.each(places)('the %s has every link of the one list, in its order', (place)
 test('only pages that exist are listed', () => {
 	expect(navLinks.map(({ label }) => label)).toEqual([
 		'Today',
+		'Workouts',
 		'History',
 		'Exercises',
-		'Setup',
 		'Settings'
 	]);
 });
@@ -68,13 +68,13 @@ describe('the frame', () => {
 		expect(count(frame())).toBe(3);
 	});
 
-	test('marks Setup in all three navigations while a change is waiting', () => {
+	test('marks Workouts in all three navigations while a change is waiting', () => {
 		const marked = (hasWaitingProposal: boolean) =>
 			linksIn(render(Layout, { props: { children, data: { hasWaitingProposal } } }).body)
 				.map(({ name }) => name)
 				.filter((name) => name.includes('a change is waiting'));
 
-		expect(marked(true)).toEqual(Array(3).fill('Setup (a change is waiting)'));
+		expect(marked(true)).toEqual(Array(3).fill('Workouts (a change is waiting)'));
 		expect(marked(false)).toEqual([]);
 	});
 

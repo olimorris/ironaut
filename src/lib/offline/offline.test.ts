@@ -86,7 +86,6 @@ test('every other page is named, says it needs a connection, and can be tried ag
 	for (const [path, title] of [
 		['/history', 'History'],
 		['/exercises', 'Exercises'],
-		['/setups', 'Setup'],
 		['/settings', 'Settings']
 	]) {
 		await press(`nav a[href="${path}"]`);

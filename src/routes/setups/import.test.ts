@@ -6,6 +6,7 @@ import { addAccount, Device } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { customExercises, setupProposals } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
+import { updateCustomExercise } from '#lib/server/exercises/index.ts';
 import { defaultSetup } from '#lib/setup/index.ts';
 import { POST } from '../api/v1/setups/import/+server.ts';
 import { actions, load } from './+page.server.ts';
@@ -91,6 +92,21 @@ test("shows everything from the file as text, never as HTML, before and after it
 	}
 	// The cue's message is drawn in the preview of the workout screen.
 	expect(waiting).toContain('&lt;iframe');
+});
+
+test('says before accepting that a renamed exercise would be swapped', async () => {
+	const file = hostileFile();
+	const [exercise] = JSON.parse(file).exercises;
+	db.insert(customExercises)
+		.values({ ...exercise, userId, requestId: 'own' })
+		.run();
+	await expect(upload(chosenFile(file))).rejects.toMatchObject({ status: 303 });
+	updateCustomExercise(db, userId, exercise.id, { name: 'Renamed' });
+
+	const body = await renderPage();
+
+	expect(body).toContain('in place of your exercise "Renamed"');
+	expect(body).not.toContain('Nothing would change');
 });
 
 test.each([

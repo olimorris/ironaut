@@ -1,3 +1,4 @@
+import { isSameWeight } from '../../rules/available-weights.ts';
 import type { Target } from '../../rules/index.ts';
 import { fillMessage, type WeightUnit } from '../../voice/index.ts';
 import type { PlannedTarget, ReplayedOutcome, ReplayInput, SessionExercise } from './replay.ts';
@@ -75,17 +76,20 @@ function differenceText(
 function numbersText(active: Target, proposed: Target, unit: WeightUnit): string[] {
 	const activeWeight = weightText(active.weightKg, unit);
 	const proposedWeight = weightText(proposed.weightKg, unit);
+	const sameWeight = isSameShownWeight(active.weightKg, proposed.weightKg, unit);
 	if (active.aimReps === proposed.aimReps) {
-		return activeWeight === proposedWeight
-			? []
-			: [`set ${proposedWeight} instead of ${activeWeight}`];
+		return sameWeight ? [] : [`set ${proposedWeight} instead of ${activeWeight}`];
 	}
-	if (activeWeight === proposedWeight) {
+	if (sameWeight) {
 		const reps = `${countOf(proposed.aimReps, 'rep')} instead of ${active.aimReps}`;
 		return [`aimed for ${reps} at ${proposedWeight}`];
 	}
 	return [`set ${targetText(proposed, unit)} instead of ${targetText(active, unit)}`];
 }
+
+/** Also true of weights that differ but read the same, because a person can't tell them apart. */
+export const isSameShownWeight = (firstKg: number, secondKg: number, unit: WeightUnit) =>
+	isSameWeight(firstKg, secondKg) || weightText(firstKg, unit) === weightText(secondKg, unit);
 
 const targetText = ({ weightKg, aimReps }: Target, unit: WeightUnit) =>
 	`${weightText(weightKg, unit)} for ${countOf(aimReps, 'rep')}`;

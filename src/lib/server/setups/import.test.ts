@@ -234,6 +234,47 @@ describe('an exercise ID that is already in use', () => {
 		).toEqual(['Kneeling Pulldown', 'Renamed']);
 		expect(pullExercise(currentSetup())).not.toBe(FILE_ID);
 	});
+
+	const SWAP =
+		'Uses a new exercise, "Kneeling Pulldown", in place of your exercise "Renamed", which you keep but the new setup doesn\'t use';
+	const rename = () => updateCustomExercise(db, annId, FILE_ID, { name: 'Renamed' });
+	const changesOf = (id: number) => readProposal(db, annId, id)!.changes;
+
+	test('says that approving swaps a renamed exercise, even if nothing else changes', () => {
+		addOwnExercise(annId);
+		db.insert(setupRevisions)
+			.values({ userId: annId, revision: 1, setup: setupUsing(FILE_ID) })
+			.run();
+		const { id } = imported();
+		expect(changesOf(id)).toEqual([]);
+
+		rename();
+
+		expect(changesOf(id)).toEqual([SWAP]);
+	});
+
+	test('says nothing of a swap once the proposal is out of date or decided', () => {
+		addOwnExercise(annId);
+		const approved = imported().id;
+		const outOfDate = imported().id;
+		const rejected = imported().id;
+		rename();
+		expect(changesOf(rejected)).toContain(SWAP);
+
+		rejectProposal(db, ann.cookies, rejected);
+		approveProposal(db, ann.cookies, approved);
+
+		for (const id of [approved, outOfDate, rejected]) {
+			expect(changesOf(id)).not.toContain(SWAP);
+		}
+	});
+
+	test("says nothing of a swap when the ID is someone else's", async () => {
+		const { id } = imported();
+		addOwnExercise((await signedIn('Bob')).id, { name: 'Renamed' });
+
+		expect(changesOf(id).join()).not.toContain('in place of');
+	});
 });
 
 test('a setup exported from one account matches after importing into another', async () => {

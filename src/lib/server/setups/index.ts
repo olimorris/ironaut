@@ -5,7 +5,13 @@
 
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { defaultSetup } from '../../setup/built-in/default.ts';
-import { currentFormat, validateSetup, type Setup, type SetupError } from '../../setup/index.ts';
+import {
+	currentFormat,
+	validateSetup,
+	type Setup,
+	type SetupError,
+	type SetupValidation
+} from '../../setup/index.ts';
 import type { Db } from '../db/index.ts';
 import { setupProposals, setupRevisions } from '../db/schema.ts';
 import { importedExercisesToAdd, type ImportedExercise } from '../exercises/imported.ts';
@@ -193,15 +199,37 @@ export function readProposal(db: Db, userId: number, id: number): Proposal | und
 	const { importedExercises, ...stored } = proposal;
 	const imported = importedExercises ?? [];
 	const base = readRevision(db, userId, stored.baseRevision)!;
+	const outOfDate = isOutOfDate(
+		{ ...stored, format: stored.setup.schema },
+		currentRevision(db, userId)
+	);
+	const exercisesToAdd =
+		stored.status === 'waiting' ? importedExercisesToAdd(db, userId, imported) : [];
 	return {
 		...stored,
-		isOutOfDate: isOutOfDate(
-			{ ...stored, format: stored.setup.schema },
-			currentRevision(db, userId)
-		),
-		changes: describeStoredChanges(db, userId, base.setup, stored.setup, imported),
-		exercisesToAdd: stored.status === 'waiting' ? importedExercisesToAdd(db, userId, imported) : []
+		isOutOfDate: outOfDate,
+		changes: [
+			...describeStoredChanges(db, userId, base.setup, stored.setup, imported),
+			// One that's out of date can't be approved, so it would swap nothing.
+			...(outOfDate ? [] : describeSwaps(db, userId, exercisesToAdd))
+		],
+		exercisesToAdd
 	};
+}
+
+/**
+ * An exercise to add can have the ID of one of the person's own, such as one they renamed after
+ * importing. Approving then gives the imported one a new ID (ADR 0029), which the new setup uses.
+ */
+function describeSwaps(db: Db, userId: number, toAdd: readonly ImportedExercise[]): string[] {
+	const ownNames = userExerciseNames(db, userId);
+	return toAdd.flatMap(({ id, name }) => {
+		const ownName = ownNames.get(id);
+		if (ownName === undefined) return [];
+		return [
+			`Uses a new exercise, ${JSON.stringify(name)}, in place of your exercise ${JSON.stringify(ownName)}, which you keep but the new setup doesn't use`
+		];
+	});
 }
 
 /** `describeChanges` only reads the current format, so this migrates older setups first. */
@@ -215,17 +243,26 @@ function describeStoredChanges(
 	const migratedBefore = toCurrentFormat(db, userId, before);
 	const importedIds = imported.map(({ id }) => id);
 	const migratedAfter = toCurrentFormat(db, userId, after, importedIds);
-	if (!migratedBefore.ok || !migratedAfter.ok) {
-		return [
-			"Replaces the whole setup. The changes can't be listed, because one of the two setups is in a format that this version of Ironaut can't migrate"
-		];
-	}
 	// The imported names come last: until it's approved, the setup means those by their IDs.
 	const names = new Map([
 		...userExerciseNames(db, userId),
 		...imported.map(({ id, name }) => [id, name] as const)
 	]);
-	return describeChanges(migratedBefore.setup, migratedAfter.setup, names);
+	return describeIfReadable(migratedBefore, migratedAfter, names);
+}
+
+/** What changed between two setups, or one sentence saying why that can't be listed. */
+export function describeIfReadable(
+	before: SetupValidation,
+	after: SetupValidation,
+	exerciseNames: ReadonlyMap<string, string>
+): string[] {
+	if (!before.ok || !after.ok) {
+		return [
+			"Replaces the whole setup. The changes can't be listed, because one of the two setups is in a format that this version of Ironaut can't migrate"
+		];
+	}
+	return describeChanges(before.setup, after.setup, exerciseNames);
 }
 
 /** The names to give `describeChanges` for this person's setups, by exercise ID. */

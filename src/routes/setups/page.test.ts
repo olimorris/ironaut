@@ -181,7 +181,12 @@ const unreadableSetup = { schema: 'made-up/unknown' } as unknown as Setup;
 
 /** Saves these as the person's revisions, oldest first. */
 function saveRevisions(...setups: Setup[]) {
-	const rows = setups.map((setup, index) => ({ userId, revision: index + 1, setup }));
+	saveRevisionsFrom(1, ...setups);
+}
+
+/** Numbers the revisions from `first`, which is above 1 after the person clears their data. */
+function saveRevisionsFrom(first: number, ...setups: Setup[]) {
+	const rows = setups.map((setup, index) => ({ userId, revision: first + index, setup }));
 	db.insert(setupRevisions).values(rows).run();
 }
 
@@ -189,6 +194,30 @@ function renderPage(data: Awaited<ReturnType<typeof pageData>>) {
 	const pageProps = { data: { ...data, hasWaitingProposal: true, user: null }, form: null };
 	return render(Page, { props: { ...pageProps, params: {} } as never }).body;
 }
+
+test('opens when the only revision is numbered above 1', async () => {
+	saveRevisionsFrom(4, changedSetup('Only'));
+
+	const data = await pageData();
+
+	expect(data.setup).toMatchObject({ name: 'Only' });
+	expect(data.earlierRevisions).toEqual([]);
+});
+
+test('compares nothing with the earliest revision when it is numbered above 1', async () => {
+	saveRevisionsFrom(4, defaultSetup, changedSetup('Second'), changedSetup('Third'));
+
+	const data = await pageData();
+
+	expect(data.earlierRevisions).toMatchObject([
+		{
+			revision: 5,
+			changes: expect.arrayContaining(['Barbell Bench Press: 3 sets becomes 5 sets'])
+		},
+		{ revision: 4, changes: null }
+	]);
+	expect(renderPage(data)).toContain('Your first setup.');
+});
 
 test('describes and restores a setup saved in an older format', async () => {
 	saveRevisions(olderSetup('First'), changedSetup('Second'), changedSetup('Third'));

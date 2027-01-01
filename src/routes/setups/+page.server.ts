@@ -53,13 +53,20 @@ export const load: PageServerLoad = ({ locals }) => {
 			};
 		});
 
-	const earlierRevisions = listRevisions(db, userId)
+	// Newest first, so each one's predecessor follows it. Numbers don't always start at 1.
+	const revisions = listRevisions(db, userId);
+	const earlierRevisions = revisions
+		.map(({ revision, createdAt }, index) => ({
+			revision,
+			createdAt,
+			previous: revisions[index + 1]?.revision
+		}))
 		.filter(({ revision }) => revision !== current.revision)
-		.map(({ revision, createdAt }) => {
+		.map(({ revision, createdAt, previous }) => {
 			const setup = setupOf(revision);
-			// The first revision has nothing before it to compare with.
+			// The earliest revision has nothing before it to compare with.
 			const changes =
-				revision === 1 ? null : describeIfReadable(setupOf(revision - 1), setup, exerciseNames);
+				previous === undefined ? null : describeIfReadable(setupOf(previous), setup, exerciseNames);
 			return { revision, createdAt, name: setup.ok ? setup.setup.name : null, changes };
 		});
 

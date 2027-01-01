@@ -134,7 +134,8 @@ function fromIronaut(reply: Response, user = signedIn) {
 
 /** Loads a page's data as the browser gets it. */
 async function pageData<T>(load: (event: never) => unknown): Promise<T> {
-	return structuredClone(await load({ locals: { user: signedIn } } as never)) as T;
+	const event = { locals: { user: signedIn }, url: new URL('http://localhost/') };
+	return structuredClone(await load(event as never)) as T;
 }
 
 /** Closes the app, and opens it from what's on the device. */

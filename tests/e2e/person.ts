@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import puppeteer, {
 	type Browser,
 	type CDPSession,
+	type Dialog,
 	type ElementHandle,
 	type Page
 } from 'puppeteer-core';
 import { expect, vi } from 'vitest';
 import { findExercise } from '#lib/exercises/index.ts';
 import type { SessionWithSets } from '#lib/history/index.ts';
+import type { Setup } from '#lib/setup/index.ts';
 import { DUO_POSITIONS, findProblems, type DuoPosition } from './duo.ts';
 import { describeScreen, openPage } from './page-errors.ts';
 import type { Server } from './server.ts';
@@ -660,6 +662,98 @@ export class Person {
 		// Chrome gives the file this name only once it has all arrived.
 		await vi.waitFor(() => expect(existsSync(path)).toBe(true), WAIT);
 		return { path, text: readFileSync(path, 'utf8') };
+	}
+
+	/** The setup in effect, and its revision. It asks the API as the person's browser. */
+	readCurrentSetup() {
+		return this.page.evaluate(async () => {
+			const reply = await fetch('/api/v1/setups/current');
+			return (await reply.json()) as { revision: number; setup: Setup };
+		});
+	}
+
+	/** Presses the browser's back button. */
+	goBack() {
+		return this.page.evaluate(() => history.back());
+	}
+
+	/** Moves the focus to a button without pressing it, as Tab would. */
+	async focusButton(name: string) {
+		const button = await this.waitToSee(`::-p-aria([name="${name}"][role="button"])`);
+		await button!.focus();
+	}
+
+	pressKey(key: 'Enter' | 'Space') {
+		return this.page.keyboard.press(key);
+	}
+
+	/** The name of what has the focus. */
+	readFocusedName() {
+		return this.page.evaluate(() => {
+			const focused = document.activeElement!;
+			return focused.getAttribute('aria-label') ?? focused.textContent.trim();
+		});
+	}
+
+	/** What's in the field with this name. */
+	readNamedField(name: string) {
+		return this.readField(`::-p-aria([name="${name}"][role="textbox"])`);
+	}
+
+	/** Types over what's in the field with this name. */
+	async retype(name: string, text: string) {
+		const selector = `::-p-aria([name="${name}"][role="textbox"])`;
+		await this.tap(selector);
+		const field = await this.waitToSee(selector);
+		await field!.evaluate((input) => (input as HTMLInputElement).select());
+		await this.page.keyboard.press('Backspace');
+		await this.page.keyboard.type(text);
+	}
+
+	/** Whether the button with this name can be pressed. */
+	async canPress(name: string) {
+		const button = await this.waitToSee(`::-p-aria([name="${name}"][role="button"])`);
+		return button!.evaluate((element) => !(element as HTMLButtonElement).disabled);
+	}
+
+	/**
+	 * Runs `action`, answering anything the browser asks meanwhile. Returns what it asked: nothing if
+	 * it didn't. The browser words the question about closing the page itself, so that one is empty.
+	 */
+	async answerQuestions(stay: boolean, action: () => Promise<unknown>) {
+		const questions: string[] = [];
+		const answer = (dialog: Dialog) => {
+			questions.push(dialog.message());
+			void (stay ? dialog.dismiss() : dialog.accept());
+		};
+		this.page.on('dialog', answer);
+		try {
+			await action();
+			// The back button's question comes after the script that pressed it has returned.
+			await new Promise((done) => setTimeout(done, 500));
+		} finally {
+			this.page.off('dialog', answer);
+		}
+		return questions;
+	}
+
+	/** Tries to close the page. A question about unsaved changes can stop it. */
+	closePage() {
+		return this.page.close({ runBeforeUnload: true });
+	}
+
+	/** Does something in a second tab of the same browser, then comes back to this one. */
+	async inAnotherTab(action: () => Promise<unknown>) {
+		const first = this.page;
+		this.page = await this.browser.newPage();
+		await this.page.setViewport(PHONE);
+		try {
+			await action();
+		} finally {
+			await this.page.close();
+			this.page = first;
+			await first.bringToFront();
+		}
 	}
 
 	/** Closes the whole browser, as when a phone closes the app. */

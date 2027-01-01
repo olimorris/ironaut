@@ -4,9 +4,32 @@ Your setup holds your training days and their order, the exercises with their se
 
 The **Setup** page shows it. To open it, go to **Workouts** and press **Setup**. While a change is waiting, **Workouts** is marked in the navigation, and the **Setup** link says so.
 
-You can't edit it there. A change arrives as a proposal, from an AI app you've connected or a [file you import](#export-and-import), and nothing changes until you accept it.
+You can [edit your workouts by hand](#edit-your-workouts). Everything else, and any edit an AI app or a [file you import](#export-and-import) makes, arrives as a proposal, and nothing changes until you accept it.
 
-The Setup page needs a connection.
+Editing and the Setup page need a connection.
+
+## Edit your workouts
+
+In **Workouts**, press a card, then **Edit**. You can:
+
+- Rename the workout
+- **Add exercise**, from the built-in ones and your own
+- Move an exercise up or down, or remove it
+- Set each exercise's sets, fewest and most reps, and **Go to failure**
+
+Press **Save** to use the changes from your next workout. Until then nothing changes, and leaving the editor asks first. A workout needs a name and at least one exercise.
+
+An exercise you add starts with the sets, rep range, failure setting and rules for adding weight that your setup uses most, and no warm-up. The rules for adding weight, warm-ups, messages and the workout screen's layout can't be edited by hand. Ask an AI app you've connected to change those.
+
+Also in **Workouts**:
+
+- **Add workout** opens the same editor. The new workout comes last in the order
+- **Change order** sets the order the workouts come round in. Move them, then press **Save**
+- **Remove workout**, in a workout's preview, asks first and then removes it straight away. Past workouts stay in History. The last workout can't be removed
+
+A save or removal puts any change that's waiting for you out of date, so you can only reject it. A workout in progress keeps the version it started with. If your setup changed elsewhere while you were editing, nothing is saved, and what you typed stays on screen.
+
+To undo a save or removal, press **Undo** in the message at the foot of the screen, or [restore the earlier version](#undo-a-change) later.
 
 ## Read a proposed change
 
@@ -26,7 +49,7 @@ If your setup changed after the change was proposed, you can only reject it. An 
 
 ## Undo a change
 
-Right after accepting, press **Undo** in the message at the foot of the screen. It goes after a few seconds.
+Right after accepting, saving or removing, press **Undo** in the message at the foot of the screen. It goes after a few seconds.
 
 Later, find the setup you want under **Earlier versions** and press **Restore**. The one you had before joins the list, so you can switch back. Custom exercises that a change added stay.
 

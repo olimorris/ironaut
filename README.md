@@ -11,7 +11,7 @@ Ironaut is [malleable software](https://www.inkandswitch.com/essay/malleable-sof
 1. **Good defaults.** The app works well without an agent.
 2. **Config only.** Agents change a documented file and never edit the app's code.
 3. **The agent writes the rules and the app runs them.** Workouts need neither AI nor a connection.
-4. **You approve every change to your setup.** You can preview it first and undo it later.
+4. **You approve every change to your setup.** You can preview an agent's change before you accept it, and undo any change later.
 5. **Your setup is yours.** It's readable, can be exported and is kept when Ironaut updates.
 
 ## :sparkles: What it does today
@@ -19,6 +19,7 @@ Ironaut is [malleable software](https://www.inkandswitch.com/essay/malleable-sof
 - :busts_in_silhouette: Keeps a separate account, setup and history for each person you invite
 - :clipboard: Starts you on a Push, Pull, Legs setup, shows it, and exports it as a file to share or imports one from another server
 - :weight_lifting: Runs and logs your workouts, with warm-ups, timers and targets worked out from your history
+- :pencil2: Lets you add, edit, reorder and remove workouts by hand, with undo
 - :calendar: Shows your past workouts, where you can correct or remove sets
 - :inbox_tray: [Imports your workouts from the Strong app](docs/guide/import-from-strong.md)
 - :iphone: Installs to your phone's home screen, and lets you train without a connection once you've [opened it online](docs/guide/offline.md)

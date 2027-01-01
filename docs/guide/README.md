@@ -15,7 +15,7 @@ For training:
 - [Import from Strong](import-from-strong.md): bring your past workouts with you
 - [Equipment and exercises](equipment.md): the weights you can load, and your own exercises
 - [Train without a connection](offline.md): what works offline, and waiting sets
-- [Changing your setup](changing-your-setup.md): accept, reject, undo, export and import
+- [Changing your setup](changing-your-setup.md): edit your workouts, accept or reject changes, undo, export and import
 
 For your AI agent:
 

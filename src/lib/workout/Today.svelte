@@ -4,6 +4,8 @@
 	import Card from '#lib/ui/Card.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
+	import BrokenSetupWarning from './BrokenSetupWarning.svelte';
+	import RestDayWarning from './RestDayWarning.svelte';
 	import type { TodayView } from './today.ts';
 	import UnsentSets from './UnsentSets.svelte';
 
@@ -15,16 +17,6 @@
 	}
 
 	let { view, problem, onstart }: Props = $props();
-
-	const countDays = (count: number, kind: string) =>
-		`${count} ${kind} ${count === 1 ? 'day' : 'days'}`;
-
-	let restAdvice = $derived.by(() => {
-		if (!view.shortRest) return null;
-		const { fullDaysRested, minRestDays } = view.shortRest;
-		const rested = fullDaysRested === 0 ? 'no full days' : countDays(fullDaysRested, 'full');
-		return `You've had ${rested} of rest since your last workout. Your setup asks for ${countDays(minRestDays, 'rest')}, but you can still start.`;
-	});
 </script>
 
 {#if view.dayInProgress !== null}
@@ -35,14 +27,10 @@
 	</Card>
 {:else}
 	{#if view.isReceivedSetupBroken}
-		<WarningBox title="Your latest setup has a mistake in it">
-			<p>New workouts use {view.setupForNewWorkouts.setup.name} until it's fixed.</p>
-		</WarningBox>
+		<BrokenSetupWarning setupName={view.setupForNewWorkouts.setup.name} />
 	{/if}
-	{#if restAdvice}
-		<WarningBox title="Rest day">
-			<p>{restAdvice}</p>
-		</WarningBox>
+	{#if view.shortRest}
+		<RestDayWarning shortRest={view.shortRest} />
 	{/if}
 
 	<Card as="section">

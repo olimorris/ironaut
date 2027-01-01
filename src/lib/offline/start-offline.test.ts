@@ -13,6 +13,7 @@ import {
 	pressNamed,
 	reopen,
 	see,
+	seeGone,
 	setsOnServer,
 	signIn,
 	signOut,
@@ -24,6 +25,7 @@ import {
 	text,
 	use
 } from './testing.ts';
+import type { Owner } from './store.ts';
 
 /** Starting and finishing workouts without a connection, from what was downloaded earlier. */
 
@@ -139,6 +141,151 @@ test('a device with nothing downloaded says that it needs a connection once', as
 	expect(await text()).not.toContain('Start ');
 	await reopen('/workout');
 	await see('Ironaut needs a connection once before you can do a workout on this device.');
+	await reopen('/workouts');
+	await see('Ironaut needs a connection once before it can show your workouts on this device.');
+	expect(await heading()).toBe('Workouts');
+	expect(await text()).toContain('Try again');
+});
+
+/**
+ * Waits until the page knows that its panel closed. The words go before that, and a card pressed in
+ * between doesn't open.
+ */
+const panelClosed = () =>
+	vi.waitFor(async () => expect(await page.$('dialog .panel')).toBeNull(), SOON);
+
+/** The words of every card, then of the preview of each one. */
+async function readWorkouts() {
+	await see('Not done yet');
+	const read = [await page.$eval('ul.workouts', (list) => (list as HTMLElement).innerText)];
+	for (const name of ['Push', 'Pull', 'Legs']) {
+		await press(`ul.workouts li button ::-p-text(${name})`);
+		await see(`Start ${name}`);
+		read.push(await page.$eval('dialog[open]', (panel) => (panel as HTMLElement).innerText));
+		await pressNamed('Close');
+		await panelClosed();
+	}
+	return read;
+}
+
+test('Workouts opens offline as it was online, and starts a workout that is not next', async () => {
+	await use();
+	await press('nav a[href="/workouts"]');
+	const online = await readWorkouts();
+
+	await site.set('stopped');
+	await reopen('/workouts');
+	await see("There's no connection.");
+	expect(await heading()).toBe('Workouts');
+	expect(await readWorkouts()).toEqual(online);
+
+	// And from the navigation.
+	await press('nav a[href="/"]');
+	await see('Do another day');
+	await press('nav a[href="/workouts"]');
+	await press('ul.workouts li button ::-p-text(Legs)');
+	await pressNamed('Start Legs');
+	await see('Starting weight');
+	expect(await heading()).toBe('Barbell Squat');
+});
+
+test('a preview says why a workout cannot start, and offers to continue one in progress', async () => {
+	await use();
+	await site.set('stopped');
+	await reopen('/workouts');
+	const readPreview = () => page.$eval('dialog[open]', (panel) => (panel as HTMLElement).innerText);
+
+	await press('ul.workouts li button ::-p-text(Legs)');
+	await page.evaluate(() => {
+		Storage.prototype.setItem = () => {
+			throw new DOMException('Full', 'QuotaExceededError');
+		};
+	});
+	await pressNamed('Start Legs');
+	await vi.waitFor(
+		async () => expect(await readPreview()).toContain("This device can't save a workout."),
+		SOON
+	);
+
+	// A new page can save again.
+	await reopen('/workouts');
+	await press('ul.workouts li button ::-p-text(Legs)');
+	await pressNamed('Start Legs');
+	await see('Starting weight');
+	await reopen('/workouts');
+	await press('ul.workouts li button ::-p-text(Pull)');
+	await vi.waitFor(async () => expect(await readPreview()).toContain('Continue workout'), SOON);
+	expect(await readPreview()).not.toContain('Start Pull');
+});
+
+/** Changes whose device it is, as the service worker does when another tab signs out or in. */
+const changeOwner = (change: Partial<Owner>, { keepsData }: { keepsData: boolean }) =>
+	page.evaluate(
+		async (change, keepsData) => {
+			await new Promise<void>((done, failed) => {
+				const opening = indexedDB.open('ironaut-private', 1);
+				opening.onerror = () => failed(opening.error);
+				opening.onsuccess = () => {
+					const transaction = opening.result.transaction('private', 'readwrite');
+					const store = transaction.objectStore('private');
+					const reading = store.get('owner');
+					reading.onsuccess = () => {
+						if (!keepsData) store.clear();
+						store.put({ ...reading.result, ...change }, 'owner');
+					};
+					transaction.onabort = () => failed(transaction.error);
+					transaction.oncomplete = () => {
+						opening.result.close();
+						done();
+					};
+				};
+			});
+			const channel = new BroadcastChannel('ironaut-device-data');
+			channel.postMessage({});
+			channel.close();
+		},
+		change,
+		keepsData
+	);
+
+/** Opens Workouts offline as Ann, with a preview open. */
+async function openPreviewOffline() {
+	await use('Ann');
+	await site.set('stopped');
+	await reopen('/workouts');
+	await press('ul.workouts li button ::-p-text(Legs)');
+	await see('Start Legs');
+}
+
+test.each([
+	['is hidden', () => changeOwner({ isHidden: true, timesHidden: 1 }, { keepsData: true })],
+	[
+		'goes when they sign out',
+		() => changeOwner({ account: null, changes: 9 }, { keepsData: false })
+	],
+	[
+		'goes when Bob signs in',
+		() => changeOwner({ account: String(bob), changes: 9 }, { keepsData: false })
+	]
+])("Workouts stops showing Ann's workouts offline once her data %s", async (_, change) => {
+	await openPreviewOffline();
+
+	await change();
+	await see('Ironaut needs a connection once before it can show your workouts on this device.');
+	expect(await heading()).toBe('Workouts');
+	expect(await text()).not.toContain('Legs');
+
+	// The preview that was open no longer stops the page from opening again.
+	await site.set('up');
+	await see('Not done yet');
+});
+
+test("Ann's open preview closes offline once the device has Bob's workouts", async () => {
+	await openPreviewOffline();
+
+	await changeOwner({ account: String(bob), changes: 9 }, { keepsData: true });
+	await seeGone('Start Legs');
+	await see('Not done yet');
 });
 
 test("Ann's saved data is replaced by Bob's, and hers that arrives late isn't kept", async () => {

@@ -2,7 +2,9 @@
 
 Your setup holds your training days and their order, the exercises with their sets and rep ranges, warm-ups, the rules for targets, the messages and the layout of the workout screen. It doesn't hold your equipment or history.
 
-The **Setup** page shows it. You can't edit it there. A change arrives as a proposal, from an AI app you've connected or a [file you import](#export-and-import), and nothing changes until you accept it.
+The **Setup** page shows it. To open it, go to **Workouts** and press **Setup**. While a change is waiting, **Workouts** is marked in the navigation, and the **Setup** link says so.
+
+You can't edit it there. A change arrives as a proposal, from an AI app you've connected or a [file you import](#export-and-import), and nothing changes until you accept it.
 
 The Setup page needs a connection.
 

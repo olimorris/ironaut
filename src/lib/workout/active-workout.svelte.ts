@@ -7,13 +7,7 @@ import {
 	nextWeightUp,
 	type Equipment
 } from '#lib/equipment/index.ts';
-import {
-	readWorkoutSet,
-	toPastSessions,
-	type SessionWithSets,
-	type WorkoutSet
-} from '#lib/history/index.ts';
-import { nextTarget } from '#lib/rules/index.ts';
+import { readWorkoutSet, type SessionWithSets, type WorkoutSet } from '#lib/history/index.ts';
 import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import { parseNumber } from '#lib/ui/number.ts';
 import { fillMessage } from '#lib/voice/index.ts';
@@ -25,10 +19,9 @@ import {
 	type WorkoutChanges,
 	type WorkoutValues
 } from './components/index.ts';
-import { pickEquipment } from './equipment.ts';
-import { confirmedBeforeDownload, mergeHistory } from './merge-history.ts';
 import { countSetsLeft, exercisesOf, findCurrentSet } from './progress.ts';
 import type { EnteredSet, WorkoutInProgress, WorkoutStorage } from './storage.ts';
+import { equipmentFor, historyForTargets, targetFor } from './targets.ts';
 
 export interface WorkoutData {
 	weightUnit: WeightUnit;
@@ -77,11 +70,10 @@ export class ActiveWorkout {
 	/** Includes this workout's sets, so an exercise stays on the equipment it was started with. */
 	readonly #equipment = $derived.by(() => {
 		const id = this.exerciseId;
-		const type = this.#equipmentType;
 		const thisSession = { ...this.#workout.session, sets: [...this.#savedSets] };
-		return pickEquipment(
-			{ id, equipment: type },
-			this.#data.equipment,
+		return equipmentFor(
+			id,
+			this.#data,
 			[...this.#pastSessions, thisSession],
 			this.#workout.pickedEquipmentIds[id]
 		);
@@ -95,15 +87,8 @@ export class ActiveWorkout {
 		const givenKg = this.#workout.startingWeightsKg[this.#startingWeightKey];
 		if (givenKg !== undefined) return { weightKg: givenKg, aimReps: exercise.repRange[0] };
 
-		const target = nextTarget({
-			exercise,
-			rules: this.#workout.setup.progression[exercise.progression],
-			equipment: this.#equipment.id,
-			position,
-			history: toPastSessions(this.#pastSessions),
-			availableWeightsKg: this.#equipment.weightsKg
-		});
-		return target.kind === 'target' ? target : null;
+		const { progression } = this.#workout.setup;
+		return targetFor(exercise, position, progression, this.#equipment, this.#pastSessions);
 	});
 
 	readonly needsStartingWeight = $derived.by(
@@ -411,11 +396,9 @@ export class ActiveWorkout {
 		const thisSession = sessions.find(({ session }) => session.id === id);
 		this.#savedSets = thisSession?.sets.map(({ set }) => set) ?? [];
 		this.unsentSetCount = this.#storage.countWaitingSets();
-		this.#pastSessions = mergeHistory(
-			this.#data.history,
-			sessions,
-			confirmedBeforeDownload(this.#data.changeIdsConfirmedBefore)
-		).filter((session) => session.id !== id);
+		this.#pastSessions = historyForTargets(this.#data, sessions).filter(
+			(session) => session.id !== id
+		);
 	}
 
 	#enter(change: Partial<EnteredSet>) {

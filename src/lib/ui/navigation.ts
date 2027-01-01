@@ -9,14 +9,14 @@ export interface NavLink {
 
 /**
  * Every navigation link, in the order that the bottom bar, side strip and sidebar all show them.
- * Only pages that exist are listed. Add the rest in their place in the full order: Today, History,
- * Exercises, Setup, Settings.
+ * Only pages that exist are listed. Add the rest in their place in the full order: Today, Workouts,
+ * History, Exercises, Settings.
  */
 export const navLinks: NavLink[] = [
 	{ href: '/', label: 'Today', icon: 'today' },
+	{ href: '/workouts', label: 'Workouts', icon: 'workouts' },
 	{ href: '/history', label: 'History', icon: 'check' },
 	{ href: '/exercises', label: 'Exercises', icon: 'search' },
-	{ href: '/setups', label: 'Setup', icon: 'setup' },
 	{ href: '/settings', label: 'Settings', icon: 'settings' }
 ];
 

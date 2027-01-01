@@ -4,7 +4,7 @@
 	const PATHS = {
 		today:
 			'M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM8 3v4M16 3v4M4 10h16',
-		setup: 'M9 5H6v16h12V5h-3M9 3h6v4H9zM9 12h6M9 16h6',
+		workouts: 'M6.5 6.5v11M3 9.5v5M17.5 6.5v11M21 9.5v5M6.5 12h11',
 		settings:
 			'M4 7h10M18 7h2M4 17h2M10 17h10M18 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
 		plus: 'M12 5v14M5 12h14',

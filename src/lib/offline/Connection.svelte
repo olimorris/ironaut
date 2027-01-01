@@ -80,7 +80,7 @@
 		connection.isOffline = false;
 		if (page.error?.offline) {
 			canReopen = true;
-		} else if (page.route.id === '/') {
+		} else if (page.route.id === '/' || page.route.id === '/workouts') {
 			// Other pages may have something typed in them.
 			void invalidateAll();
 		}
@@ -113,7 +113,7 @@
 		if (sending.timesSent === timesSentWhenLoaded) return;
 		timesSentWhenLoaded = sending.timesSent;
 		const id = untrack(() => page.route.id);
-		if (id === '/' || id?.startsWith('/history')) void invalidateAll();
+		if (id === '/' || id === '/workouts' || id?.startsWith('/history')) void invalidateAll();
 	});
 
 	$effect(() => {

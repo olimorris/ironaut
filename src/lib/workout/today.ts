@@ -2,7 +2,7 @@
 
 import { changeIdOf } from '#lib/offline/queue.ts';
 import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
-import type { WorkoutSession } from '#lib/history/index.ts';
+import type { SessionWithSets, WorkoutSession } from '#lib/history/index.ts';
 import { confirmedBeforeRead, type ReadFromServer } from './merge-history.ts';
 import { isWorkoutComplete } from './progress.ts';
 import { fullDaysBetween, localDate, nextDay } from './rotation.ts';
@@ -60,10 +60,13 @@ export function savedTodayData(storage: WorkoutStorage): TodayData | undefined {
 	return {
 		received: latestSetup(storage.readLastWorkingSetup(), brokenSetupRevision),
 		exercises,
-		sessions: history.map(({ sets, ...session }) => ({ ...session, hasSets: sets.length > 0 })),
+		sessions: toTodaySessions(history),
 		changeIdsConfirmedBefore
 	};
 }
+
+export const toTodaySessions = (history: readonly SessionWithSets[]): TodayData['sessions'] =>
+	history.map(({ sets, ...session }) => ({ ...session, hasSets: sets.length > 0 }));
 
 /** A broken setup isn't kept, so null stands in for it. `openToday` then says so and falls back. */
 function latestSetup(
@@ -232,7 +235,10 @@ function chooseSetup(
  * count, even if the server hasn't been told. Nor does one whose sets the server had all confirmed
  * before its history was read, and which has none there: they've since been removed.
  */
-function pastSessions(storage: WorkoutStorage, { sessions, ...read }: TodayData): WorkoutSession[] {
+export function pastSessions(
+	storage: WorkoutStorage,
+	{ sessions, ...read }: TodayData
+): WorkoutSession[] {
 	const onDevice = storage.readSessions();
 	const undoneSessionIds = new Set(onDevice.filter(hasNoSetsLeft).map(({ session }) => session.id));
 	const onServer = sessions.filter(({ id, hasSets }) => hasSets && !undoneSessionIds.has(id));

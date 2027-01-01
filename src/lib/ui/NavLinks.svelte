@@ -1,6 +1,6 @@
 <!-- The navigation links. The bottom bar, side strip and sidebar each style them. -->
 <script lang="ts" module>
-	/** The context key for a `() => boolean`. While it's true, the Setup link is marked. */
+	/** The context key for a `() => boolean`. While it's true, the Workouts link is marked. */
 	export const IS_PROPOSAL_WAITING = Symbol('is a setup proposal waiting');
 </script>
 
@@ -23,7 +23,7 @@
 </script>
 
 {#each navLinks as link (link.href)}
-	{const isMarked = $derived(link.href === '/setups' && isProposalWaiting?.())}
+	{const isMarked = $derived(link.href === '/workouts' && isProposalWaiting?.())}
 	<a href={resolve(link.href as '/')} aria-current={link.href === current ? 'page' : undefined}>
 		<span class="icon">
 			<Icon name={link.icon} />

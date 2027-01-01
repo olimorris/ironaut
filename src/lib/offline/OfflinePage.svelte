@@ -1,5 +1,5 @@
-<!-- Shown in place of a page that can't be loaded: Today, the workout in progress, History, or what needs a
-	connection. -->
+<!-- Shown in place of a page that can't be loaded: Today, Workouts, the workout in progress, History, or
+	what needs a connection. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -17,6 +17,7 @@
 	import { offlineMessage } from './needs-connection.ts';
 	import OfflineToday from './OfflineToday.svelte';
 	import OfflineWorkout from './OfflineWorkout.svelte';
+	import OfflineWorkouts from './OfflineWorkouts.svelte';
 
 	let path = $derived(page.url.pathname);
 	let { title, message } = $derived(offlineMessage(path));
@@ -70,6 +71,8 @@
 
 {#if path === '/'}
 	<OfflineToday />
+{:else if path === '/workouts'}
+	<OfflineWorkouts otherwise={needsConnection} />
 {:else if path === '/history'}
 	<HistoryScreen>
 		<SavedHistoryList

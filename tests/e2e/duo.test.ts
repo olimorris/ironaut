@@ -129,6 +129,21 @@ test('folding the phone mid-set keeps what is typed and the focus, without reloa
 	await person.finishEarly();
 });
 
+test('Workouts and its preview fit every position', async () => {
+	await person.holdDuo('closed');
+	await person.open('/workouts');
+	await person.sees('Next workout');
+
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await person.findLayoutProblems(), position).toEqual([]);
+		await person.tap('ul.workouts li button');
+		await person.sees('sets of');
+		expect(await person.findLayoutProblems(), `${position}, preview`).toEqual([]);
+		await person.tapButton('Close');
+	}
+});
+
 test('a message at the foot of the screen leaves every control in reach', async () => {
 	await person.holdDuo('closed');
 	await person.open('/exercises');

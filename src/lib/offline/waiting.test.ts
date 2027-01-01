@@ -191,7 +191,7 @@ test('every page says how many sets are waiting, once', async () => {
 	await logSet('Set 2 of 3');
 	await logSet('Set 3 of 3');
 	const paths = [
-		...['/', '/workout', '/history', '/exercises', '/setups', '/settings'],
+		...['/', '/workout', '/history', '/workouts', '/exercises', '/setups', '/settings'],
 		...['/settings/equipment', '/settings/password', '/settings/two-factor'],
 		...['/settings/connections']
 	];

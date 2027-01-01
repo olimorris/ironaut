@@ -1,5 +1,5 @@
-// Picks the part of a person's history that a device needs to work out the same targets and next day
-// as it would from all of it.
+// Picks the part of a person's history that a device needs to work out the same targets, next day and
+// dates of each workout as it would from all of it.
 
 import type { SessionWithSets, WorkoutSet } from '../../history/index.ts';
 import { toPastSessions } from '../../history/index.ts';
@@ -34,6 +34,7 @@ export function neededHistory(
 	const needed = new Set(trained.slice(-Math.max(LATEST_SESSIONS, rotationLength)));
 
 	for (const session of latestSessionOfEachExercise(trained)) needed.add(session);
+	for (const session of latestSessionOfEachDay(trained)) needed.add(session);
 	for (const sessions of sessionsByLift(trained)) {
 		for (const session of neededForTargets(sessions)) needed.add(session);
 	}
@@ -47,6 +48,11 @@ function latestSessionOfEachExercise(history: readonly SessionWithSets[]) {
 		for (const { exercise } of session.sets) latest.set(exercise, session);
 	}
 	return latest.values();
+}
+
+/** Shows when each workout in the setup was last done. */
+function latestSessionOfEachDay(history: readonly SessionWithSets[]) {
+	return new Map(history.map((session) => [session.setupDay, session])).values();
 }
 
 /** The sessions with working sets of each exercise on each piece of equipment. */

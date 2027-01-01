@@ -3,6 +3,7 @@ date: 2027-01-01
 topics: ["history", "offline", "setup"]
 paths: ["src/lib/workout/*.ts", "src/lib/server/offline/needed-history.ts"]
 amends: [28, 31]
+amended_by: [T131]
 ---
 
 # A workout in any order keeps its own exercises and sets, and only the person ends it

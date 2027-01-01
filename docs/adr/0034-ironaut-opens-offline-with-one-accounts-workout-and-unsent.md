@@ -3,7 +3,7 @@ date: 2026-12-31
 topics: ["sign-in", "offline"]
 paths: ["src/service-worker/**", "src/lib/offline/**", "src/lib/workout/storage.ts", "src/routes/offline/**", "src/hooks.server.ts", "vite.config.ts"]
 amends: [10, 28]
-amended_by: [35, 36]
+amended_by: [35, 36, T131]
 ---
 
 # Ironaut opens offline with one account's workout, and unsent sets outlive signing out

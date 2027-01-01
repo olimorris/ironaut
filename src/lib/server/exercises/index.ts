@@ -3,7 +3,7 @@
 // in `imported.ts`, also checks whether anyone else has an ID.
 
 import { randomBytes } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, count, eq } from 'drizzle-orm';
 import { exercises, findExercise, matchesQuery, type Exercise } from '../../exercises/index.ts';
 import type { Db } from '../db/index.ts';
 import { customExercises } from '../db/schema.ts';
@@ -51,6 +51,14 @@ export function listUserExercises(db: Db, userId: number): UsableExercise[] {
 		.all();
 	return [...exercises.map(builtIn), ...rows.map(custom)];
 }
+
+/** Includes hidden ones. */
+export const countCustomExercises = (db: Db, userId: number): number =>
+	db
+		.select({ count: count() })
+		.from(customExercises)
+		.where(eq(customExercises.userId, userId))
+		.get()!.count;
 
 /** The IDs to give `validateSetup` for this person's setup. */
 export function userExerciseIds(db: Db, userId: number): ReadonlySet<string> {

@@ -12,16 +12,16 @@ The routes under `/api/v1/` read and write one person's setup, history, equipmen
 
 **Errors.** `{ "message": "..." }`, in plain words. Check the status first: an unknown path, an unsupported method or a crash can answer in HTML or plain text.
 
-| Status | Meaning                                                                                               |
-| ------ | ----------------------------------------------------------------------------------------------------- |
-| 400    | Bad input. Also has `field`, such as `weights.stepKg` or `body`. [Exercise routes](#exercises) differ |
-| 401    | Not signed in                                                                                         |
-| 403    | Refused: see **Requests** above, and [History](#history)                                              |
-| 404    | No such item                                                                                          |
-| 409    | Out of step. The route says how                                                                       |
-| 413    | A setup file over 1 MB                                                                                |
-| 415    | The content type isn't `application/json`                                                             |
-| 422    | A setup that isn't valid, with `errors`: a list of `{ "path", "message" }`                            |
+| Status | Meaning                                                                                                                                                   |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | Bad input. Also has `field`, such as `weights.stepKg` or `body`. [Exercise routes](#exercises) differ, and [History](#deleted-workouts) has one more kind |
+| 401    | Not signed in                                                                                                                                             |
+| 403    | Refused: see **Requests** above, and [History](#history)                                                                                                  |
+| 404    | No such item                                                                                                                                              |
+| 409    | Out of step. The route says how                                                                                                                           |
+| 413    | A setup file over 1 MB                                                                                                                                    |
+| 415    | The content type isn't `application/json`                                                                                                                 |
+| 422    | A setup that isn't valid, with `errors`: a list of `{ "path", "message" }`                                                                                |
 
 Unknown fields in a request body are refused.
 
@@ -31,7 +31,7 @@ Unknown fields in a request body are refused.
 
 A setup can be read and proposed here, but **no route accepts, rejects or restores one**. The person does that in the app.
 
-Reading a setup for the first time saves the default setup as revision 1.
+Reading a setup for the first time saves the default setup as revision 1. If the person deletes all their training data, the default setup becomes the next revision and the earlier ones are gone, so the lowest number isn't always 1.
 
 ### `GET /api/v1/setups/current`
 
@@ -173,6 +173,20 @@ A **set** is:
 
 Every field is required. `equipment` is the ID of a piece of equipment, `position` is the exercise's place in the workout from 1, and `weightKg` is 0 to 2000. The server doesn't check that the exercise, equipment or revision exists, so that a set logged offline isn't lost.
 
+### Deleted workouts
+
+A person can delete all their workouts in the app. From then on, the three `POST` routes refuse anything new from that moment or before: a session by its `startedAt`, a set by its `completedAt` and a change by its `editedAt`. Nothing is stored, and the reply is a **400** with the time of the deletion in `workoutsClearedAt`:
+
+```json
+{
+	"message": "This is from before you deleted your workouts, so it wasn't saved.",
+	"field": "startedAt",
+	"workoutsClearedAt": "2026-12-31T18:30:00.000Z"
+}
+```
+
+Delete your own copy of what you sent, and don't send it again. If it was a session, delete its sets too. Something that's already stored still gets its usual 200.
+
 ### `GET /api/v1/sessions`
 
 Takes `?from=2026-12-01&to=2026-12-31`, both days included, or `?exercise=barbell-squat`, not both. Replies `{ "sessions": [...] }`, oldest first, each with its `sets` in the order done. For an exercise, only its sets. Removed sets are left out.
@@ -256,11 +270,12 @@ Send `name`, `isHidden` or both, for the person's own exercise. **200** with `{ 
 
 Everything a device needs to run workouts without a connection, read in one go:
 
-| Field          | What it is                                                                                      |
-| -------------- | ----------------------------------------------------------------------------------------------- |
-| `accountId`    | Whose it is                                                                                     |
-| `currentSetup` | `{ "revision", "setup" }`. Validate it before you use it                                        |
-| `exercises`    | All of them, hidden ones too                                                                    |
-| `equipment`    | As `GET /api/v1/equipment`                                                                      |
-| `weightUnit`   | `kg` or `lb`                                                                                    |
-| `history`      | Sessions with sets, oldest first: enough to work out the same next targets and day as all of it |
+| Field               | What it is                                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `accountId`         | Whose it is                                                                                                          |
+| `currentSetup`      | `{ "revision", "setup" }`. Validate it before you use it                                                             |
+| `exercises`         | All of them, hidden ones too                                                                                         |
+| `equipment`         | As `GET /api/v1/equipment`                                                                                           |
+| `weightUnit`        | `kg` or `lb`                                                                                                         |
+| `history`           | Sessions with sets, oldest first: enough to work out the same next targets and day as all of it                      |
+| `workoutsClearedAt` | When the person last [deleted all their workouts](#deleted-workouts), or `null`. Delete your copies from before then |

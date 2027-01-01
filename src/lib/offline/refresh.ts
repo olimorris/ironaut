@@ -1,6 +1,7 @@
 /** Keeps the device's copy of what a workout needs up to date, so that workouts can be done offline. */
 import { validateSetup } from '#lib/setup/index.ts';
 import { ownerInMemory, WorkoutStorage } from '#lib/workout/storage.ts';
+import { isClearTime } from './cleared.ts';
 import type { OfflineDownload } from './download.ts';
 
 type Fetch = typeof globalThis.fetch;
@@ -55,6 +56,7 @@ async function refreshOnce(fetch: Fetch) {
 	if (!isComplete(download)) throw new Error('The download has parts missing');
 
 	const { accountId, currentSetup, exercises, equipment, weightUnit, history } = download;
+	const { workoutsClearedAt } = download;
 	const { revision } = currentSetup;
 	const exerciseIds = new Set(exercises.map(({ id }) => id));
 	const validation = validateSetup(currentSetup.setup, exerciseIds);
@@ -69,7 +71,8 @@ async function refreshOnce(fetch: Fetch) {
 				changeIdsConfirmedBefore: isSameAccount ? confirmedBefore : [],
 				brokenSetupRevision: validation.ok ? null : revision
 			},
-			workingSetup: validation.ok ? { revision, setup: validation.setup } : null
+			workingSetup: validation.ok ? { revision, setup: validation.setup } : null,
+			workoutsClearedAt
 		},
 		ownerBefore
 	);
@@ -77,12 +80,13 @@ async function refreshOnce(fetch: Fetch) {
 
 /** Something in between, such as a Wi-Fi sign-in page, can answer in place of the server. */
 function isComplete(download: unknown): download is OfflineDownload {
-	const { accountId, currentSetup, exercises, equipment, weightUnit, history } = (download ??
-		{}) as Partial<OfflineDownload>;
+	const { accountId, currentSetup, exercises, equipment, weightUnit, history, workoutsClearedAt } =
+		(download ?? {}) as Partial<OfflineDownload>;
 	return (
 		typeof accountId === 'number' &&
 		typeof currentSetup?.revision === 'number' &&
 		(weightUnit === 'kg' || weightUnit === 'lb') &&
-		[exercises, equipment, history].every(Array.isArray)
+		[exercises, equipment, history].every(Array.isArray) &&
+		(workoutsClearedAt == null || isClearTime(workoutsClearedAt))
 	);
 }

@@ -17,7 +17,8 @@ const blocksWithoutSetup: Record<string, string[]> = {
 		'id, date, startedAt, setupDay',
 		'id, sessionId, exercise, equipment, position, weightKg, fullReps, partialReps, restPauseReps, isWarmup, reachedFailure, setupRevision, completedAt',
 		'lowestKg, highestKg, stepKg',
-		'listKg'
+		'listKg',
+		'message, field, workoutsClearedAt'
 	],
 	'docs/reference/rule-cases.md': ['name, input, expected']
 };

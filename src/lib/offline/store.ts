@@ -52,23 +52,38 @@ export const updateOwner = (account: string, before: Owner): Promise<Owner> =>
 /** Keeps the private data, but shows it to nobody until a reply names its owner. */
 export const hidePrivateData = (): Promise<Owner> => changeOwner(hidden);
 
-/** Changes the private data, unless the owner has changed since `expected`. Says whether it did. */
-export const writePrivateData = (expected: Owner, write: (store: IDBObjectStore) => void) =>
+/**
+ * Changes the private data, unless the owner has changed since `expected`. Says whether it did. If
+ * `write` returns a promise, it can only wait for the store.
+ */
+export const writePrivateData = (expected: Owner, write: (store: IDBObjectStore) => unknown) =>
 	transact('readwrite', async (store) => {
 		const { account, changes } = await ownerIn(store);
 		if (account !== expected.account || changes !== expected.changes) return false;
-		write(store);
+		await write(store);
 		return true;
 	});
 
 /** The owner, and all their private data by its key. */
 export const readPrivateData = () =>
 	transact('readonly', async (store) => {
-		const [keys, values] = await Promise.all([result(store.getAllKeys()), result(store.getAll())]);
-		const entries = new Map(keys.map((key, index) => [String(key), values[index] as unknown]));
+		const entries = await readEntries(store);
 		const owner = (entries.get(OWNER_KEY) as Owner | undefined) ?? nobody;
 		entries.delete(OWNER_KEY);
 		return { owner, entries };
+	});
+
+/** Everything in the store by its key, for use in a `writePrivateData`. */
+export async function readEntries(store: IDBObjectStore): Promise<Map<string, unknown>> {
+	const [keys, values] = await Promise.all([result(store.getAllKeys()), result(store.getAll())]);
+	return new Map(keys.map((key, index) => [String(key), values[index] as unknown]));
+}
+
+/** One entry of this account's private data. Undefined if the device isn't theirs. */
+export const readPrivateEntry = (account: string, key: string): Promise<unknown> =>
+	transact('readonly', async (store) => {
+		const owner = await ownerIn(store);
+		return owner.account === account ? result(store.get(key)) : undefined;
 	});
 
 /** `change` returns the same object if there's nothing to change. */

@@ -714,7 +714,7 @@ export class OpenWorkout {
 	}
 
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
-	#now = () => new Date();
+	#now = () => this.#storage.laterThanClear(new Date());
 
 	#inUnit = (weightKg: number) => fieldNumber(weightKg, this.#data.weightUnit);
 }

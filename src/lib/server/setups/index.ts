@@ -3,7 +3,7 @@
 // edit: that's in `decide.ts`, which the API and agents' connections must never import, and
 // `migrate-current.ts`, which runs when the app starts.
 
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { defaultSetup } from '../../setup/built-in/default.ts';
 import {
 	currentFormat,
@@ -23,7 +23,7 @@ import { describeChanges } from './describe-changes.ts';
 export { describeChanges } from './describe-changes.ts';
 
 export interface RevisionSummary {
-	/** Counts up from 1 for each person. */
+	/** Counts up for each person, from 1. It carries on after they clear their training data. */
 	revision: number;
 	createdAt: Date;
 }
@@ -93,6 +93,11 @@ export function latestRevision(db: Db, userId: number): Revision | undefined {
 		.limit(1)
 		.get();
 }
+
+/** Doesn't store the default setup, unlike reading the revisions. */
+export const countRevisions = (db: Db, userId: number): number =>
+	db.select({ count: count() }).from(setupRevisions).where(eq(setupRevisions.userId, userId)).get()!
+		.count;
 
 /** Newest first, so the current revision is the first. */
 export function listRevisions(db: Db, userId: number): RevisionSummary[] {

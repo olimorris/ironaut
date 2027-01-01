@@ -3,6 +3,7 @@ date: 2026-12-31
 topics: ["history", "database", "api"]
 paths: ["src/lib/server/history/**", "src/routes/api/v1/sets/**"]
 amends: [16]
+amended_by: [T131]
 ---
 
 # The latest edit to a set wins, and every earlier version stays in its edit log

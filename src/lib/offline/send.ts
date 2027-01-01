@@ -10,6 +10,7 @@ import {
 	type StoredReply
 } from '#lib/workout/storage.ts';
 import { askWho } from './ask-who.ts';
+import { isClearTime } from './cleared.ts';
 import { connection, sending } from './connection.svelte.ts';
 import { ACCOUNT_HEADER, LOGGED_BY_HEADER, NOBODY } from './format.ts';
 import { readUnsentSets, type UnsentSet } from './queue.ts';
@@ -25,6 +26,7 @@ const WAIT_FOR_OTHER_TAB_MS = 60_000;
  * What came of one request:
  * - `stored`: it's on the server
  * - `refused`: Ironaut said that it won't take it
+ * - `cleared`: it's from before the person deleted their workouts, so it has to go from here too
  * - `no session`: the set's session has to be sent first
  * - `failed`: Ironaut answered, but had an error. It may take the next one
  * - `no answer`: nothing came back from Ironaut itself. It may have stored it
@@ -33,6 +35,7 @@ const WAIT_FOR_OTHER_TAB_MS = 60_000;
 type Outcome =
 	| { kind: 'stored'; reply: Response }
 	| { kind: 'refused'; reason: string }
+	| { kind: 'cleared'; workoutsClearedAt: string }
 	| { kind: 'no session' | 'failed' | 'no answer' | 'not theirs' };
 
 let running: Promise<void> | null = null;
@@ -40,7 +43,8 @@ let isAnotherWanted = false;
 
 /**
  * Sends everything that the person signed in has waiting. What fails stays on the device for the next
- * call, and what's refused stays until they decide what to do. Call it at any time. It never throws.
+ * call, and what's refused stays until they decide what to do, unless it's from before they deleted
+ * their workouts. Call it at any time. It never throws.
  *
  * A call during another makes that one go round again. It resolves once they've all finished.
  */
@@ -130,6 +134,9 @@ async function sendAll(account: string, fetch: Fetch) {
 			const itsSets = waiting.filter((unsent) => unsent.session.id === session.id);
 			for (const unsent of itsSets) storage.refuseSent(unsent, outcome.reason);
 		}
+		if (outcome.kind === 'cleared') {
+			storage.dropClearedSession(session.id, outcome.workoutsClearedAt);
+		}
 		return outcome;
 	}
 
@@ -152,7 +159,7 @@ async function sendAll(account: string, fetch: Fetch) {
 		// The server no longer has the session, such as after a backup was restored.
 		if (outcome.kind === 'no session') {
 			outcome = await sendSession(session);
-			if (outcome.kind === 'refused') continue;
+			if (outcome.kind === 'refused' || outcome.kind === 'cleared') continue;
 			if (outcome.kind === 'stored') outcome = await post(path, body);
 		}
 
@@ -161,6 +168,8 @@ async function sendAll(account: string, fetch: Fetch) {
 			isAnySent = true;
 		} else if (outcome.kind === 'refused') {
 			storage.refuseSent(unsent, outcome.reason);
+		} else if (outcome.kind === 'cleared') {
+			storage.dropClearedSet(unsent, outcome.workoutsClearedAt);
 		} else if (outcome.kind === 'not theirs') {
 			return { isAnySent, isAnyLeft };
 		} else if (outcome.kind === 'no answer') {
@@ -206,7 +215,8 @@ async function postAs(
 	if (reply.ok) return { kind: 'stored', reply };
 	switch (reply.status) {
 		case 400: {
-			const reason = (await reply.json().catch(() => null))?.message;
+			const { message: reason, workoutsClearedAt } = (await reply.json().catch(() => null)) ?? {};
+			if (isClearTime(workoutsClearedAt)) return { kind: 'cleared', workoutsClearedAt };
 			return typeof reason === 'string' ? { kind: 'refused', reason } : { kind: 'failed' };
 		}
 		case 401:

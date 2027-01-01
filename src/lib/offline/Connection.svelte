@@ -7,6 +7,11 @@
 	import { afterNavigate, beforeNavigate, invalidateAll } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { hasNavigation } from '#lib/ui/navigation.ts';
+	import {
+		accountToShowOffline,
+		onWorkoutStorageChange,
+		WorkoutStorage
+	} from '#lib/workout/storage.ts';
 	import { askWho } from './ask-who.ts';
 	import { connection, openAgain, openChosenPageInstead, sending } from './connection.svelte.ts';
 	import { refreshSavedData } from './refresh.ts';
@@ -106,14 +111,33 @@
 		void refreshSavedData();
 	}
 
-	// These pages show what the server has, so they load it again once it has more. Their data arriving
-	// also refreshes the device's copy. A workout keeps its own record of what was sent.
+	// These pages show what the server has. Loading it again also refreshes the device's copy.
+	const showsServersHistory = (id: string | null) =>
+		id === '/' || id === '/workouts' || Boolean(id?.startsWith('/history'));
+
+	// Once the server has more. A workout keeps its own record of what was sent.
 	let timesSentWhenLoaded = 0;
 	$effect(() => {
 		if (sending.timesSent === timesSentWhenLoaded) return;
 		timesSentWhenLoaded = sending.timesSent;
 		const id = untrack(() => page.route.id);
-		if (id === '/' || id === '/workouts' || id?.startsWith('/history')) void invalidateAll();
+		if (showsServersHistory(id)) void invalidateAll();
+	});
+
+	// Once this device hears that the person deleted their workouts, whichever tab or request it heard from.
+	const readClearedAt = () => {
+		const account = accountToShowOffline();
+		return account === null ? undefined : new WorkoutStorage(account).readWorkoutsClearedAt();
+	};
+	onMount(() => {
+		let clearedAt = readClearedAt();
+		return onWorkoutStorageChange(() => {
+			const clearedBefore = clearedAt;
+			clearedAt = readClearedAt();
+			if (clearedAt === undefined || clearedAt === clearedBefore) return;
+			if (showsServersHistory(page.route.id) && !page.error) void invalidateAll();
+			else void refreshSavedData();
+		});
 	});
 
 	$effect(() => {

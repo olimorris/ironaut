@@ -6,4 +6,6 @@ export interface OfflineDownload extends Omit<WorkoutData, 'changeIdsConfirmedBe
 	accountId: number;
 	/** The latest revision, which might be broken. */
 	currentSetup: { revision: number; setup: unknown };
+	/** When they last deleted all their workouts, by the server's clock. Null if they never have. */
+	workoutsClearedAt: string | null;
 }

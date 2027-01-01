@@ -1,3 +1,4 @@
+import { json } from '@sveltejs/kit';
 import { LOGGED_BY_HEADER } from '../../offline/format.ts';
 import { errorReply } from '../equipment/requests.ts';
 
@@ -14,3 +15,20 @@ export function refuseIfLoggedByAnother(request: Request, userId: number): Respo
 	if (loggedBy === null || loggedBy === String(userId)) return undefined;
 	return errorReply(403, 'Another account logged this. Sign in to it, then send this again.');
 }
+
+/**
+ * The answer to something from before the person cleared their workouts. Devices drop what gets it, and
+ * know it by `workoutsClearedAt`. `field` is the time that's too early.
+ */
+export const refuseAsCleared = (
+	workoutsClearedAt: Date,
+	field: 'startedAt' | 'completedAt' | 'editedAt'
+) =>
+	json(
+		{
+			message: "This is from before you deleted your workouts, so it wasn't saved.",
+			field,
+			workoutsClearedAt: workoutsClearedAt.toISOString()
+		},
+		{ status: 400 }
+	);

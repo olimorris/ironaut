@@ -1,19 +1,18 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { MAX_WEIGHT_KG, type Equipment } from '../../equipment/index.ts';
+import { MAX_WEIGHT_KG } from '../../equipment/index.ts';
 import type { WorkoutSession, WorkoutSet } from '../../history/index.ts';
 import type { Db } from '../db/index.ts';
 import { equipmentNames, listEquipment } from '../equipment/index.ts';
-import { listUserExercises, type FieldError, type UsableExercise } from '../exercises/index.ts';
-import { addWorkout, findSession, readHistory, readSetVersions } from '../history/index.ts';
+import { NO_EQUIPMENT, usualEquipment } from '../equipment/usual.ts';
+import { listUserExercises, type FieldError } from '../exercises/index.ts';
+import { uuidFrom } from '../history/id-from-text.ts';
+import { addWorkout, findSession, readSetVersions } from '../history/index.ts';
 import { PROPOSE, READ } from '../oauth/scopes.ts';
 import { currentRevision, readRevision, userExerciseNames } from '../setups/index.ts';
 import { ADDS_ONLY, defineTool, refusedFields } from './define-tool.ts';
 import { isRepeat, requestId } from './repeats.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
-/** What the app stores as a set's equipment when the person has none of the right type. */
-const NO_EQUIPMENT = 'none';
 
 const wholeNumberFrom = (lowest: number) => {
 	const error = `Use a whole number, ${lowest} or more`;
@@ -307,19 +306,6 @@ function chooseEquipment(
 	return { equipmentIds, errors };
 }
 
-/** What the app would pick, so that workouts logged either way are compared with each other. */
-function usualEquipment(
-	db: Db,
-	userId: number,
-	exercise: UsableExercise,
-	pieces: readonly Equipment[]
-): string {
-	const lastSet = readHistory(db, userId, { exercise: exercise.id }).at(-1)?.sets.at(-1);
-	const lastUsed = pieces.find(({ id }) => id === lastSet?.equipment);
-	const firstOfType = pieces.find(({ type }) => type === exercise.equipment);
-	return (lastUsed ?? firstOfType)?.id ?? NO_EQUIPMENT;
-}
-
 /** What the first call with this request ID saved, whatever the person has changed since. */
 function savedWorkout(db: Db, userId: number, requestId: string) {
 	const { id, date, startedAt, setupDay } = findSession(db, userId, sessionIdFor(requestId))!;
@@ -366,21 +352,5 @@ function firstSavedSets(db: Db, userId: number, requestId: string): WorkoutSet[]
 const sessionIdFor = (requestId: string) => uuidFrom(`log_workout ${requestId}`);
 const setIdFor = (requestId: string, index: number) =>
 	uuidFrom(`log_workout ${requestId} set ${index}`);
-
-/**
- * The same UUID for the same text, so that a repeated call finds what the first one stored. Changing
- * how it's made would let a repeat of an older call add its workout again.
- */
-function uuidFrom(text: string): string {
-	const hex = createHash('sha256').update(text).digest('hex');
-	// Version 8 is for UUIDs made in a way of one's own. The `8` before the fourth part is the variant.
-	return [
-		hex.slice(0, 8),
-		hex.slice(8, 12),
-		`8${hex.slice(12, 15)}`,
-		`8${hex.slice(15, 18)}`,
-		hex.slice(18, 30)
-	].join('-');
-}
 
 const toUtc = (time: string) => new Date(time).toISOString();

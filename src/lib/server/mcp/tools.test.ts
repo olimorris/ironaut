@@ -27,6 +27,7 @@ import {
 	proposeSetup,
 	readProposal
 } from '../setups/index.ts';
+import { saveStrongImport } from '../strong/index.ts';
 import { setWeightUnit } from '../weight/unit.ts';
 
 /** The tools as an app calls them: over HTTP, with a connection's access token. */
@@ -124,6 +125,21 @@ function logWorkout(user: User, number: number, day: number, sets: Partial<Worko
 }
 
 const december = { from: '2026-12-01', to: '2026-12-31' };
+
+/** Two made-up workouts from a Strong export, each with three hard sets of the bench press. */
+function importFromStrong(user: User, workoutName: string) {
+	const set = { weightKg: 32, reps: 6, isWarmUp: false, reachedFailure: false };
+	const imported = saveStrongImport(db, user.id, {
+		workouts: ['2026-12-01T18:00:00', '2026-12-03T18:00:00'].map((startedAt) => ({
+			name: workoutName,
+			startedAt,
+			exercises: [{ name: 'Bench', sets: [set, set, set] }]
+		})),
+		choices: new Map([['Bench', { kind: 'existing', exerciseId: 'barbell-bench-press' }]]),
+		timeZone: 'Europe/Oslo'
+	});
+	if ('errors' in imported) throw new Error(JSON.stringify(imported.errors));
+}
 
 function addExercise(user: User, name: string) {
 	const added = createCustomExercise(db, user.id, {
@@ -377,6 +393,17 @@ describe('search_exercises', () => {
 });
 
 describe('read_history', () => {
+	test('gives an imported workout under a name that is not in the setup', async () => {
+		importFromStrong(ann, 'Hotel gym');
+
+		const { data } = await call('read_history', december);
+
+		expect(data.sessions).toMatchObject([{ setupDay: 'Hotel gym' }, { setupDay: 'Hotel gym' }]);
+		const { tools } = await (await connect(ann)).listTools();
+		const { outputSchema } = tools.find(({ name }) => name === 'read_history')!;
+		expect(JSON.stringify(outputSchema)).toContain('not a day in the setup');
+	});
+
 	const idsOf = ({ data }: Reply) => data.sessions.map(({ id }: { id: string }) => id);
 
 	test('gives the sessions and sets in a range of dates, newest first and in kg', async () => {
@@ -770,6 +797,13 @@ describe('log_workout', () => {
 		expect(await equipmentUsed(15)).toBe('none');
 	});
 
+	test('makes the same IDs for a requestId as it always has', async () => {
+		const { data } = await add('log_workout', pushDay);
+
+		expect(data.sessionId).toBe('b3770892-7876-8779-89a8-a2642404a404');
+		expect(allHistory()[0].sets[0].id).toBe('430da6ac-eafc-86bd-8d52-43803d6de4c1');
+	});
+
 	test('adds nothing for a requestId it has had, and gives the first result', async () => {
 		const equipment = pieceOf('barbell').id;
 		const workout = { ...pushDay, exercises: [{ ...bench, equipment }] };
@@ -1059,6 +1093,16 @@ describe('propose_change', () => {
 });
 
 describe('preview_change', () => {
+	test('replays an imported workout whose day is not in the setup', async () => {
+		importFromStrong(ann, 'Hotel gym');
+		const { proposalId } = (await propose(fasterSetup())).data;
+
+		const { isError, data } = await call('preview_change', { proposalId }, ann);
+
+		expect(isError).toBe(false);
+		expect(data).toMatchObject({ outcome: 'targetsDiffer', sessionCount: 2 });
+	});
+
 	/** Two workouts, the first with every set at the bottom of the rep range. */
 	function trainTwice(user: User) {
 		const { id: equipment } = addEquipment(db, user.id, {

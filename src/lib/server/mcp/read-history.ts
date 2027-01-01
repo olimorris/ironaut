@@ -80,7 +80,9 @@ const output = z.object({
 				startedAt: z.string().describe('When it started, in UTC'),
 				setupDay: z
 					.string()
-					.describe('The key of the training day in the setup they were following, such as "push"'),
+					.describe(
+						'The key of the training day they did, such as "push". A workout imported from another app can have a name here instead, which is not a day in the setup.'
+					),
 				sets: z
 					.array(setOutput)
 					.describe('In the order they were done. For an exercise, only the sets of that exercise.')

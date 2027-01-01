@@ -1,0 +1,1 @@
+UPDATE setup_proposals SET request_id = '00000000-0000-4000-8000-000000000001' WHERE id IN (2, 3);

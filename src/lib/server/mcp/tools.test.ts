@@ -19,7 +19,7 @@ import { addSession, addSet, editSet, readHistory } from '../history/index.ts';
 import { saveToken, startConnection } from '../oauth/connections.ts';
 import { ACCESS_LEVELS, PROPOSE, READ } from '../oauth/scopes.ts';
 import { appFetch, ORIGIN } from '../oauth/testing.ts';
-import { approveProposal } from '../setups/decide.ts';
+import { approveProposal, rejectProposal } from '../setups/decide.ts';
 import {
 	currentRevision,
 	listProposals,
@@ -164,8 +164,12 @@ const add = (name: string, args: object, user = ann) => call(name, args, user, P
 const allHistory = (user = ann) =>
 	readHistory(db, user.id, { from: '2000-01-01', to: '2100-01-01' });
 
-const propose = (setup: unknown, baseRevision = 1, user = ann) =>
-	call('propose_change', { setup, baseRevision }, user, PROPOSES);
+const propose = (
+	setup: unknown,
+	baseRevision = 1,
+	user = ann,
+	requestId: string = crypto.randomUUID()
+) => call('propose_change', { requestId, setup, baseRevision }, user, PROPOSES);
 
 /** The default setup, but moving up in weight as soon as every set reaches the bottom of the range. */
 function fasterSetup() {
@@ -178,7 +182,7 @@ function fasterSetup() {
 const validInputs: Record<string, object> = {
 	get_schema: {},
 	get_setup: {},
-	propose_change: { setup: heavyDutyExampleSetup, baseRevision: 1 },
+	propose_change: { requestId: uuid(3), setup: heavyDutyExampleSetup, baseRevision: 1 },
 	preview_change: { proposalId: 1 },
 	search_exercises: { query: 'bench' },
 	create_exercise: zercherSquat,
@@ -826,6 +830,7 @@ describe('propose_change', () => {
 		expect(isError).toBe(false);
 		const saved = readProposal(db, ann.id, data.proposalId)!;
 		expect(saved).toMatchObject({ status: 'waiting', baseRevision: 1, setup: fasterSetup() });
+		expect(data.isRepeat).toBe(false);
 		expect(data.changes).toEqual(saved.changes);
 		expect(data.changes).toHaveLength(1);
 		expect(data.nextStep).toMatch(/they have to approve it themselves .* in Ironaut/);
@@ -834,7 +839,7 @@ describe('propose_change', () => {
 	});
 
 	test('is refused with Read only, which says why', async () => {
-		const args = { setup: fasterSetup(), baseRevision: 1 };
+		const args = { requestId: uuid(1), setup: fasterSetup(), baseRevision: 1 };
 		await expect(call('propose_change', args)).rejects.toMatchObject({
 			requiredScope: PROPOSES,
 			errorDescription: expect.stringContaining('needs the access level Read and propose')
@@ -880,13 +885,100 @@ describe('propose_change', () => {
 	test('names the field when the setup is sent as text or the revision is missing', async () => {
 		const { isError, text } = await call(
 			'propose_change',
-			{ setup: JSON.stringify(defaultSetup) },
+			{ requestId: uuid(1), setup: JSON.stringify(defaultSetup) },
 			ann,
 			PROPOSES
 		);
 		expect(isError).toBe(true);
 		expect(text).toContain('setup: Send the whole setup as a JSON object, not as text');
 		expect(text).toContain('baseRevision: ');
+	});
+
+	test.each([
+		['is missing', undefined, 'requestId: Send a new UUID'],
+		['is not a UUID', 'my-request', 'requestId: Use a UUID in lowercase'],
+		['has capitals', 'ABCDEF00-0000-4000-8000-000000000001', 'requestId: Use a UUID in lowercase']
+	])('refuses a call whose requestId %s', async (_, requestId, message) => {
+		const args = { requestId, setup: fasterSetup(), baseRevision: 1 };
+		const { isError, text } = await add('propose_change', args);
+		expect(isError).toBe(true);
+		expect(text).toContain(message);
+		expect(listProposals(db, ann.id)).toEqual([]);
+	});
+
+	test('adds nothing for a requestId it has had, and gives the first proposal', async () => {
+		const first = await propose(fasterSetup(), 1, ann, uuid(1));
+		const stored = readProposal(db, ann.id, first.data.proposalId);
+
+		for (const [setup, baseRevision] of [
+			[fasterSetup(), 1],
+			[heavyDutyExampleSetup, 1],
+			[{ name: 'Invalid' }, 7]
+		] as const) {
+			const again = await propose(setup, baseRevision, ann, uuid(1));
+			expect(again.data).toEqual({ ...first.data, isRepeat: true });
+		}
+		expect(listProposals(db, ann.id)).toHaveLength(1);
+		expect(readProposal(db, ann.id, first.data.proposalId)).toEqual(stored);
+	});
+
+	test.each([
+		['approved', approveProposal],
+		['rejected', rejectProposal]
+	] as const)('gives the first proposal again after it was %s', async (status, decide) => {
+		const first = await propose(fasterSetup(), 1, ann, uuid(1));
+		decide(db, signedInDevice(db, ann).cookies, first.data.proposalId);
+
+		const again = await propose(fasterSetup(), 1, ann, uuid(1));
+
+		expect(again.isError).toBe(false);
+		expect(again.data).toEqual({
+			...first.data,
+			isRepeat: true,
+			nextStep: expect.stringContaining(`already ${status}`)
+		});
+		expect(again.data.nextStep).not.toMatch(/waiting|nothing has changed|have to approve/i);
+		expect(listProposals(db, ann.id)).toHaveLength(1);
+	});
+
+	test('says that a repeated proposal is out of date once another was approved', async () => {
+		const first = await propose(fasterSetup(), 1, ann, uuid(1));
+		useSetup(ann, heavyDutyExampleSetup);
+
+		const again = await propose(fasterSetup(), 1, ann, uuid(1));
+
+		expect(again.data).toEqual({
+			...first.data,
+			isRepeat: true,
+			nextStep: expect.stringContaining("can't be approved any more")
+		});
+	});
+
+	test('adds a proposal for each requestId, even if the setups are identical', async () => {
+		const first = await propose(fasterSetup(), 1, ann, uuid(1));
+		const second = await propose(fasterSetup(), 1, ann, uuid(2));
+		expect(second.data.isRepeat).toBe(false);
+		expect(second.data.proposalId).not.toBe(first.data.proposalId);
+		expect(listProposals(db, ann.id)).toHaveLength(2);
+	});
+
+	test("keeps each person's requestIds apart", async () => {
+		const anns = await propose(fasterSetup(), 1, ann, uuid(1));
+		const bens = await propose(heavyDutyExampleSetup, 1, ben, uuid(1));
+		expect(bens.data.isRepeat).toBe(false);
+
+		const again = await propose(fasterSetup(), 1, ann, uuid(1));
+		expect(again.data).toEqual({ ...anns.data, isRepeat: true });
+		expect(listProposals(db, ben.id)).toHaveLength(1);
+	});
+
+	test('takes the requestId of a refused call again', async () => {
+		expect((await propose({ name: 'Invalid' }, 1, ann, uuid(1))).isError).toBe(true);
+
+		const corrected = await propose(fasterSetup(), 1, ann, uuid(1));
+
+		expect(corrected.data.isRepeat).toBe(false);
+		expect(listProposals(db, ann.id)).toHaveLength(1);
 	});
 });
 
@@ -948,7 +1040,11 @@ test('an agent can write a Heavy Duty programme, which the person then approves'
 	setup.programme.minRestDays = 3;
 	setup.programme.days.push.exercises[0].exercise = exercises[0].id;
 
-	const proposed = await ask('propose_change', { setup, baseRevision: revision });
+	const proposed = await ask('propose_change', {
+		requestId: uuid(1),
+		setup,
+		baseRevision: revision
+	});
 	expect(proposed.changes).toContain('Setup name: "Push, Pull, Legs" becomes "Mentzer"');
 	const preview = await ask('preview_change', { proposalId: proposed.proposalId });
 	expect(preview.outcome).toBe('noHistory');

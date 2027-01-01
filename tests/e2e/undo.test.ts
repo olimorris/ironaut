@@ -60,7 +60,11 @@ function changeEveryPart(setup: Setup): Setup {
 /** Leaves a change from the agent waiting on the Setup screen. Returns the setup it would make. */
 async function proposeFromAgent({ revision, setup }: CurrentSetup) {
 	const changed = changeEveryPart(setup);
-	await agent.call('propose_change', { baseRevision: revision, setup: changed });
+	await agent.call('propose_change', {
+		requestId: crypto.randomUUID(),
+		baseRevision: revision,
+		setup: changed
+	});
 	await person.open('/setups');
 	return changed;
 }

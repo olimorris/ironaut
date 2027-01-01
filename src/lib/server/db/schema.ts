@@ -309,6 +309,11 @@ export const setupProposals = sqliteTable(
 		importedExercises: text('imported_exercises', { mode: 'json' }).$type<
 			SetupExport['exercises']
 		>(),
+		/**
+		 * Chosen by the agent that proposed this, so that sending it again adds nothing. Null if it
+		 * didn't come from `propose_change`, or is from before the tool took one.
+		 */
+		requestId: text('request_id'),
 		status: text('status', { enum: ['waiting', 'approved', 'rejected'] })
 			.notNull()
 			.default('waiting'),
@@ -318,6 +323,7 @@ export const setupProposals = sqliteTable(
 	},
 	(table) => [
 		index('setup_proposals_user').on(table.userId),
+		unique('setup_proposals_user_request').on(table.userId, table.requestId),
 		check('setup_proposals_status', sql`${table.status} in ('waiting', 'approved', 'rejected')`)
 	]
 );

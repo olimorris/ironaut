@@ -8,13 +8,17 @@ import {
 import { READ } from '../oauth/scopes.ts';
 import { defineTool, READS_ONLY } from './define-tool.ts';
 
-/** What `validateSetup` checks that the JSON Schema can't. Keep it in step with `references.ts`. */
+/**
+ * What the JSON Schema can't say: the rules that `validateSetup` checks, which have to stay in step
+ * with `references.ts`, and warnings about how progression rules behave.
+ */
 const EXTRA_RULES = [
 	'Every day in `programme.rotation` has to be a key in `programme.days`.',
 	"Every exercise's `exercise` has to be the ID of an exercise this person can use. The IDs in the examples are all built in. Find others with search_exercises, and never make one up.",
 	"An exercise's `warmup`, if it has one, has to be a key in `warmups`. Its `progression` has to be a key in `progression`.",
 	'In each list of progression rules, the last rule must leave out `when`, and every other rule must have one. The first rule whose conditions all hold is used, so put the most specific first.',
 	"A rule's `flag`, if it has one, has to be a key in `voice`.",
+	'A weight reduction set by a rule counts as a decline. So a rule with `declines` that reduces the weight can trigger again at the next session and keep reducing. For declines, use `"hold"` with a `flag`, as the default and Heavy Duty examples do.',
 	'The first number in `repRange` must not be higher than the second.',
 	'Text in `voice`, and the `wording` of a `target`, can use only the placeholders {weight}, {aimReps} and {exercise}.',
 	'`screens.workout` has to include `rep-stepper`, `done-button`, and either `weight-stepper` or `target`. Include `cue` if the setup has messages in `voice`, or they have nowhere to show.',
@@ -41,7 +45,9 @@ export const getSchema = defineTool({
 			),
 		extraRules: z
 			.array(z.string())
-			.describe("Rules that a setup also has to follow, which the JSON Schema can't express"),
+			.describe(
+				"What the JSON Schema can't express: rules that a setup also has to follow, and warnings about how progression rules behave"
+			),
 		examples: z
 			.array(
 				z.object({

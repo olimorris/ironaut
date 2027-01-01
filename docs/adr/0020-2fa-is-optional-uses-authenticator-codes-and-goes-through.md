@@ -68,4 +68,4 @@ This replaces 0010's rule that `finishSignIn` is the only way to a new session. 
 - Someone who has just used a code has to wait up to 30 seconds for the next one before changing 2FA settings
 - Someone who loses both their phone and their recovery codes needs whoever runs the server
 - A new place that asks for a code calls `checkCode`, and gets the limits and reuse rules with it
-- The reset command runs on plain Node, so `src/lib/server/two-factor/store.ts` and what it imports can't use `$app/...`. Like the password command in 0019, it can't run in the Docker image until the `Dockerfile` copies the files it needs
+- The reset command runs on plain Node, so `src/lib/server/two-factor/store.ts` and what it imports can't use `$app/...`. The Docker image includes what the command needs

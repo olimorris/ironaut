@@ -11,6 +11,7 @@ import { startServer, type Server } from './server.ts';
 
 const HEADINGS =
 	'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE';
+const PREVIEW = '/settings/import?/preview';
 const IMPORT = '/settings/import?/import';
 const TWO_MEGABYTES = 2 * 1024 * 1024;
 
@@ -182,6 +183,42 @@ describe('importing from Strong', () => {
 
 		await person.sees("There's nothing to add");
 		await person.sees('3 workouts are already in Ironaut');
+	});
+
+	test('nothing can be changed while the preview is on its way, so it matches the import', async () => {
+		await openImport(person);
+		const rows = [row('2026-03-02', 'Bench Press (Barbell)', 1, 65)];
+		await readFile(person, writeExport('slow.csv', rows));
+		await person.sees('Check which Ironaut exercise');
+		expect(await person.readUsableButtons()).toEqual([
+			changeFor('Bench Press (Barbell)'),
+			'Continue',
+			'Back'
+		]);
+
+		const held = server.connection.holdNextReply('POST', PREVIEW);
+		await person.tapButton('Continue');
+		const release = await held;
+		// Without Back, the file and its unit can't be reached either.
+		expect(await person.readUsableButtons()).toEqual([]);
+		await person.tapButton('Back');
+		await person.sees('Check which Ironaut exercise');
+		release();
+
+		await person.sees('1 workout and 1 set will be added');
+		await person.sees('Weights are read as kg. The heaviest set in the file is 65 kg.');
+		await person.tapButton('Import');
+		await person.sees('Added 1 workout and 1 set');
+		const sets = (await person.readWorkoutsOnServer()).flatMap(({ sets }) => sets);
+		expect(sets.filter(({ weightKg }) => weightKg === 65)).toHaveLength(1);
+
+		// Once a preview has arrived, going back lets them change the choices again.
+		await openImport(person);
+		await readFile(person, join(filesFolder, 'slow.csv'));
+		await person.tapButton('Continue');
+		await person.sees("There's nothing to add");
+		await person.tapButton('Back');
+		expect(await person.readUsableButtons()).toContain(changeFor('Bench Press (Barbell)'));
 	});
 
 	test('a file of years of workouts, over the request limit, is imported', async () => {

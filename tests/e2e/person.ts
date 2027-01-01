@@ -391,6 +391,13 @@ export class Person {
 		return this.tap(`::-p-aria([name="${name}"][role="button"])`);
 	}
 
+	/** The names of the page's buttons that can be pressed now. */
+	readUsableButtons() {
+		return this.page.$$eval('main button:enabled', (buttons) =>
+			buttons.map((button) => button.ariaLabel ?? button.textContent.trim())
+		);
+	}
+
 	tapLink(name: string) {
 		return this.tap(`main a::-p-text(${name})`);
 	}

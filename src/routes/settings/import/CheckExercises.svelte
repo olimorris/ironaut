@@ -27,6 +27,7 @@
 		choices: Map<string, ExerciseChoice>;
 		onback: () => void;
 		oncontinue: () => void;
+		/** Nothing can be changed meanwhile, so that the preview is of the choices that are imported. */
 		isSending: boolean;
 	}
 
@@ -86,6 +87,7 @@
 							aria-label={isDecided
 								? `Change the exercise for ${name}`
 								: `Choose an exercise for ${name}`}
+							disabled={isSending}
 							onclick={() => open(name)}
 						>
 							{isDecided ? 'Change' : 'Choose'}
@@ -119,7 +121,7 @@
 	<Button size="large" disabled={undecided > 0 || isSending} onclick={oncontinue}>
 		{isSending ? 'Checking…' : 'Continue'}
 	</Button>
-	<Button variant="outlined" size="large" onclick={onback}>Back</Button>
+	<Button variant="outlined" size="large" disabled={isSending} onclick={onback}>Back</Button>
 </div>
 
 <Panel bind:open={isChoosing} title={chosenName}>

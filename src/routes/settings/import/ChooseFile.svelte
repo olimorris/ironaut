@@ -81,6 +81,7 @@
 			id="strong-file"
 			type="file"
 			accept=".csv,text/csv,text/comma-separated-values,text/plain"
+			disabled={isReading}
 			onchange={(event) => choose(event.currentTarget)}
 		/>
 		{#if file && isFieldEmpty}

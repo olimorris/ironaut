@@ -67,6 +67,7 @@ test('every other page is named, says it needs a connection, and can be tried ag
 		'/settings/two-factor': 'Two-factor sign-in',
 		'/settings/connections': 'Connections',
 		'/settings/connections/new-key': 'Connections',
+		'/settings/clear-data': 'Clear data',
 		'/oauth/authorize?client_id=x': 'Connect an app',
 		'/sign-in': 'Sign in'
 	};
@@ -77,6 +78,9 @@ test('every other page is named, says it needs a connection, and can be tried ag
 		expect(await text(), path).toContain('Try again');
 		expect(await text(), path).toContain('Go to Today');
 	}
+
+	await open('/settings/clear-data');
+	await see('Clearing data needs a connection.');
 
 	await open('/workout');
 	await see("There's no workout in progress. Start one from Today.");

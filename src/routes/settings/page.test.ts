@@ -108,6 +108,19 @@ test('the link to GitHub is below everything else', async () => {
 	);
 });
 
+test('Clear data is linked on its own, between signing out everywhere and the version', async () => {
+	const body = await openSettings(signedInDevice(db, ann));
+
+	const link = body.indexOf('href="/settings/clear-data"');
+	expect(link).toBeGreaterThan(body.indexOf('action="?/signOutEverywhere"'));
+	expect(link).toBeLessThan(body.indexOf('aria-label="Ironaut on GitHub"'));
+	expect(body).toContain('>Clear data<');
+	// It has a card to itself.
+	const fromCard = body.slice(body.lastIndexOf('class="card', link));
+	const untilVersion = fromCard.slice(0, fromCard.indexOf('aria-label="Ironaut on GitHub"'));
+	expect(untilVersion.split('<a ')).toHaveLength(3);
+});
+
 test('only the admin sees the link to People', async () => {
 	const admin = await addAccount(db, 'Cara', 'admin');
 

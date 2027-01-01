@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Db } from '#lib/server/db/index.ts';
 import { replayProposal } from '#lib/server/preview/index.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
-import type { Setup, SetupValidation } from '#lib/setup/index.ts';
+import type { ExerciseInDay, Setup, SetupValidation } from '#lib/setup/index.ts';
 
 /** What a proposal would do, for the parts it changes. A part it leaves alone is null. */
 export interface ProposalPreview {
@@ -38,13 +38,24 @@ export function previewProposal(
 	};
 }
 
-/** What targets are worked out from. Names of days and their order don't change any. */
+/**
+ * What targets are worked out from. The names and order of days don't change any, and neither do an
+ * exercise's note, rest time or superset.
+ */
 function rulesOf({ programme, progression }: Setup) {
 	const exercisesByDay = Object.entries(programme.days).map(
-		([key, day]) => [key, day.exercises] as const
+		([key, day]) => [key, day.exercises.map(targetPartsOf)] as const
 	);
 	return { exercisesByDay: Object.fromEntries(exercisesByDay), progression };
 }
+
+/** Blanks what can't change a target. A field added later counts until it's blanked here. */
+const targetPartsOf = (exercise: ExerciseInDay) => ({
+	...exercise,
+	note: undefined,
+	restSeconds: undefined,
+	superset: undefined
+});
 
 const screenOf = ({ screens, voice }: Setup): ScreenSetup => ({
 	workout: screens.workout,

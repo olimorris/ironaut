@@ -376,6 +376,78 @@ test('a change to neither shows no preview', async () => {
 	expect(await firstPreview()).toEqual({ replay: null, screen: null });
 });
 
+test.each<[string, (setup: Setup) => void, string]>([
+	[
+		'a note',
+		(setup) => {
+			setup.programme.days.push.exercises[0].note = 'Seat height 5';
+		},
+		'Seat height 5'
+	],
+	[
+		'a rest time',
+		(setup) => {
+			setup.programme.days.push.exercises[0].restSeconds = 90;
+		},
+		'rest of 90 seconds'
+	],
+	[
+		'a superset',
+		(setup) => {
+			const [bench, shoulderPress] = setup.programme.days.push.exercises;
+			bench.superset = 'a';
+			shoulderPress.superset = 'a';
+		},
+		'superset'
+	]
+])('a change to only %s is listed, without a replay', async (_, edit, listed) => {
+	logBench(1, 10);
+	const replay = vi.spyOn(previews, 'replayProposal');
+	proposeEdited(edit);
+
+	const data = await pageData();
+
+	expect(data.waitingProposals[0].preview).toEqual({ replay: null, screen: null });
+	expect(data.waitingProposals[0].changes).toContainEqual(expect.stringContaining(listed));
+	expect(replay).not.toHaveBeenCalled();
+	const body = renderPage(data);
+	expect(body).toContain(listed);
+	expect(body).not.toContain('What it would have done');
+	replay.mockRestore();
+});
+
+test.each<[string, (setup: Setup) => void]>([
+	[
+		'the exercises',
+		(setup) => {
+			setup.programme.days.push.exercises.pop();
+		}
+	],
+	[
+		"the exercises' order",
+		(setup) => {
+			setup.programme.days.push.exercises.reverse();
+		}
+	],
+	[
+		'the sets',
+		(setup) => {
+			setup.programme.days.push.exercises[0].sets = 5;
+		}
+	],
+	[
+		'the progression rules',
+		(setup) => {
+			const { progression } = setup.programme.days.push.exercises[0];
+			setup.progression[progression].at(-1)!.then.aimReps = 'range.min';
+		}
+	]
+])('a change to %s shows the replay', async (_, edit) => {
+	proposeEdited(edit);
+
+	expect(renderPage(await pageData())).toContain('What it would have done');
+});
+
 test('says when the replay fails, and the change can still be accepted', async () => {
 	vi.spyOn(console, 'error').mockImplementation(() => {});
 	const replay = vi.spyOn(previews, 'replayProposal').mockImplementation(() => {

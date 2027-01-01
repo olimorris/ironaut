@@ -1,10 +1,15 @@
 <!-- Shown in place of a page that can't be loaded: Today, the workout in progress, History, or what needs a
 	connection. -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
-	import { accountToShowOffline, WorkoutStorage } from '#lib/workout/storage.ts';
+	import {
+		accountToShowOffline,
+		onWorkoutStorageChange,
+		WorkoutStorage
+	} from '#lib/workout/storage.ts';
 	import SavedHistoryList from '../../routes/history/SavedHistoryList.svelte';
 	import SavedHistoryWorkout from '../../routes/history/SavedHistoryWorkout.svelte';
 	import HistoryScreen from '../../routes/history/+layout.svelte';
@@ -19,8 +24,12 @@
 	/** The workout's ID on the page for one past workout. */
 	let pastWorkoutId = $derived(path.match(/^\/history\/([^/]+)$/)?.[1]);
 
-	/** Read once for each page, so that a workout stays open once it has been. */
+	/** Goes up to look for a workout again. */
+	let timesLookedAgain = $state(0);
+
+	/** Not read again once there is one, so that a workout stays open once it has been. */
 	let workoutToOpen = $derived.by(() => {
+		void timesLookedAgain;
 		if (path !== '/workout') return null;
 		const account = accountToShowOffline();
 		if (account === null) return null;
@@ -30,6 +39,14 @@
 		if (!workout) return 'none in progress';
 		return data ? { storage, workout, data } : null;
 	});
+	let isWorkoutOpen = $derived(workoutToOpen !== null && typeof workoutToOpen === 'object');
+
+	// The page can open before slow storage has been read.
+	onMount(() =>
+		onWorkoutStorageChange(() => {
+			if (!isWorkoutOpen) timesLookedAgain++;
+		})
+	);
 </script>
 
 <svelte:head>

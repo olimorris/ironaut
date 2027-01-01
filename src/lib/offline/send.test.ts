@@ -10,16 +10,24 @@ import { addAccount } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { editSet, readHistory } from '#lib/server/history/index.ts';
-import { loadWorkouts, workoutsSaved, WorkoutStorage } from '#lib/workout/storage.ts';
+import { defaultSetup } from '#lib/setup/index.ts';
+import {
+	loadWorkouts,
+	onWorkoutStorageChange,
+	workoutsSaved,
+	WorkoutStorage,
+	type WorkoutInProgress
+} from '#lib/workout/storage.ts';
 import { POST as postSession } from '../../routes/api/v1/sessions/+server.ts';
 import { POST as postSet } from '../../routes/api/v1/sets/+server.ts';
 import { POST as postEdit } from '../../routes/api/v1/sets/edits/+server.ts';
 import { GET as getAccount } from '../../routes/workout/account/+server.ts';
+import { announceDeviceChange } from './changes.ts';
 import { connection } from './connection.svelte.ts';
-import { ACCOUNT_HEADER } from './format.ts';
+import { ACCOUNT_HEADER, NOBODY } from './format.ts';
 import { readUnsentSets } from './queue.ts';
 import { sendWaiting } from './send.ts';
-import { readOwner, updateOwner } from './store.ts';
+import { readOwner, readPrivateData, updateOwner } from './store.ts';
 
 let db: Db;
 let ann: User;
@@ -321,5 +329,140 @@ describe('a change to a set', () => {
 
 		expect(storedReps()).toEqual([12]);
 		expect(storage.readSets(session.id)).toMatchObject([{ set: { fullReps: 12 } }]);
+	});
+});
+
+describe("while another account's change waits to learn whose device it is", () => {
+	const BOB = 1000;
+	const bobsStorage = new WorkoutStorage(BOB);
+	/** Answers the requests to `/health` that are waiting, and later ones. Null is no connection. */
+	let answerWho: (account: string | null) => void;
+
+	beforeEach(() => {
+		const answer = new Promise<string | null>((done) => (answerWho = done));
+		vi.stubGlobal('fetch', async () => {
+			const account = await answer;
+			if (account === null) throw new TypeError('Failed to fetch');
+			return new Response('ok', { headers: { [ACCOUNT_HEADER]: account } });
+		});
+		// Every change has to settle before the next test.
+		return () => answerWho(String(ann.id));
+	});
+
+	const workoutAt = (weightKg: number): WorkoutInProgress => ({
+		session,
+		setup: defaultSetup,
+		revision: 1,
+		startingWeightsKg: {},
+		typedStartingWeight: null,
+		enteredSet: {
+			position: 1,
+			setNumber: 1,
+			weightKg,
+			fullReps: 8,
+			partialReps: 0,
+			restPauseReps: 0
+		},
+		timerStartPressedAt: {},
+		swappedInExerciseIds: {},
+		pickedEquipmentIds: {}
+	});
+
+	const savedWorkout = async () => (await readPrivateData()).entries.get('workout-in-progress');
+	const savedSetKeys = async () =>
+		[...(await readPrivateData()).entries.keys()].filter((key) => key.startsWith('sets/'));
+
+	/** Puts a set of Bob's in the queue, and then has the server confirm it. */
+	function confirmBobsSet() {
+		bobsStorage.saveSession(session, { isConfirmed: false });
+		bobsStorage.saveSet(setNumber(1));
+		bobsStorage.confirmSent({ set: setNumber(1), isConfirmed: false });
+	}
+
+	async function expectAnnsChangesSaved() {
+		storage.saveWorkout(workoutAt(62.5));
+		await vi.waitFor(async () => expect(await savedWorkout()).toEqual(workoutAt(62.5)));
+		storage.endWorkout();
+		await vi.waitFor(async () => expect(await savedWorkout()).toBeUndefined());
+	}
+
+	test("the owner's typed weight and finishing early are saved", async () => {
+		confirmBobsSet();
+		await expectAnnsChangesSaved();
+		expect(await savedSetKeys()).toEqual([]);
+	});
+
+	test('so they are between two times that the server cannot be reached', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			confirmBobsSet();
+			answerWho(null);
+			await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+			await expectAnnsChangesSaved();
+
+			vi.stubGlobal('fetch', async () => {
+				return new Response('ok', { headers: { [ACCOUNT_HEADER]: String(BOB) } });
+			});
+			await vi.advanceTimersByTimeAsync(5000);
+		} finally {
+			vi.useRealTimers();
+		}
+		await workoutsSaved();
+		expect(await savedSetKeys()).toEqual([`sets/${uuid(101)}`]);
+	});
+
+	test('its own later changes are saved after it, in order, once the device is theirs', async () => {
+		const put = vi.spyOn(IDBObjectStore.prototype, 'put');
+		confirmBobsSet();
+		bobsStorage.saveWorkout(workoutAt(40));
+		bobsStorage.saveWorkout(workoutAt(50));
+		await expectAnnsChangesSaved();
+		put.mockClear();
+		answerWho(String(BOB));
+		await workoutsSaved();
+
+		expect(put.mock.calls.map(([, key]) => key).filter((key) => key !== 'owner')).toEqual([
+			`sessions/${session.id}`,
+			// The queue's entries have their key inside them.
+			undefined,
+			`sets/${uuid(101)}`,
+			'workout-in-progress',
+			'workout-in-progress'
+		]);
+		expect(await savedWorkout()).toEqual(workoutAt(50));
+		expect(await readUnsentSets()).toEqual([]);
+	});
+
+	test.each([
+		["the owner's", () => String(ann.id)],
+		["nobody's", () => NOBODY]
+	])('it is refused if the device turns out to be %s', async (_, account) => {
+		confirmBobsSet();
+		bobsStorage.saveWorkout(workoutAt(40));
+		answerWho(account());
+		await workoutsSaved();
+
+		expect(await savedSetKeys()).toEqual([]);
+		expect(await savedWorkout()).toBeUndefined();
+		// The server has it, so it's no longer waiting.
+		expect(await readUnsentSets()).toEqual([]);
+		await vi.waitFor(() => expect(bobsStorage.readWorkout()).toBeUndefined());
+	});
+
+	test('a set of theirs that was removed before it was sent does not come back', async () => {
+		bobsStorage.saveSession(session, { isConfirmed: false });
+		bobsStorage.saveSet(setNumber(1));
+		bobsStorage.removeSet(session, setNumber(1), at(40));
+		const isReadAgain = new Promise<void>((done) => {
+			const stop = onWorkoutStorageChange(() => {
+				stop();
+				done();
+			});
+		});
+		// As another tab does when it has saved something.
+		announceDeviceChange();
+		await isReadAgain;
+
+		expect(bobsStorage.countWaitingSets()).toBe(0);
 	});
 });

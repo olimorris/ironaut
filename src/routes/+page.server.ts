@@ -11,9 +11,11 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = ({ locals }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
+	const readAt = new Date().toISOString();
 	const { revision, setup } = currentRevision(db, userId);
 	return {
 		accountId: userId,
+		readAt,
 		received: { revision, setup },
 		exercises: listUserExercises(db, userId).map(({ id, name }) => ({ id, name })),
 		sessions: readHistory(db, userId, { from: '0000-01-01', to: '9999-12-31' }).map(

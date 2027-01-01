@@ -15,9 +15,13 @@
 
 	$effect(() => {
 		const storage = new WorkoutStorage(data.accountId);
-		const opened = untrack(() => openWorkout(storage));
+		let opened = untrack(() => openWorkout(storage));
 		workout = opened;
-		return onWorkoutStorageChange(() => opened?.refresh());
+		return onWorkoutStorageChange(() => {
+			if (opened) return opened.refresh();
+			// The page can open before slow storage has been read.
+			workout = opened = openWorkout(storage);
+		});
 	});
 
 	function openWorkout(storage: WorkoutStorage): ActiveWorkout | null {

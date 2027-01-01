@@ -74,14 +74,38 @@
 		flex: 1;
 		flex-direction: column;
 		gap: var(--gap-sections);
-		padding: var(--space-3) var(--page-side) calc(var(--space-7) + var(--safe-bottom));
+		padding: var(--space-3) var(--page-side)
+			calc(var(--space-7) + var(--safe-bottom) + var(--room-message));
 	}
 
 	/* The bottom bar is over the home bar, where it shows. */
 	@media (max-width: 767.98px) {
 		:global(:root:not([data-layout='column'], [data-layout='split'])) .navigation main {
-			padding-bottom: var(--space-7);
+			padding-bottom: calc(var(--space-7) + var(--room-message));
 		}
+	}
+
+	/*
+	 * Panes side by side scroll by themselves, so the frame is exactly as tall as the screen. Whatever
+	 * is above the panes takes its height from them, and they never cover it.
+	 */
+	:global(:root[data-layout='split']) .frame:has(:global(.two-panes)) {
+		height: 100dvh;
+	}
+
+	:global(:root[data-layout='split']) .column:has(:global(.two-panes)) {
+		min-height: 0;
+	}
+
+	:global(:root[data-layout='split']) main:has(:global(.two-panes)) {
+		min-height: 0;
+		padding: 0;
+		gap: 0;
+	}
+
+	/* Its messages start at the left, so that their words don't cross the fold. */
+	:global(:root[data-layout='split']) .column > :global([role='status'] p) {
+		text-align: left;
 	}
 
 	@media (min-width: 768px) {

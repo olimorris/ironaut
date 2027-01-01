@@ -109,6 +109,17 @@ test('the layout follows the phone as it folds and moves between halves', () => 
 	expect(phone.layout()).toBe('column');
 });
 
+test('swapping the halves of Split View moves the strip to the other side', () => {
+	const phone = open(469, 669, STRIP);
+
+	phone.resize(469, 669, LEFT_HALF);
+	expect(phone.layout()).toBe('column left');
+	phone.resize(469, 669, STRIP);
+	expect(phone.layout()).toBe('column');
+	phone.resize(469, 669, LEFT_HALF);
+	expect(phone.layout()).toBe('column left');
+});
+
 describe('while typing', () => {
 	test('unfolding with the keyboard up gives split, and scrolls the field into view', () => {
 		const phone = open(466, 678, STRIP);

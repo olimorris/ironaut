@@ -87,7 +87,7 @@ Each exercise shows its target, its note if it has one, and a row for each set, 
 - The weight and reps are already filled in, from the target or the warm-up. Change them to what you did
 - The box at the end ticks the set as done. Press it again to take the tick back and change the set
 
-This screen doesn't use the [layout of the workout screen](../reference/workout-screen.md) from your setup. It records full reps only, so add partials and rest-pause reps in History afterwards.
+This screen doesn't use the [layout of the workout screen](../reference/workout-screen.md) from your setup, except for the length of its [rest timer](#rest-timer). It records full reps only, so add partials and rest-pause reps in History afterwards.
 
 With no history for an exercise on its equipment, enter a **Starting weight** and press **Use this weight**.
 

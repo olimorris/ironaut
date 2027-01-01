@@ -13,6 +13,15 @@
 		const ticking = setInterval(() => workout.readClock(), 250);
 		return () => clearInterval(ticking);
 	});
+
+	let runningRest = $state<HTMLElement>();
+
+	// Before the page is redrawn, while the buttons are still there to have the focus.
+	$effect.pre(() => {
+		if (workout.isRestOver && runningRest?.contains(document.activeElement)) {
+			workout.moveFocusFromRestButtons();
+		}
+	});
 </script>
 
 <!-- Catches up at once on coming back, without waiting for the next tick. -->
@@ -20,7 +29,7 @@
 <svelte:window onpageshow={() => workout.readClock()} />
 
 {#if isRunning}
-	<div class="rest">
+	<div class="rest" bind:this={runningRest}>
 		<!-- A timer isn't read out as it changes. -->
 		<p class="time" role="timer" aria-label="Rest">{workout.restTimeLeft}</p>
 		<Button variant="soft" aria-label="15 seconds less" onclick={() => workout.shortenRest()}>

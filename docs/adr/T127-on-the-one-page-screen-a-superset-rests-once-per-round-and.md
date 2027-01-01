@@ -2,7 +2,7 @@
 date: 2027-01-01
 topics: ["history", "setup", "offline"]
 paths: ["src/lib/workout/rests.ts", "src/lib/workout/open-workout.svelte.ts", "src/lib/workout/storage.ts", "src/lib/workout/one-page.svelte.ts", "src/lib/setup/schema.ts"]
-amends: [T111]
+amends: [T111, T114]
 ---
 
 # On the one-page screen a superset rests once per round, and the rest is kept with the workout
@@ -26,6 +26,10 @@ The one-page screen (see T114) gets a rest timer and shows supersets. Sets there
 - Only the set of the last exercise in a round has a rest, with that exercise's length
 - This replaces T111's rule that `restSeconds` means the same in a superset. Its other rules stand
 - A superset is neighbouring places in the workout with the same label. An added exercise never has one
+
+**What this changes in T114**
+
+- The one-page screen now uses one thing from `screens.workout`: the length of the first `rest` timer. So changing or removing that timer changes the rests on this screen. The rest of the layout still has no effect on it, and T114's other rules stand
 
 **How the rest is kept**
 

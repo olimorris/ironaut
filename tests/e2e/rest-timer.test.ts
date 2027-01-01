@@ -124,6 +124,28 @@ test('a superset rests only after each round, and the countdown can be changed',
 	await vi.waitFor(async () => expect(await person.readScreen()).not.toContain('Rest over'));
 });
 
+/** Starts a rest by hand and shortens it until it has 15 seconds left at most. */
+async function startShortRest() {
+	await person.tapButton('Start rest');
+	for (let press = 0; press < 7; press++) await person.tapButton('15 seconds less');
+	await expectAbout(15);
+}
+
+test('when the time runs out, the focus moves only if it was on one of the rest buttons', async () => {
+	await startResting();
+
+	await startShortRest();
+	await person.focusButton('Skip rest');
+	await person.sees('Rest over');
+	await vi.waitFor(async () => expect(await person.readFocusedName()).toBe('Start rest'));
+	await person.tapButton('Dismiss rest over');
+
+	await startShortRest();
+	await person.focusFieldAtFoot(`Reps for ${PRESS}, set 2`);
+	await person.sees('Rest over');
+	expect(await person.readFocusedName()).toBe(`Reps for ${PRESS}, set 2`);
+});
+
 test('a rest and its changes are kept through a reload with no connection', async () => {
 	await person.canWorkOffline();
 	await startResting();

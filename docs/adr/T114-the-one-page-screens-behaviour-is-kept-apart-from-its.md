@@ -3,6 +3,7 @@ date: 2027-01-01
 topics: ["layout", "setup", "history"]
 paths: ["src/lib/workout/**", "src/routes/workout/**"]
 amends: [31]
+amended_by: [T127]
 ---
 
 # The one-page screen's behaviour is kept apart from its drawing, and the screen is chosen only when a workout starts

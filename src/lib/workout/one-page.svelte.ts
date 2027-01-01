@@ -212,6 +212,11 @@ export class OnePageWorkout {
 		if (this.isRestOver) this.#focus(FOCUS.startRest);
 	}
 
+	/** Call it if one of the rest's buttons has the focus when they go because the time is up. */
+	moveFocusFromRestButtons() {
+		this.#focus(FOCUS.startRest);
+	}
+
 	lengthenRest() {
 		this.readClock();
 		this.#open.changeRestLength(REST_STEP_SECONDS);

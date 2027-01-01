@@ -124,7 +124,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.dayName}, {formatDate(data.session.date)} · Ironaut</title>
+	<title>{data.dayName}, {formatDate(data.session.date)} - Ironaut</title>
 </svelte:head>
 
 <PageHeader title={data.dayName}>

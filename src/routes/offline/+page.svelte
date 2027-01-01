@@ -4,7 +4,7 @@
 </script>
 
 <svelte:head>
-	<title>Offline · Ironaut</title>
+	<title>Offline - Ironaut</title>
 </svelte:head>
 
 <!-- Only seen by someone who types in this address. -->

@@ -41,7 +41,7 @@
 </script>
 
 <svelte:head>
-	<title>History · Ironaut</title>
+	<title>History - Ironaut</title>
 </svelte:head>
 
 <PageHeader title="History" />

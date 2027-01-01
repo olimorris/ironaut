@@ -18,7 +18,7 @@ const props = { data, params: {}, form: null };
 test('the front page says Today', () => {
 	const { head, body } = render(Page, { props });
 
-	expect(head).toContain('<title>Today · Ironaut</title>');
+	expect(head).toContain('<title>Today - Ironaut</title>');
 	expect(body).toMatch(/<h1[^>]*>Today<\/h1>/);
 });
 

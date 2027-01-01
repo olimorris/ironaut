@@ -13,7 +13,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>{page.status} · Ironaut</title>
+	<title>{page.status} - Ironaut</title>
 </svelte:head>
 
 {#if page.status === 404}

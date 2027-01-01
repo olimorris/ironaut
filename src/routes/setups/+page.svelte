@@ -80,7 +80,7 @@
 </script>
 
 <svelte:head>
-	<title>Setup · Ironaut</title>
+	<title>Setup - Ironaut</title>
 </svelte:head>
 
 <TwoPanes>

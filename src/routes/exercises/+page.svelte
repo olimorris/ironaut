@@ -86,7 +86,7 @@
 </script>
 
 <svelte:head>
-	<title>Exercises · Ironaut</title>
+	<title>Exercises - Ironaut</title>
 </svelte:head>
 
 <PageHeader title="Exercises">

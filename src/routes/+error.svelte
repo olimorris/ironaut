@@ -6,7 +6,7 @@
 
 <!-- With no connection, the layout shows `OfflinePage` in place of this. -->
 <svelte:head>
-	<title>{page.status} · Ironaut</title>
+	<title>{page.status} - Ironaut</title>
 </svelte:head>
 
 <PageHeader title={String(page.status)} />

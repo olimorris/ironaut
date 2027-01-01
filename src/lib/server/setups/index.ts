@@ -1,7 +1,7 @@
 // Reading setups and proposing changes to them. Every function takes the person's user ID, and only
-// reaches that person's setups. Nothing here can put a change into effect: that's in `decide.ts`,
-// which the API and agents' connections must never import, and `migrate-current.ts`, which runs when
-// the app starts.
+// reaches that person's setups. Nothing here can put a change into effect, including a person's own
+// edit: that's in `decide.ts`, which the API and agents' connections must never import, and
+// `migrate-current.ts`, which runs when the app starts.
 
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { defaultSetup } from '../../setup/built-in/default.ts';
@@ -16,6 +16,7 @@ import type { Db } from '../db/index.ts';
 import { setupProposals, setupRevisions } from '../db/schema.ts';
 import { importedExercisesToAdd, type ImportedExercise } from '../exercises/imported.ts';
 import { listUserExercises, userExerciseIds } from '../exercises/index.ts';
+import { usedWorkoutKeys } from '../history/setup-days.ts';
 import { toCurrentFormat } from './current-format.ts';
 import { describeChanges } from './describe-changes.ts';
 
@@ -112,6 +113,36 @@ export function readRevision(db: Db, userId: number, revision: number): Revision
 		.from(setupRevisions)
 		.where(and(eq(setupRevisions.userId, userId), eq(setupRevisions.revision, revision)))
 		.get();
+}
+
+export interface SetupToEdit {
+	/** In the current format. */
+	setup: Setup;
+	/** The revision to give `saveEditedSetup`. */
+	revision: number;
+	/** The keys in history, which a new workout must not take. */
+	usedWorkoutKeys: ReadonlySet<string>;
+	/** True if a proposal can still be approved, which saving an edit would put out of date. */
+	hasWaitingProposal: boolean;
+}
+
+/**
+ * What's needed to start editing the person's setup by hand. `errors` says why a setup in an older
+ * format can't be edited.
+ */
+export function readSetupToEdit(db: Db, userId: number): SetupToEdit | { errors: SetupError[] } {
+	const current = currentRevision(db, userId);
+	const migrated = toCurrentFormat(db, userId, current.setup);
+	if (!migrated.ok) return { errors: migrated.errors };
+
+	return {
+		setup: migrated.setup,
+		revision: current.revision,
+		usedWorkoutKeys: usedWorkoutKeys(db, userId),
+		hasWaitingProposal: listProposals(db, userId).some(
+			({ status, isOutOfDate }) => status === 'waiting' && !isOutOfDate
+		)
+	};
 }
 
 /**

@@ -15,6 +15,7 @@ function wrongValueMessage(message: string) {
 }
 
 const wholeNumberFromOne = z.int().min(1);
+const wholeNumberFromZero = z.int().min(0);
 const nonEmptyText = z.string().min(1);
 
 const exerciseInDay = z
@@ -45,7 +46,27 @@ const exerciseInDay = z
 			.optional(),
 		progression: z
 			.string()
-			.describe('The rules that set the next target: a name from `progression`.')
+			.describe('The rules that set the next target: a name from `progression`.'),
+		note: nonEmptyText
+			.describe(
+				'A note pinned to this exercise, for form cues and machine settings, such as "Seat height 5". Plain text, not empty. It has no placeholders, so braces show as typed. Leave it out for no note.'
+			)
+			.optional(),
+		restSeconds: z
+			.union([wholeNumberFromZero, z.array(wholeNumberFromZero).min(1)], {
+				error: wrongValueMessage(
+					'Must be a whole number of seconds, 0 or more, or a list with one for each set'
+				)
+			})
+			.describe(
+				"How long to rest after the working sets of this exercise, in whole seconds, 0 or more. Give one number to rest that long after every set, such as 90, or a list with exactly one number for each of its `sets`, the last set included, such as [60, 60, 120] for 3 sets. 0 means no rest. It means the same in a superset: the rest after each set of this exercise, before the next exercise's set. Leave it out to use the rest `timer` in `screens.workout`, if there is one."
+			)
+			.optional(),
+		superset: nonEmptyText
+			.describe(
+				'Puts this exercise in a superset. The value is a label of your choice, not empty, such as "a". Two or more exercises next to each other in a day with the same label are one superset. Its sets are done in turn: one set of each exercise, in the order listed, then round again until all the sets are done. The exercises can have different numbers of `sets`, and one that has finished its sets is skipped. Use a different label for each superset in a day. The same label in another day is a separate superset. Leave it out for an exercise that is not in a superset.'
+			)
+			.optional()
 	})
 	.describe('An exercise to do on this day.');
 
@@ -165,7 +186,6 @@ const progressionRule = z
 
 const size = z.enum(['small', 'medium', 'large']);
 const position = z.enum(['top', 'inline', 'bottom']);
-const wholeNumberFromZero = z.int().min(0);
 
 function component<Name extends string, Options extends z.ZodRawShape>(
 	name: Name,
@@ -300,7 +320,13 @@ export const setupSchema = z
 					.array(workoutComponent)
 					.describe(
 						'The components on the workout screen, in order. Must include `rep-stepper`, `done-button`, and either `weight-stepper` or `target`. Undo, swap exercise and finish workout are always on screen, so they are not listed here.'
+					),
+				workoutStyle: z
+					.enum(['one-page', 'one-set'])
+					.describe(
+						'How a workout is laid out. "one-page" puts the whole workout on one page. "one-set" shows one set at a time, on the screen that `workout` describes. Leaving it out means "one-set". `workout` and the components it must include are required with either style.'
 					)
+					.optional()
 			})
 			.describe('What each screen shows.')
 	})

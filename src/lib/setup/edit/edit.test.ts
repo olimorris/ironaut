@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { defaultSetup } from '../built-in/default';
 import { heavyDutyExampleSetup } from '../built-in/heavy-duty';
-import { exerciseIds, fiveByFiveSetup, heavyDutySetup } from '../fixtures';
+import { exerciseIds, fiveByFiveSetup, heavyDutySetup, supersetSetup } from '../fixtures';
 import type { Setup } from '../schema';
 import { validateSetup } from '../validate';
 import {
 	addExercise,
 	addWorkout,
+	arrangeExercises,
 	changeExercise,
 	moveExercise,
 	moveInRotation,
@@ -36,6 +37,24 @@ const withRotation = (...rotation: string[]): Setup =>
 	expected(fiveByFiveSetup(), ({ programme }) => {
 		programme.rotation = rotation;
 	});
+
+/**
+ * 5x5 whose first workout has an exercise for each of these superset labels, where `-` has none.
+ * Each has its own note, to tell them apart.
+ */
+function withLabels(labels: string): Setup {
+	return expected(fiveByFiveSetup(), ({ programme }) => {
+		const [exercise] = programme.days.a.exercises;
+		programme.days.a.exercises = labels.split(' ').map((label, index) => ({
+			...exercise,
+			note: `Number ${index}`,
+			...(label === '-' ? {} : { superset: label })
+		}));
+	});
+}
+
+const labelsIn = ({ programme }: Setup) =>
+	programme.days.a.exercises.map(({ superset }) => superset ?? '-').join(' ');
 
 describe('workouts', () => {
 	test('adding puts an empty workout last in the rotation', () => {
@@ -217,11 +236,87 @@ describe('exercises', () => {
 		);
 	});
 
+	test('arranging removes what is left out, and orders the rest', () => {
+		const setup = withLabels('- - -');
+
+		const arranged = edit(setup, (opened) => arrangeExercises(opened, 'a', [2, 0]));
+
+		const [first, , third] = setup.programme.days.a.exercises;
+		expect(arranged.programme.days.a.exercises).toEqual([third, first]);
+	});
+
+	test('an added exercise gets no note, rest or superset', () => {
+		const setup = supersetSetup();
+
+		const added = addExercise(setup, 'a', 'deadlift', setup);
+
+		expect(Object.keys(added.programme.days.a.exercises.at(-1)!).sort()).toEqual([
+			'exercise',
+			'progression',
+			'repRange',
+			'sets'
+		]);
+	});
+
+	test.each<[string, number | number[], Parameters<typeof changeExercise>[3], number | number[]]>([
+		['fewer sets drop rests from the end', [10, 20, 30], { sets: 2 }, [10, 20]],
+		['more sets repeat the last rest', [10, 20, 30], { sets: 5 }, [10, 20, 30, 30, 30]],
+		['one rest for every set stays', 90, { sets: 5 }, 90],
+		['other changes keep the rests', [10, 20, 30], { toFailure: true }, [10, 20, 30]]
+	])('%s', (_, restSeconds, changes, expectedRests) => {
+		const setup = expected(fiveByFiveSetup(), ({ programme }) => {
+			Object.assign(programme.days.a.exercises[0], { sets: 3, restSeconds, note: 'Brace' });
+		});
+
+		const changed = edit(setup, (opened) => changeExercise(opened, 'a', 0, changes));
+
+		expect(changed).toEqual(
+			expected(setup, ({ programme }) => {
+				Object.assign(programme.days.a.exercises[0], changes, { restSeconds: expectedRests });
+			})
+		);
+	});
+
 	test.each([
 		['an unknown workout', () => removeExercise(fiveByFiveSetup(), 'toString', 0)],
+		['arranging a missing exercise', () => arrangeExercises(fiveByFiveSetup(), 'a', [0, 2])],
 		['a missing exercise', () => changeExercise(fiveByFiveSetup(), 'a', 2, { sets: 1 })],
 		['a missing place in the rotation', () => moveInRotation(fiveByFiveSetup(), 0, -1)]
 	])('%s throws', (_, change) => {
 		expect(change).toThrow();
+	});
+});
+
+describe('supersets after an edit', () => {
+	const remove = (index: number) => (setup: Setup) => removeExercise(setup, 'a', index);
+	const move = (from: number, to: number) => (setup: Setup) => moveExercise(setup, 'a', from, to);
+	const arrange =
+		(...indexes: number[]) =>
+		(setup: Setup) =>
+			arrangeExercises(setup, 'a', indexes);
+
+	test.each<[string, string, (setup: Setup) => Setup, string]>([
+		['removing one of a pair drops the other', 'a a -', remove(0), '- -'],
+		['removing one of three keeps the pair', 'a a a', remove(1), 'a a'],
+		['removing what is between two supersets keeps both', 'a a - b b', remove(2), 'a a b b'],
+		['moving an exercise between a pair drops both', '- a a', move(0, 1), '- - -'],
+		['an exercise moved into three leaves the pair', 'a a a -', move(3, 1), '- - a a'],
+		['the longest run keeps the label', 'a a a a a -', move(5, 2), '- - - a a a'],
+		['the first of two equal runs keeps it', 'a a a a -', move(4, 2), 'a a - - -'],
+		['another superset is left alone', 'a a b b', move(0, 3), '- b b -'],
+		['moving within a superset keeps it', 'a a a', move(0, 2), 'a a a'],
+		['only the final order counts', '- a a', arrange(1, 2, 0), 'a a -'],
+		['arranging can remove one of a pair', '- a a', arrange(2, 0), '- -']
+	])('%s', (_, labels, change, expectedLabels) => {
+		const setup = withLabels(labels);
+
+		const edited = edit(setup, change);
+
+		expect(labelsIn(edited)).toBe(expectedLabels);
+		expect(validateSetup(edited, exerciseIds).ok).toBe(true);
+		for (const exercise of edited.programme.days.a.exercises) {
+			const original = setup.programme.days.a.exercises.find(({ note }) => note === exercise.note)!;
+			expect({ ...exercise, superset: null }).toEqual({ ...original, superset: null });
+		}
 	});
 });

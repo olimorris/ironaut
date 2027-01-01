@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { defaultSetup } from '#lib/setup/built-in/default.ts';
+import { fiveByFiveSetup, supersetSetup } from '#lib/setup/fixtures.ts';
+import type { Setup } from '#lib/setup/index.ts';
 import { buildSetup, findDraftProblems, newDraftExercise, openDraft } from './draft.ts';
 
 const noKeys = new Set<string>();
@@ -30,6 +32,72 @@ describe('buildSetup', () => {
 		]);
 		expect(days.push.exercises.map(({ exercise }) => exercise)).not.toContain(second.exerciseId);
 		expect(days.pull).toEqual(defaultSetup.programme.days.pull);
+	});
+
+	describe('with a superset', () => {
+		/** A workout of deadlifts, then a superset of squats and bench presses. */
+		function setupWithSuperset(): Setup {
+			const setup = supersetSetup();
+			const [deadlift] = fiveByFiveSetup().programme.days.b.exercises.slice(-1);
+			setup.programme.days.a.exercises.unshift(deadlift);
+			return setup;
+		}
+
+		test('only the final order decides whether it survives', () => {
+			const setup = setupWithSuperset();
+			const [deadlift, squat, bench] = setup.programme.days.a.exercises;
+			const draft = openDraft(setup, 'a');
+			const [x, first, second] = draft.exercises;
+			draft.exercises = [first, second, x];
+
+			const { days } = buildSetup(setup, 'a', draft, noKeys).programme;
+
+			expect(days.a.exercises).toEqual([squat, bench, deadlift]);
+		});
+
+		test('removing one of a pair drops the other’s label, and nothing else', () => {
+			const setup = setupWithSuperset();
+			const [deadlift, , { superset, ...bench }] = setup.programme.days.a.exercises;
+			const draft = openDraft(setup, 'a');
+			draft.exercises.splice(1, 1);
+
+			const { days } = buildSetup(setup, 'a', draft, noKeys).programme;
+
+			expect(superset).toBe('a');
+			expect(days.a.exercises).toEqual([deadlift, bench]);
+		});
+
+		test('an exercise added in the middle splits it', () => {
+			const setup = setupWithSuperset();
+			const draft = openDraft(setup, 'a');
+			draft.exercises.splice(2, 0, newDraftExercise(setup, 'barbell-row', 99));
+
+			const { days } = buildSetup(setup, 'a', draft, noKeys).programme;
+
+			expect(days.a.exercises.map(({ exercise }) => exercise)).toEqual([
+				'deadlift',
+				'barbell-squat',
+				'barbell-row',
+				'barbell-bench-press'
+			]);
+			expect(days.a.exercises.map(({ superset }) => superset)).toEqual(Array(4).fill(undefined));
+		});
+
+		test('notes and rests follow their exercise, and rests match its new sets', () => {
+			const setup = setupWithSuperset();
+			const draft = openDraft(setup, 'a');
+			const [x, first, second] = draft.exercises;
+			draft.exercises = [{ ...second, sets: 2 }, { ...first, minReps: 3 }, x];
+
+			const { days } = buildSetup(setup, 'a', draft, noKeys).programme;
+
+			expect(days.a.exercises[0]).toMatchObject({ restSeconds: [60, 60], superset: 'a' });
+			expect(days.a.exercises[1]).toMatchObject({
+				note: 'Rack height {5}',
+				restSeconds: 0,
+				superset: 'a'
+			});
+		});
 	});
 
 	test('a new workout is keyed by its name and comes last, avoiding keys in history', () => {

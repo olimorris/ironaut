@@ -325,6 +325,21 @@ describe('get_schema', () => {
 		expect(Object.keys(rule.then.properties)).toEqual(['weight', 'aimReps', 'flag']);
 	});
 
+	test('describes notes, rests, supersets and workout styles, with their rules', async () => {
+		const { data } = await call('get_schema');
+		const { programme, screens } = data.format.properties;
+		const exercise = programme.properties.days.additionalProperties.properties.exercises.items;
+		const { note, restSeconds, superset } = exercise.properties;
+
+		for (const field of [note, restSeconds, superset, screens.properties.workoutStyle]) {
+			expect(field.description).toMatch(/Leav(e|ing) it out/);
+		}
+		expect(superset.description).toContain('one set of each exercise');
+		const rules = data.extraRules.join('\n');
+		expect(rules).toContain('exactly one number for each of its `sets`');
+		expect(rules).toContain('two or more exercises in the same day, all next to each other');
+	});
+
 	test('warns that a rule that reduces the weight on declines can keep reducing', async () => {
 		const { data } = await call('get_schema');
 		const warning = data.extraRules.find((rule: string) => rule.includes('counts as a decline'));

@@ -1,7 +1,7 @@
 import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, test } from 'vitest';
-import { exerciseIds, fiveByFiveSetup, heavyDutySetup } from './fixtures';
-import { setupJsonSchema, validateSetup } from './index';
+import { exerciseIds, fiveByFiveSetup, heavyDutySetup, supersetSetup } from './fixtures';
+import { setupJsonSchema, validateSetup, type Setup } from './index';
 
 const matchesJsonSchema = new Ajv2020({ allErrors: true }).compile(setupJsonSchema);
 
@@ -38,7 +38,8 @@ const workout: Path = ['screens', 'workout'];
 describe('valid setups', () => {
 	test.each([
 		['Heavy Duty', heavyDutySetup()],
-		['5x5', fiveByFiveSetup()]
+		['5x5', fiveByFiveSetup()],
+		['one with notes, rests, a superset and a workout style', supersetSetup()]
 	])('%s passes both checks', (_name, setup) => {
 		expect(validateSetup(setup, exerciseIds)).toEqual({ ok: true, setup });
 		expect(matchesJsonSchema(setup)).toBe(true);
@@ -226,6 +227,62 @@ describe('structural mistakes, which the JSON Schema also rejects', () => {
 			-1,
 			'screens.workout[4].start',
 			'Must be 0 or more'
+		],
+		[
+			'empty note',
+			[...exercise, 'note'],
+			'',
+			'programme.days.push.exercises[0].note',
+			'Must not be empty'
+		],
+		[
+			'empty superset label',
+			[...exercise, 'superset'],
+			'',
+			'programme.days.push.exercises[0].superset',
+			'Must not be empty'
+		],
+		[
+			'negative rest',
+			[...exercise, 'restSeconds'],
+			-1,
+			'programme.days.push.exercises[0].restSeconds',
+			'Must be 0 or more'
+		],
+		[
+			'fractional rest',
+			[...exercise, 'restSeconds'],
+			1.5,
+			'programme.days.push.exercises[0].restSeconds',
+			'Must be a whole number of seconds, 0 or more, or a list with one for each set'
+		],
+		[
+			'negative rest in a list',
+			[...exercise, 'restSeconds'],
+			[-1],
+			'programme.days.push.exercises[0].restSeconds[0]',
+			'Must be 0 or more'
+		],
+		[
+			'fractional rest in a list',
+			[...exercise, 'restSeconds'],
+			[1.5],
+			'programme.days.push.exercises[0].restSeconds[0]',
+			'Must be a whole number'
+		],
+		[
+			'empty list of rests',
+			[...exercise, 'restSeconds'],
+			[],
+			'programme.days.push.exercises[0].restSeconds',
+			'Must have at least 1 item'
+		],
+		[
+			'unknown workout style',
+			['screens', 'workoutStyle'],
+			'two-page',
+			'screens.workoutStyle',
+			'Must be one of "one-page", "one-set"'
 		]
 	])('%s', (_name, path, value, expectedPath, message) => {
 		const setup = heavyDutyWith(path, value);
@@ -350,6 +407,61 @@ describe('references and rules', () => {
 	])('%s', (_name, path, value, expectedPath, messagePart) => {
 		expect(errorsFor(heavyDutyWith(path, value))).toEqual([
 			{ path: expectedPath, message: expect.stringContaining(messagePart) }
+		]);
+	});
+});
+
+test.each([[[60]], [[60, 60, 60]]])('rejects the rests %j for 2 sets', (restSeconds) => {
+	const setup = heavyDutySetup();
+	Object.assign(setup.programme.days.push.exercises[0], { sets: 2, restSeconds });
+
+	expect(errorsFor(setup)).toEqual([
+		{
+			path: 'programme.days.push.exercises[0].restSeconds',
+			message: `Must have one rest for each set: \`sets\` is 2, but this list has ${restSeconds.length}. Use a single number for the same rest after every set`
+		}
+	]);
+});
+
+describe('supersets', () => {
+	/** A setup whose days have exercises with these superset labels, where `-` has none. */
+	function setupWithLabels(...days: string[]): Setup {
+		const setup = fiveByFiveSetup();
+		const [exercise] = setup.programme.days.a.exercises;
+		const exercisesOf = (labels: string) =>
+			labels
+				.split(' ')
+				.map((label) => (label === '-' ? { ...exercise } : { ...exercise, superset: label }));
+		setup.programme.rotation = days.map((_, index) => `day${index}`);
+		setup.programme.days = Object.fromEntries(
+			days.map((labels, index) => [
+				`day${index}`,
+				{ name: `Day ${index}`, exercises: exercisesOf(labels) }
+			])
+		);
+		return setup;
+	}
+
+	test.each([
+		['a pair', ['- a a -']],
+		['two side by side', ['a a b b b']],
+		['the same label in two days', ['a a', 'a a']],
+		['a name every object has', ['constructor constructor']]
+	])('%s is allowed', (_name, days) => {
+		expect(errorsFor(setupWithLabels(...days))).toEqual([]);
+	});
+
+	test.each([
+		['only one exercise', ['- a'], 1, 'No other exercise in this day'],
+		['two exercises apart', ['a - a'], 2, 'must be next to each other'],
+		['a pair and one apart', ['a a - a'], 3, 'must be next to each other'],
+		['one in a pair in another day', ['a', 'a a'], 0, 'No other exercise in this day']
+	])('a label on %s is refused', (_name, days, index, messagePart) => {
+		expect(errorsFor(setupWithLabels(...days))).toEqual([
+			{
+				path: `programme.days.day0.exercises[${index}].superset`,
+				message: expect.stringContaining(messagePart)
+			}
 		]);
 	});
 });

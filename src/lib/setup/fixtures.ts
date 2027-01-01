@@ -113,3 +113,13 @@ export function fiveByFiveSetup(): Setup {
 		}
 	};
 }
+
+/** 5x5 with a superset on its first day, and every optional field that the other two leave out. */
+export function supersetSetup(): Setup {
+	const setup = fiveByFiveSetup();
+	const [squat, bench] = setup.programme.days.a.exercises;
+	Object.assign(squat, { note: 'Rack height {5}', restSeconds: 0, superset: 'a' });
+	Object.assign(bench, { restSeconds: [60, 60, 60, 60, 120], superset: 'a' });
+	setup.screens.workoutStyle = 'one-page';
+	return setup;
+}

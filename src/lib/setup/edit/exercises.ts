@@ -1,11 +1,12 @@
 import type { ExerciseInDay, Setup } from '../schema';
+import { tidySupersets } from '../supersets';
 import { changedCopy, checkIndex, findWorkout, moveItem } from './copy';
 
 // Exercises are chosen by their index in the workout, because one can be in it twice.
 
 /**
  * Adds an exercise, last in the workout, with the sets, rep range, failure setting and progression
- * used most in `openedSetup`, and no warm-up. `openedSetup` is the setup as it was before any edits,
+ * used most in `openedSetup`, and nothing optional such as a warm-up or note. `openedSetup` is the setup as it was before any edits,
  * so there's still an answer when every exercise has been removed.
  */
 export function addExercise(
@@ -31,9 +32,34 @@ export function addExercise(
 	});
 }
 
-/** Moves an exercise within its workout. */
+/** Moves an exercise within its workout. To move several, use `arrangeExercises`. */
 export function moveExercise(setup: Setup, workoutKey: string, from: number, to: number): Setup {
-	return changedCopy(setup, (copy) => moveItem(findWorkout(copy, workoutKey).exercises, from, to));
+	return changedCopy(setup, (copy) => {
+		const { exercises } = findWorkout(copy, workoutKey);
+		moveItem(exercises, from, to);
+		tidySupersets(exercises);
+	});
+}
+
+/**
+ * Puts the exercises at these indexes in this order, and removes the rest. Each index can be listed
+ * once. Supersets are tidied only once the order is final, so one that's whole at the end survives,
+ * even if moving its exercises one at a time would have split it.
+ */
+export function arrangeExercises(
+	setup: Setup,
+	workoutKey: string,
+	indexesInOrder: readonly number[]
+): Setup {
+	return changedCopy(setup, (copy) => {
+		const workout = findWorkout(copy, workoutKey);
+		const arranged = indexesInOrder.map((index) => {
+			checkIndex(workout.exercises, index);
+			return workout.exercises[index];
+		});
+		tidySupersets(arranged);
+		workout.exercises = arranged;
+	});
 }
 
 export function removeExercise(setup: Setup, workoutKey: string, index: number): Setup {
@@ -41,9 +67,11 @@ export function removeExercise(setup: Setup, workoutKey: string, index: number):
 		const { exercises } = findWorkout(copy, workoutKey);
 		checkIndex(exercises, index);
 		exercises.splice(index, 1);
+		tidySupersets(exercises);
 	});
 }
 
+/** If `sets` changes, a list of rests is cut short or has its last rest repeated to match. */
 export function changeExercise(
 	setup: Setup,
 	workoutKey: string,
@@ -53,8 +81,17 @@ export function changeExercise(
 	return changedCopy(setup, (copy) => {
 		const { exercises } = findWorkout(copy, workoutKey);
 		checkIndex(exercises, index);
-		Object.assign(exercises[index], structuredClone(changes));
+		const exercise = exercises[index];
+		Object.assign(exercise, structuredClone(changes));
+		if (Array.isArray(exercise.restSeconds)) {
+			exercise.restSeconds = resizeRests(exercise.restSeconds, exercise.sets);
+		}
 	});
+}
+
+function resizeRests(rests: readonly number[], sets: number): number[] {
+	const lastRest = rests[rests.length - 1];
+	return Array.from({ length: sets }, (_, index) => rests[index] ?? lastRest);
 }
 
 /** The value that appears most often. A tie goes to the one that appears first. */

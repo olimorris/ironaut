@@ -57,7 +57,7 @@ Restoring or undoing doesn't touch your history.
 
 ## Export and import
 
-Press **Export setup** to download `ironaut-setup.json`. It has your setup and the custom exercises it uses. It leaves out your history, weights and equipment. Names and messages in your setup are in it, so read them before you share it.
+Press **Export setup** to download `ironaut-setup.json`. It has your setup and the custom exercises it uses. It leaves out your history, weights and equipment. Names, messages and exercise notes in your setup are in it. Notes can be personal, such as one about an injury, so read them all before you share the file.
 
 To use a file from this or another Ironaut server:
 

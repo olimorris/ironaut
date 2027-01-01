@@ -20,6 +20,10 @@ const EXTRA_RULES = [
 	"A rule's `flag`, if it has one, has to be a key in `voice`.",
 	'A weight reduction set by a rule counts as a decline. So a rule with `declines` that reduces the weight can trigger again at the next session and keep reducing. For declines, use `"hold"` with a `flag`, as the default and Heavy Duty examples do.',
 	'The first number in `repRange` must not be higher than the second.',
+	"If an exercise's `restSeconds` is a list, it has to have exactly one number for each of its `sets`.",
+	'A `superset` label has to be on two or more exercises in the same day, all next to each other. Two supersets in one day need different labels. The same label in two days is two separate supersets.',
+	// Remove this once the workout screen uses them.
+	"Ironaut saves `note`, `restSeconds`, `superset` and `workoutStyle`, and the Setup page describes them, but they don't change anything during a workout yet. Tell the person so if you propose them.",
 	'Text in `voice`, and the `wording` of a `target`, can use only the placeholders {weight}, {aimReps} and {exercise}.',
 	'`screens.workout` has to include `rep-stepper`, `done-button`, and either `weight-stepper` or `target`. Include `cue` if the setup has messages in `voice`, or they have nowhere to show.',
 	"A setup never holds weights to lift, equipment or workout history. Ironaut works out each weight from the person's history, the rules and the weights their equipment has."

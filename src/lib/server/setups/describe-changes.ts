@@ -1,12 +1,15 @@
-import type {
-	Day,
-	ExerciseInDay,
-	ProgressionRule,
-	RuleCondition,
-	RuleResult,
-	Setup,
-	WarmupStep,
-	WorkoutComponent
+import {
+	describeRest,
+	describeSuperset,
+	findSupersetPartners,
+	type Day,
+	type ExerciseInDay,
+	type ProgressionRule,
+	type RuleCondition,
+	type RuleResult,
+	type Setup,
+	type WarmupStep,
+	type WorkoutComponent
 } from '../../setup/index.ts';
 
 // People approve a proposal from these sentences, so every difference has to produce one. The
@@ -31,6 +34,7 @@ export function describeChanges(
 		...describeNamedParts('Warm-up', before.warmups, after.warmups, warmupText),
 		...describeProgression(before, after),
 		...describeNamedParts('Message', before.voice, after.voice, quote),
+		...becomes('Workout style: ', workoutStyleText(before), workoutStyleText(after)),
 		...describeWorkoutScreen(before, after)
 	];
 }
@@ -121,18 +125,24 @@ function describeExercises(
 		const afterExercises = keyByOccurrence(afterDay.exercises, ({ exercise }) => exercise);
 		const nameOf = ({ value, occurrence }: Occurrence<ExerciseInDay>) =>
 			(exerciseNames.get(value.exercise) ?? value.exercise) + occurrenceText(occurrence);
+		const partnersBefore = supersetPartnerNames(beforeExercises, nameOf);
+		const partnersAfter = supersetPartnerNames(afterExercises, nameOf);
 
-		const sentences = matchByKey(beforeExercises, afterExercises).flatMap(({ before, after }) => {
+		const matches = matchByKey(beforeExercises, afterExercises);
+		const sentences = matches.flatMap(({ key, before, after }) => {
 			if (!after) return [`${nameOf(before!)}: removed from ${day}`];
-			if (!before) return [`${nameOf(after)}: added to ${day}, ${exerciseText(after.value)}`];
+			if (!before) {
+				const details = exerciseText(after.value, partnersAfter.get(key)!);
+				return [`${nameOf(after)}: added to ${day}, ${details}`];
+			}
 
 			const isOnOtherDays = daysByExercise.get(after.value.exercise)!.size > 1;
 			const subject = isOnOtherDays ? `${nameOf(after)} on ${day}` : nameOf(after);
 			return EXERCISE_FIELDS.flatMap((field) =>
 				becomes(
 					`${subject}: `,
-					exerciseFieldTexts[field](before.value),
-					exerciseFieldTexts[field](after.value)
+					exerciseFieldTexts[field](before.value, partnersBefore.get(key)!),
+					exerciseFieldTexts[field](after.value, partnersAfter.get(key)!)
 				)
 			);
 		});
@@ -146,21 +156,48 @@ function describeExercises(
 	});
 }
 
+/** For each exercise in a day, by its key, the names of the others in its superset. */
+function supersetPartnerNames(
+	dayExercises: ReadonlyMap<string, Occurrence<ExerciseInDay>>,
+	nameOf: (exercise: Occurrence<ExerciseInDay>) => string
+): ReadonlyMap<string, string[]> {
+	const inOrder = [...dayExercises.values()];
+	const exercises = inOrder.map(({ value }) => value);
+	return new Map(
+		[...dayExercises.keys()].map((key, index) => {
+			const names = findSupersetPartners(exercises, index).map((partner) =>
+				nameOf(inOrder[partner])
+			);
+			// Sorted, so that a new order, which has its own sentence, doesn't look like new partners.
+			return [key, names.sort()];
+		})
+	);
+}
+
 type ExerciseField = Exclude<keyof ExerciseInDay, 'exercise'>;
 
-const exerciseFieldTexts: Record<ExerciseField, (exercise: ExerciseInDay) => string> = {
+const exerciseFieldTexts: Record<
+	ExerciseField,
+	(exercise: ExerciseInDay, supersetPartners: readonly string[]) => string
+> = {
 	sets: ({ sets }) => countOf(sets, 'set'),
 	repRange: ({ repRange: [min, max] }) =>
 		min === max ? countOf(min, 'rep') : `${min} to ${max} reps`,
 	toFailure: ({ toFailure }) => `to failure ${orNotSet(toFailure)}`,
 	warmup: ({ warmup }) => `warm-up ${warmup === undefined ? NOT_SET : quote(warmup)}`,
-	progression: ({ progression }) => `progression ${quote(progression)}`
+	progression: ({ progression }) => `progression ${quote(progression)}`,
+	note: ({ note }) => `note ${note === undefined ? NOT_SET : quote(note)}`,
+	restSeconds: ({ restSeconds }) =>
+		restSeconds === undefined ? `rest ${NOT_SET}` : describeRest(restSeconds),
+	// Leaves out the label, which means nothing to a person and can change without any effect.
+	superset: ({ superset }, supersetPartners) =>
+		superset === undefined ? 'not in a superset' : describeSuperset(supersetPartners)
 };
 const EXERCISE_FIELDS = Object.keys(exerciseFieldTexts) as ExerciseField[];
 
-const exerciseText = (exercise: ExerciseInDay) =>
+const exerciseText = (exercise: ExerciseInDay, supersetPartners: readonly string[]) =>
 	EXERCISE_FIELDS.filter((field) => exercise[field] !== undefined)
-		.map((field) => exerciseFieldTexts[field](exercise))
+		.map((field) => exerciseFieldTexts[field](exercise, supersetPartners))
 		.join(', ');
 
 // Warm-ups and messages
@@ -264,6 +301,18 @@ const resultTexts: Record<keyof RuleResult, (then: RuleResult) => string> = {
 const RESULT_FIELDS = Object.keys(resultTexts) as (keyof RuleResult)[];
 
 // Workout screen
+
+type WorkoutStyle = NonNullable<Setup['screens']['workoutStyle']>;
+
+const workoutStyleNames: Record<WorkoutStyle, string> = {
+	'one-page': 'the whole workout on one page',
+	'one-set': 'one set at a time'
+};
+
+function workoutStyleText({ screens: { workoutStyle } }: Setup): string {
+	if (workoutStyle === undefined) return `${NOT_SET} (${workoutStyleNames['one-set']})`;
+	return workoutStyleNames[workoutStyle];
+}
 
 type OptionsOf<Component> = Component extends unknown
 	? Exclude<keyof Component, 'component'>

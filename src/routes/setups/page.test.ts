@@ -82,6 +82,26 @@ test('shows the active setup with exercise names, sets and rep ranges', async ()
 	expect(earlierRevisions).toEqual([]);
 });
 
+test("shows an exercise's superset, rest and note after its sets and reps", async () => {
+	const setup = structuredClone(defaultSetup);
+	const [bench, shoulderPress, inclineBench] = setup.programme.days.push.exercises;
+	Object.assign(bench, { superset: 'a', restSeconds: 0, note: 'Seat height {5}' });
+	Object.assign(shoulderPress, { superset: 'a', restSeconds: [60, 60, 120] });
+	saveRevisions(setup);
+
+	const shown = (await pageData()).setup!.days[0].exercises;
+
+	expect(shown[0].target).toBe(
+		'3 sets of 6 to 10 reps, in a superset with Dumbbell Shoulder Press, rest of 0 seconds after every set, note: "Seat height {5}"'
+	);
+	expect(shown[1].target).toContain(
+		', in a superset with Barbell Bench Press, rest of 60, 60 and 120 seconds after each set in turn'
+	);
+	expect(shown[2].target).toBe(
+		`3 sets of ${inclineBench.repRange[0]} to ${inclineBench.repRange[1]} reps`
+	);
+});
+
 test('offers to export the active setup', async () => {
 	const body = renderPage(await pageData());
 

@@ -6,6 +6,7 @@ import type { Db } from '../db/index.ts';
 import { customExercises, setupProposals, setupRevisions } from '../db/schema.ts';
 import { createTestDb } from '../db/testing.ts';
 import { createCustomExercise, updateCustomExercise } from '../exercises/index.ts';
+import { supersetSetup } from '../../setup/fixtures.ts';
 import { defaultSetup, type Setup, type SetupExport } from '../../setup/index.ts';
 import { approveProposal, rejectProposal, restoreRevision } from './decide.ts';
 import { exportActiveSetup } from './export.ts';
@@ -298,6 +299,16 @@ test('a setup exported from one account matches after importing into another', a
 	const [bobs] = ownExercises(bob.id);
 	expect(currentSetup(bob.id)).toEqual(setupUsing(bobs.id));
 	expect(exportActiveSetup(db, bob.id)!.exercises).toEqual([{ ...pulldown, id: bobs.id }]);
+});
+
+test('notes, rests, supersets and the workout style come through an export unchanged', async () => {
+	db.insert(setupRevisions).values({ userId: annId, revision: 1, setup: supersetSetup() }).run();
+	const bob = await signedIn('Bob');
+
+	const file = exportActiveSetup(db, annId)!;
+
+	expect(file.format).toBe('ironaut-export/1');
+	expect(imported(file, bob.id).setup).toEqual(supersetSetup());
 });
 
 describe('formats', () => {

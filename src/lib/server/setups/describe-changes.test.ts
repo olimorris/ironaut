@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { exercises } from '../../exercises/index.ts';
 import { defaultSetup } from '../../setup/built-in/default.ts';
-import { fiveByFiveSetup, heavyDutySetup } from '../../setup/fixtures.ts';
+import { fiveByFiveSetup, heavyDutySetup, supersetSetup } from '../../setup/fixtures.ts';
 import type { Setup } from '../../setup/index.ts';
 import { describeChanges } from './describe-changes.ts';
 
@@ -24,7 +24,7 @@ test('identical setups have no changes, whatever the order of their keys', () =>
 		return Object.fromEntries(entries.map(([key, inner]) => [key, reversed(inner)]));
 	};
 
-	for (const setup of [defaultSetup, heavyDutySetup(), fiveByFiveSetup()]) {
+	for (const setup of [defaultSetup, heavyDutySetup(), fiveByFiveSetup(), supersetSetup()]) {
 		expect(describeChanges(setup, structuredClone(setup), names)).toEqual([]);
 		expect(describeChanges(setup, reversed(setup) as Setup, names)).toEqual([]);
 	}
@@ -86,6 +86,125 @@ describe('exercises', () => {
 
 		expect(changes).toEqual(['Barbell Bench Press (number 2) on "Push": 3 sets becomes 1 set']);
 	});
+});
+
+describe('notes, rests and supersets', () => {
+	const firstDay = ({ programme }: Setup) => programme.days.a.exercises;
+
+	test.each<[string, Setup, (setup: Setup) => void, string[]]>([
+		[
+			'a note and one rest added',
+			fiveByFiveSetup(),
+			(setup) => Object.assign(firstDay(setup)[0], { note: 'Low bar\n"Brace"', restSeconds: 90 }),
+			[
+				'Barbell Squat: note not set becomes note "Low bar\\n\\"Brace\\""',
+				'Barbell Squat: rest not set becomes rest of 90 seconds after every set'
+			]
+		],
+		[
+			'a note and rests changed',
+			supersetSetup(),
+			(setup) => {
+				firstDay(setup)[0].note = 'Rack height 6';
+				firstDay(setup)[0].restSeconds = 1;
+				firstDay(setup)[1].restSeconds = 60;
+			},
+			[
+				'Barbell Squat: note "Rack height {5}" becomes note "Rack height 6"',
+				'Barbell Squat: rest of 0 seconds after every set becomes rest of 1 second after every set',
+				'Barbell Bench Press: rest of 60, 60, 60, 60 and 120 seconds after each set in turn becomes rest of 60 seconds after every set'
+			]
+		],
+		[
+			'a note and rest removed',
+			supersetSetup(),
+			(setup) => {
+				delete firstDay(setup)[0].note;
+				delete firstDay(setup)[0].restSeconds;
+			},
+			[
+				'Barbell Squat: note "Rack height {5}" becomes note not set',
+				'Barbell Squat: rest of 0 seconds after every set becomes rest not set'
+			]
+		],
+		[
+			'a superset added',
+			fiveByFiveSetup(),
+			(setup) => firstDay(setup).forEach((exercise) => (exercise.superset = 'a')),
+			[
+				'Barbell Squat: not in a superset becomes in a superset with Barbell Bench Press',
+				'Barbell Bench Press: not in a superset becomes in a superset with Barbell Squat'
+			]
+		],
+		[
+			'a superset removed',
+			supersetSetup(),
+			(setup) => firstDay(setup).forEach((exercise) => delete exercise.superset),
+			[
+				'Barbell Squat: in a superset with Barbell Bench Press becomes not in a superset',
+				'Barbell Bench Press: in a superset with Barbell Squat becomes not in a superset'
+			]
+		],
+		[
+			'an exercise with all three added to a superset',
+			supersetSetup(),
+			(setup) =>
+				firstDay(setup).push({
+					exercise: 'deadlift',
+					sets: 1,
+					repRange: [5, 5],
+					progression: 'linear',
+					note: 'Straps',
+					restSeconds: [30],
+					superset: 'a'
+				}),
+			[
+				'Barbell Squat: in a superset with Barbell Bench Press becomes in a superset with Barbell Bench Press and Deadlift',
+				'Barbell Bench Press: in a superset with Barbell Squat becomes in a superset with Barbell Squat and Deadlift',
+				expect.stringMatching(
+					/^Deadlift: added to .*, note "Straps", rest of 30 seconds after each set in turn, in a superset with Barbell Bench Press and Barbell Squat$/
+				)
+			]
+		],
+		[
+			'a superset renamed',
+			supersetSetup(),
+			(setup) => firstDay(setup).forEach((exercise) => (exercise.superset = 'b')),
+			[]
+		],
+		[
+			'a superset reordered',
+			supersetSetup(),
+			(setup) => firstDay(setup).reverse(),
+			['"Workout A": exercises are now in the order Barbell Bench Press, Barbell Squat']
+		]
+	])('%s', (_, before, edit, sentences) => {
+		expect(changesFrom(edit, before)).toEqual(sentences);
+	});
+
+	test('are included when their day is added', () => {
+		const changes = changesFrom((setup) => {
+			setup.programme.days.c = { name: 'Workout C', exercises: firstDay(supersetSetup()) };
+		}, fiveByFiveSetup());
+
+		expect(changes).toContain(
+			'Barbell Squat: added to "Workout C", 5 sets, 5 reps, progression "linear", note "Rack height {5}", rest of 0 seconds after every set, in a superset with Barbell Bench Press'
+		);
+	});
+});
+
+test.each<['one-page' | 'one-set' | undefined, 'one-page' | 'one-set' | undefined, string]>([
+	[undefined, 'one-page', 'not set (one set at a time) becomes the whole workout on one page'],
+	[undefined, 'one-set', 'not set (one set at a time) becomes one set at a time'],
+	['one-page', 'one-set', 'the whole workout on one page becomes one set at a time'],
+	['one-page', undefined, 'the whole workout on one page becomes not set (one set at a time)']
+])('workout style %s becoming %s', (styleBefore, styleAfter, change) => {
+	const before = fiveByFiveSetup();
+	before.screens.workoutStyle = styleBefore;
+
+	const changes = changesFrom(({ screens }) => (screens.workoutStyle = styleAfter), before);
+
+	expect(changes).toEqual([`Workout style: ${change}`]);
 });
 
 test.each<[string, (setup: Setup) => void, string[]]>([
@@ -237,10 +356,11 @@ test('a change to any single value in a setup is described', () => {
 		if (value === 'range.max' || value === 'last+1') return 'range.min';
 		if (value === 'hold') return 'increase';
 		if (value === 'increase') return 'hold';
+		if (value === 'one-page') return 'one-set';
 		return `${value}-changed`;
 	}
 
-	for (const setup of [defaultSetup, heavyDutySetup(), fiveByFiveSetup()]) {
+	for (const setup of [defaultSetup, heavyDutySetup(), fiveByFiveSetup(), supersetSetup()]) {
 		const paths = leafPaths(setup).filter((path) => path[1] !== 'rotation');
 		expect(paths.length).toBeGreaterThan(30);
 

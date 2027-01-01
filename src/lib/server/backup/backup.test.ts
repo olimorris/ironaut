@@ -1,9 +1,17 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createBackup, lastGoodBackup } from '.';
+import { createBackup } from '.';
 import { openDatabase } from '../db';
 import { recordInstallation } from '../db/installation';
 import { installation } from '../db/schema';
@@ -73,26 +81,22 @@ test('a copy that fails its integrity check is not kept as a backup', () => {
 	expect(() => createBackup(client, folder, 'nightly')).toThrow('integrity check');
 
 	expect(readdirSync(folder)).toEqual([]);
-	expect(lastGoodBackup(folder)).toBeUndefined();
 });
 
-describe('the last good backup', () => {
-	test('is nothing before the first one', () => {
-		expect(lastGoodBackup(folder)).toBeUndefined();
-	});
+test('each backup is named with its kind and the UTC time it was taken, to the second', () => {
+	vi.setSystemTime('2026-12-26T03:00:00Z');
+	createBackup(client, folder, 'pre-upgrade');
+	vi.setSystemTime('2026-12-27T03:00:00Z');
+	createBackup(client, folder, 'nightly');
+	client.exec('INSERT INTO lift VALUES (50)');
+	vi.setSystemTime('2026-12-27T10:30:15.999Z');
+	createBackup(client, folder, 'pre-upgrade');
 
-	test('is the newest of either kind', () => {
-		vi.setSystemTime('2026-12-26T03:00:00Z');
-		createBackup(client, folder, 'pre-upgrade');
-		vi.setSystemTime('2026-12-27T03:00:00Z');
-		createBackup(client, folder, 'nightly');
-		expect(lastGoodBackup(folder)).toEqual(new Date('2026-12-27T03:00:00Z'));
-
-		client.exec('INSERT INTO lift VALUES (50)');
-		vi.setSystemTime('2026-12-27T10:30:15Z');
-		createBackup(client, folder, 'pre-upgrade');
-		expect(lastGoodBackup(folder)).toEqual(new Date('2026-12-27T10:30:15Z'));
-	});
+	expect(backups()).toEqual([
+		'nightly-2026-12-27T030000Z.db',
+		'pre-upgrade-2026-12-26T030000Z.db',
+		'pre-upgrade-2026-12-27T103015Z.db'
+	]);
 });
 
 test('retrying an upgrade with nothing changed keeps one pre-upgrade backup', () => {
@@ -113,6 +117,10 @@ describe('nightly backups', () => {
 	/** Local time, because that's what the schedule uses. */
 	const at = (day: number, hours: number, minutes = 0) => new Date(2026, 5, day, hours, minutes);
 
+	/** The name of a nightly backup taken on the minute. */
+	const nightlyFile = (takenAt: Date) =>
+		`nightly-${takenAt.toISOString().replace(/:/g, '').replace('.000', '')}.db`;
+
 	/** Stops the timers, as stopping the app does. */
 	function stopApp() {
 		const now = Date.now();
@@ -131,11 +139,10 @@ describe('nightly backups', () => {
 		expect(backups()).toHaveLength(0);
 
 		vi.advanceTimersByTime(60_000);
-		expect(lastGoodBackup(folder)).toEqual(at(2, 3));
+		expect(backups()).toEqual([nightlyFile(at(2, 3))]);
 
 		vi.advanceTimersByTime(DAY);
-		expect(backups()).toHaveLength(2);
-		expect(lastGoodBackup(folder)).toEqual(at(3, 3));
+		expect(backups()).toEqual([nightlyFile(at(2, 3)), nightlyFile(at(3, 3))]);
 		expect(errors()).toEqual([]);
 	});
 
@@ -168,7 +175,7 @@ describe('nightly backups', () => {
 
 		client.exec('DROP TABLE broken');
 		vi.advanceTimersByTime(DAY);
-		expect(lastGoodBackup(folder)).toEqual(at(17, 3));
+		expect(backups().at(-1)).toBe(nightlyFile(at(17, 3)));
 	});
 
 	test('one missed while the app was stopped is logged at the next start, and not made up', () => {
@@ -230,7 +237,7 @@ describe('upgrading the database', () => {
 		writeMigrations(first);
 		open().close();
 		open().close();
-		expect(lastGoodBackup(folder)).toBeUndefined();
+		expect(existsSync(folder)).toBe(false);
 
 		writeMigrations(first, second);
 		open().close();

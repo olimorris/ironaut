@@ -21,11 +21,6 @@ export function backupsFolder(databasePath = process.env.DATABASE_PATH ?? '') {
 	return process.env.BACKUPS_PATH || join(dirname(databasePath), 'backups');
 }
 
-/** When the last good backup of either kind was taken, or undefined if there isn't one. */
-export function lastGoodBackup(folder = backupsFolder()): Date | undefined {
-	return listBackups(folder)[0]?.takenAt;
-}
-
 /**
  * Saves a checked copy of the database and returns its path. Throws if the copy can't be made or
  * fails its check. A file only gets a backup's name once it's good.

@@ -8,7 +8,7 @@ Open Ironaut once on each device while you're online and signed in, so that it c
 
 - Starting your next workout, or another day
 - Looking through your workouts and previewing them in **Workouts**
-- Logging sets, with targets, warm-ups and timers
+- Logging sets, with targets, warm-ups and timers, on either workout screen
 - **Undo**, **Swap**, **Equipment** and **Finish**
 - Looking through recent workouts in **History**, and editing or removing their sets. The device saves at least your last 30, and older ones need a connection
 
@@ -16,6 +16,7 @@ These need a connection:
 
 - **Exercises**, including adding your own
 - Adding, editing, reordering and removing workouts. If the connection drops while you're editing, what you've changed stays on screen, and you can save once it's back
+- Switching the [workout screen](working-out.md#the-whole-workout-on-one-page), which is an edit of your setup
 - **Setup**, including accepting, restoring, importing and exporting
 - **Settings**, including equipment and the weight unit
 - Signing in and signing out

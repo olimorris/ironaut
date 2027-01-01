@@ -593,6 +593,23 @@ export class Person {
 		}));
 	}
 
+	/** Every set the server has, oldest workout first, with exercises by name. */
+	async readSetsOnServer() {
+		const { sessions } = await this.page.evaluate(async () => {
+			const reply = await fetch('/api/v1/sessions?from=0000-01-01&to=9999-12-31');
+			return (await reply.json()) as { sessions: SessionWithSets[] };
+		});
+		return sessions.flatMap(({ sets }) =>
+			sets.map(({ id, exercise, weightKg, fullReps, isWarmup }) => ({
+				id,
+				exercise: findExercise(exercise)?.name ?? exercise,
+				weightKg,
+				fullReps,
+				isWarmup
+			}))
+		);
+	}
+
 	/** Waits until this phone could open the app with no connection. No screen says when that is. */
 	async canWorkOffline() {
 		await vi.waitFor(async () => {

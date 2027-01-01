@@ -3,8 +3,8 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { ActiveWorkout, type WorkoutData } from '#lib/workout/active-workout.svelte.ts';
-	import { sendWaitingSets } from '#lib/workout/send.ts';
+	import type { WorkoutData } from '#lib/workout/active-workout.svelte.ts';
+	import { openInProgress } from '#lib/workout/in-progress.ts';
 	import {
 		onWorkoutStorageChange,
 		type WorkoutInProgress,
@@ -21,9 +21,7 @@
 
 	let { storage, workout, data }: Props = $props();
 
-	const opened = untrack(
-		() => new ActiveWorkout(storage, workout, data, () => sendWaitingSets(storage))
-	);
+	const opened = untrack(() => openInProgress(storage, workout, data));
 
 	onMount(() => {
 		connection.keepPageOpen = true;

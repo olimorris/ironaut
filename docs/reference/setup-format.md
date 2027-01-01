@@ -125,7 +125,7 @@ The same exercise can be listed twice in a day.
 
 ### Notes, rests and supersets
 
-Ironaut checks and saves these, and the Setup page describes them. They don't change anything during a workout yet.
+Ironaut checks and saves these, and the Setup page describes them. Notes show during a workout on the [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) only. `restSeconds` and `superset` don't change anything during a workout yet.
 
 | Field         | Values                                                                                                       | Left out                                                                 |
 | ------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -222,7 +222,7 @@ Messages are plain text. HTML in them is shown as typed.
 | `workout`      | Yes      | The [components](workout-screen.md) on the screen that shows one set at a time                                                   |
 | `workoutStyle` | No       | `"one-page"` for the whole workout on one page, or `"one-set"` for one set at a time. Left out, it means the same as `"one-set"` |
 
-`workoutStyle` has no effect yet: every workout shows one set at a time. `workout` and [its required components](workout-screen.md#what-every-screen-needs) are needed whichever style is chosen.
+`workoutStyle` is read when a workout starts, and that workout keeps its screen. People can also switch it on the Workouts page. The [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) doesn't use `workout`, but `workout` and [its required components](workout-screen.md#what-every-screen-needs) are needed whichever style is chosen.
 
 ## Exercise IDs
 

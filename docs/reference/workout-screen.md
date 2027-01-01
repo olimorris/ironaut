@@ -1,5 +1,7 @@
 # Workout screen
 
+These components apply only to the screen that shows one set at a time. The [screen with the whole workout on one page](../guide/working-out.md#the-whole-workout-on-one-page) doesn't use them.
+
 `screens.workout` in a [setup](setup-format.md) is a list of components, drawn in order. A setup can add, remove, reorder, resize and recolour them. It can't make new ones, and it never holds CSS or HTML.
 
 ```json

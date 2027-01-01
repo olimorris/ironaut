@@ -385,7 +385,7 @@ describe('the exercises and sets', () => {
 		}
 	});
 
-	test('a changed weight carries over to later sets once its set is done', async () => {
+	test('a changed weight stays with its own set, done or not', async () => {
 		storeWorkout(1, '2026-12-29');
 		const workout = await startDay();
 		const [first, second, third] = workingAt(workout, 1);
@@ -395,7 +395,8 @@ describe('the exercises and sets', () => {
 
 		markDone(workout, second.id);
 
-		expect(setWithId(workout, first.id)).toMatchObject({ weight: 65, fullReps: 9 });
+		expect(setWithId(workout, first.id)).toMatchObject({ weight: 60, fullReps: 9 });
+		expect(setWithId(workout, second.id)).toMatchObject({ weight: 65, fullReps: 5 });
 		expect(setWithId(workout, third.id).weight).toBe(50);
 	});
 
@@ -422,6 +423,94 @@ describe('the exercises and sets', () => {
 		const [done, typed] = history().at(-1)!.sets;
 		expect(done.weightKg).toBe(61.123456);
 		expect(typed.weightKg).toBe(weightKg);
+	});
+});
+
+describe('last time', () => {
+	const lastResults = (workout: OpenWorkout) =>
+		workingAt(workout, 1).map(({ lastResult }) => lastResult);
+
+	test('lines up with the last workout that had a working set, kind by kind', async () => {
+		storeWorkout(1, '2026-12-27', [
+			{ isWarmup: true, weightKg: 30, fullReps: 5 },
+			{ weightKg: 60, fullReps: 8 },
+			{ weightKg: 60, fullReps: 7, reachedFailure: true }
+		]);
+		// Only warm-ups, so it's passed over.
+		storeWorkout(2, '2026-12-29', [{ isWarmup: true, weightKg: 35, fullReps: 3 }]);
+
+		const workout = await startDay();
+
+		expect(lastResults(workout)).toEqual([{ weight: 60, reps: 8 }, { weight: 60, reps: 7 }, null]);
+		expect(warmupsAt(workout, 1).map(({ lastResult }) => lastResult)).toEqual(
+			warmupsAt(workout, 1).map((_, index) => (index === 0 ? { weight: 30, reps: 5 } : null))
+		);
+	});
+
+	test('includes a workout that is only on the device', async () => {
+		const first = await startDay();
+		loseConnection();
+		const [set] = workingAt(first, 1);
+		first.enter(set.id, { weight: 55, fullReps: 6 });
+		markDone(first, set.id);
+		first.finish();
+		await sending;
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+
+		const workout = await startDay();
+
+		expect(lastResults(workout)[0]).toEqual({ weight: 55, reps: 6 });
+	});
+
+	test('fills a set that is not done with it, in the exact kg', async () => {
+		setWeightUnit(db, ann.id, 'lb');
+		storeWorkout(1, '2026-12-29', [{ weightKg: 61.123456, fullReps: 10 }]);
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 10, fullReps: 2 });
+
+		workout.useLastResult(set.id);
+
+		expect(setWithId(workout, set.id)).toMatchObject({ isDone: false, fullReps: 10 });
+		markDone(workout, set.id);
+		await sending;
+		expect(history().at(-1)!.sets).toMatchObject([{ weightKg: 61.123456, fullReps: 10 }]);
+	});
+});
+
+describe('a starting weight', () => {
+	test('fills the working sets and works out the warm-ups, and is kept', async () => {
+		const workout = await startDay();
+		const { key } = exerciseAt(workout, 1);
+		workout.typeStartingWeight(key, '60');
+		expect((await openWorkout()).exercises[0].typedStartingWeight).toBe('60');
+
+		const page = await openWorkout();
+		expect(page.giveStartingWeight(key)).toBe(true);
+
+		const expected = workOutWarmupSets(
+			defaultSetup.programme.days.push.exercises[0],
+			defaultSetup.warmups,
+			60,
+			weightsOf(annsEquipment('barbell'))
+		);
+		for (const shown of [page, await openWorkout()]) {
+			expect(exerciseAt(shown, 1).target).toEqual({ weight: 60, reps: 6 });
+			expect(workingAt(shown, 1).map(({ weight }) => weight)).toEqual([60, 60, 60]);
+			expect(warmupsAt(shown, 1).map(({ weight }) => weight)).toEqual(
+				expected.map(({ weight }) => weight)
+			);
+		}
+	});
+
+	test('is refused if it is not a weight', async () => {
+		const workout = await startDay();
+		const { key } = exerciseAt(workout, 1);
+		workout.typeStartingWeight(key, 'heavy');
+
+		expect(workout.giveStartingWeight(key)).toBe(false);
+		expect(workout.problem).toContain('Enter a weight');
+		expect(exerciseAt(workout, 1).target).toBeNull();
 	});
 });
 

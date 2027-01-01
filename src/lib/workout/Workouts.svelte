@@ -9,11 +9,15 @@
 		whyKept: (dayKey: string) => string | null;
 		/** Returns why the workout wasn't removed, or null once it has been. */
 		remove: (dayKey: string) => Promise<string | null>;
+		/** Saves which screen workouts are done on. */
+		switchScreen: (style: WorkoutStyle) => unknown;
+		isSwitching: boolean;
 	}
 </script>
 
 <script lang="ts">
 	import { getContext } from 'svelte';
+	import type { WorkoutStyle } from '#lib/setup/edit/index.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -38,6 +42,8 @@
 		editing?: WorkoutEditing;
 		/** What to say when `editing` is left out. */
 		whyNotEditable?: string;
+		/** There's no connection, which is why `editing` is left out or can't be used. */
+		isOffline?: boolean;
 	}
 
 	let {
@@ -48,11 +54,24 @@
 		onstart,
 		onpreview,
 		editing,
-		whyNotEditable = 'Editing your workouts needs a connection.'
+		whyNotEditable = 'Editing your workouts needs a connection.',
+		isOffline: isWithoutConnection = false
 	}: Props = $props();
+
+	let isOffline = $derived(isWithoutConnection || (editing?.isOffline ?? false));
 
 	/** How many exercise names a card has room for. */
 	const NAMES_SHOWN = 3;
+
+	const SCREEN_NAMES = {
+		'one-set': 'One set at a time',
+		'one-page': 'The whole workout on one page'
+	};
+
+	let screenStyle = $derived<WorkoutStyle>(
+		view?.setupForNewWorkouts.setup.screens.workoutStyle ?? 'one-set'
+	);
+	let otherStyle = $derived<WorkoutStyle>(screenStyle === 'one-set' ? 'one-page' : 'one-set');
 
 	const isProposalWaiting = getContext<(() => boolean) | undefined>(IS_PROPOSAL_WAITING);
 
@@ -148,6 +167,31 @@
 		<p class="quiet">{whyNotEditable}</p>
 	{/if}
 
+	<Card as="section" class="screen-choice">
+		<p class="label">Workout screen</p>
+		<h2>{SCREEN_NAMES[screenStyle]}</h2>
+		<!-- Without a connection it's shown, but can't be used. A setup that can't be read has none. -->
+		{#if editing || isOffline}
+			{#if editing?.hasWaitingProposal && !isOffline}
+				<p class="quiet">
+					A change is waiting for you on Setup. It can't be accepted after you switch.
+				</p>
+			{/if}
+			{#if isOffline}
+				<p class="quiet">Switching screens needs a connection.</p>
+			{/if}
+			<Button
+				variant="soft"
+				size="large"
+				disabled={isOffline || editing?.isSwitching}
+				onclick={() => editing?.switchScreen(otherStyle)}
+			>
+				Switch to {SCREEN_NAMES[otherStyle].toLowerCase()}
+			</Button>
+		{/if}
+		<p class="quiet">A workout in progress keeps the screen it started with.</p>
+	</Card>
+
 	<WorkoutPreview
 		bind:open={isOpen}
 		edit={editing && opened && editing.workoutKeys.has(opened.key)
@@ -192,6 +236,12 @@
 	}
 
 	.edits {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	:global(.screen-choice) {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);

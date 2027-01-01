@@ -24,4 +24,5 @@ export {
 	tidyList,
 	type Step
 } from './supersets';
+export { setWorkoutStyle, type WorkoutStyle } from './screens';
 export { addWorkout, moveInRotation, removeWorkout, renameWorkout } from './workouts';

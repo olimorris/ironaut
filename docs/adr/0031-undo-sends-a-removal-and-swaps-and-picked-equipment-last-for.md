@@ -3,7 +3,7 @@ date: 2026-12-31
 topics: ["setup", "history"]
 paths: ["src/lib/workout/*.ts", "src/lib/workout/*.svelte", "src/routes/workout/**"]
 amends: [28]
-amended_by: [36, T112]
+amended_by: [36, T112, T114]
 ---
 
 # Undo sends a removal, and swaps and picked equipment last for one workout

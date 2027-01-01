@@ -1,6 +1,8 @@
-<!-- A workout in progress. On a folding phone, the workout screen has the second half to itself. -->
+<!-- A workout in progress. On a folding phone, what's being logged has the second half to itself. -->
 <script lang="ts">
-	import type { ActiveWorkout } from '#lib/workout/active-workout.svelte.ts';
+	import type { WorkoutOnScreen } from '#lib/workout/in-progress.ts';
+	import OnePageScreen from '#lib/workout/one-page/OnePageScreen.svelte';
+	import { OnePageWorkout } from '#lib/workout/one-page.svelte.ts';
 	import { WorkoutScreen } from '#lib/workout/components/index.ts';
 	import WorkoutControls from '#lib/workout/WorkoutControls.svelte';
 	import UnsentSets from '#lib/workout/UnsentSets.svelte';
@@ -11,7 +13,11 @@
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 
 	/** Null when no workout is in progress. */
-	let { workout }: { workout: ActiveWorkout | null } = $props();
+	let { workout: opened }: { workout: WorkoutOnScreen | null } = $props();
+
+	let onePage = $derived(opened instanceof OnePageWorkout ? opened : null);
+	/** The workout on the screen that shows one set at a time. */
+	let workout = $derived(opened instanceof OnePageWorkout ? null : opened);
 
 	/** The last exercise can end at the foot of the page, or of its half of a folding phone. */
 	function scrollToTop(screen: HTMLElement) {
@@ -23,18 +29,24 @@
 		event.preventDefault();
 		workout?.giveStartingWeight();
 	}
+
+	let finished = $derived(
+		opened && (opened.isFinished || (!onePage && !workout?.currentSet)) ? opened : null
+	);
 </script>
 
-{#if workout === null}
+{#if opened === null}
 	<PageHeader title="No workout in progress" />
 	<Button size="large" href="/">Go to Today</Button>
-{:else if workout.isFinished || !workout.currentSet}
+{:else if finished}
 	<div>
 		<PageHeader title="Workout finished" />
-		<UnsentSets count={workout.unsentSetCount} holdsPlace />
+		<UnsentSets count={finished.unsentSetCount} holdsPlace />
 	</div>
 	<Button size="large" href="/">Go to Today</Button>
-{:else}
+{:else if onePage}
+	<OnePageScreen workout={onePage} />
+{:else if workout?.currentSet}
 	{const currentSet = $derived(workout.currentSet)}
 	{const lowestReps = $derived(currentSet.exercise.repRange[0])}
 	<TwoPanes>

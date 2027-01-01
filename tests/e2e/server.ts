@@ -19,7 +19,7 @@ export interface Server {
 }
 
 /** Runs the built app as a new install, with a database that no other server uses. */
-export async function startServer(): Promise<Server> {
+export async function startServer(settings: NodeJS.ProcessEnv = {}): Promise<Server> {
 	const dataFolder = mkdtempSync(join(tmpdir(), 'ironaut-e2e-data-'));
 	const port = await findFreePort();
 	const connection = await Connection.open();
@@ -33,7 +33,8 @@ export async function startServer(): Promise<Server> {
 			PORT: String(port),
 			ORIGIN: origin,
 			DATABASE_PATH: databasePath,
-			BACKUPS_PATH: dataFolder
+			BACKUPS_PATH: dataFolder,
+			...settings
 		}
 	});
 	let log = '';

@@ -16,7 +16,7 @@ Ironaut sends no usage statistics, no crash reports and no email. Nothing goes t
 It's all in one SQLite database file. With Docker it's on a volume called `data`.
 
 - **Your account:** username, email if you gave one, a hash of your password, whether you're the admin, when you joined and your weight unit
-- **Workouts:** each one's date, start time and day in your setup, and each set's exercise, equipment, weight, reps, whether it was a warm-up or reached failure, and when it was done
+- **Workouts:** each one's date, start time and day in your setup, and each set's exercise, equipment, weight, reps, whether it was a warm-up or reached failure, and when it was done. A workout [imported from Strong](guide/import-from-strong.md) that matches no day in your setup keeps the name it had in Strong. The file you import isn't kept
 - **Edits to sets:** every earlier version of an edited set is kept, and a set you remove is hidden, not deleted
 - **Your setup:** every version of it, and every proposed change, including rejected ones
 - **Equipment:** names, types and weights. Removed equipment is kept, for your history

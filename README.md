@@ -20,6 +20,7 @@ Ironaut is [malleable software](https://www.inkandswitch.com/essay/malleable-sof
 - :clipboard: Starts you on a Push, Pull, Legs setup, shows it, and exports it as a file to share or imports one from another server
 - :weight_lifting: Runs and logs your workouts, with warm-ups, timers and targets worked out from your history
 - :calendar: Shows your past workouts, where you can correct or remove sets
+- :inbox_tray: [Imports your workouts from the Strong app](docs/guide/import-from-strong.md)
 - :iphone: Installs to your phone's home screen, and lets you train without a connection once you've [opened it online](docs/guide/offline.md)
 - :books: Lists the built-in exercises, and lets you add your own
 - :mechanical_arm: Stores your equipment and the weights you can load, in kg or lb
@@ -56,7 +57,7 @@ Read https://raw.githubusercontent.com/olimorris/ironaut/main/docs/guide/README.
 
 Ironaut is one SvelteKit app, written in TypeScript, built with Bun, and run on Node. Docker Compose builds and runs it on your server. Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy. Everything is in one SQLite database, and the app saves a full copy every night.
 
-If you run the app from source instead of with Docker, set `BODY_SIZE_LIMIT=2M` when you start it. The server's default of 512 KB would refuse setup files that the app accepts, up to 1 MB. The Docker image sets it for you.
+If you run the app from source instead of with Docker, set `BODY_SIZE_LIMIT=2M` when you start it. The server's default of 512 KB would refuse setup files that the app accepts, up to 1 MB, and some [Strong imports](docs/guide/import-from-strong.md). The Docker image sets it for you.
 
 ## :scroll: Licence
 

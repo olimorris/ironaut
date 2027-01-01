@@ -61,6 +61,7 @@ test('every other page is named, says it needs a connection, and can be tried ag
 		'/setups': 'Setup',
 		'/settings': 'Settings',
 		'/settings/equipment': 'Equipment',
+		'/settings/import': 'Import from Strong',
 		'/settings/people': 'People',
 		'/settings/password': 'Change password',
 		'/settings/two-factor': 'Two-factor sign-in',

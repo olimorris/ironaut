@@ -17,6 +17,7 @@ const MESSAGES: [pathStart: string, title: string, message: string][] = [
 	['/exercises', 'Exercises', 'Seeing and adding exercises needs a connection.'],
 	['/setups', 'Setup', 'Seeing and changing your setup needs a connection.'],
 	['/settings/equipment', 'Equipment', 'Seeing and changing your equipment needs a connection.'],
+	['/settings/import', 'Import from Strong', 'Importing workouts needs a connection.'],
 	['/settings/people', 'People', 'Inviting and removing people needs a connection.'],
 	['/settings/password', 'Change password', 'Changing your password needs a connection.'],
 	['/settings/two-factor', 'Two-factor sign-in', 'Two-factor sign-in needs a connection.'],

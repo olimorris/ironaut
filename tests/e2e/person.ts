@@ -155,6 +155,26 @@ export class Person {
 		return this.page.evaluate(findProblems, DUO_POSITIONS[this.duo!.position]);
 	}
 
+	/** As `findLayoutProblems`, on an ordinary phone or desktop of this size. */
+	async findLayoutProblemsAtSize(width: number, height: number) {
+		await this.page.setViewport({ ...PHONE, width, height });
+		const problems = await this.page.evaluate(findProblems, {
+			width,
+			height,
+			insets: { right: 0, bottom: 0 },
+			layout: '',
+			side: ''
+		});
+		await this.page.setViewport(PHONE);
+		return problems;
+	}
+
+	/** Picks a file in the file field on the screen. */
+	async chooseFile(path: string) {
+		const input = await this.page.waitForSelector('input[type="file"]');
+		await (input as ElementHandle<HTMLInputElement>).uploadFile(path);
+	}
+
 	/** Taps a field and types over what's in it. */
 	async typeInto(selector: string, text: string) {
 		await this.tap(selector);
@@ -369,6 +389,13 @@ export class Person {
 
 	tapButton(name: string) {
 		return this.tap(`::-p-aria([name="${name}"][role="button"])`);
+	}
+
+	/** The names of the page's buttons that can be pressed now. */
+	readUsableButtons() {
+		return this.page.$$eval('main button:enabled', (buttons) =>
+			buttons.map((button) => button.ariaLabel ?? button.textContent.trim())
+		);
 	}
 
 	tapLink(name: string) {

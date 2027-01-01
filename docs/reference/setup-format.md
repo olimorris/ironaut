@@ -83,15 +83,15 @@ It never holds the weights to lift, equipment, workout history or anything secre
 
 All of these are required, and no others are allowed.
 
-| Field         | Type   | What it is                                                        |
-| ------------- | ------ | ----------------------------------------------------------------- |
-| `schema`      | text   | Always `"ironaut/1"`                                              |
-| `name`        | text   | The setup's name. Not empty                                       |
-| `programme`   | object | [The days, their order and their exercises](#programme)           |
-| `warmups`     | object | [Named warm-ups](#warmups). Can be `{}`                           |
-| `progression` | object | Named lists of [rules](progression.md)                            |
-| `voice`       | object | [Named messages](#voice). Can be `{}`                             |
-| `screens`     | object | `{ "workout": [...] }`, a list of [components](workout-screen.md) |
+| Field         | Type   | What it is                                              |
+| ------------- | ------ | ------------------------------------------------------- |
+| `schema`      | text   | Always `"ironaut/1"`                                    |
+| `name`        | text   | The setup's name. Not empty                             |
+| `programme`   | object | [The days, their order and their exercises](#programme) |
+| `warmups`     | object | [Named warm-ups](#warmups). Can be `{}`                 |
+| `progression` | object | Named lists of [rules](progression.md)                  |
+| `voice`       | object | [Named messages](#voice). Can be `{}`                   |
+| `screens`     | object | [The workout screen and the workout style](#screens)    |
 
 The keys of `programme.days`, `warmups`, `progression` and `voice` are names you choose. `__proto__` can't be used. Unknown fields are errors at every level.
 
@@ -117,8 +117,73 @@ The app offers the day after the last one done. A person can start any other day
 | `progression` | Yes      | A key in `progression`                                                                             |
 | `toFailure`   | No       | `true` records each set done in the app as taken to failure                                        |
 | `warmup`      | No       | A key in `warmups`                                                                                 |
+| `note`        | No       | A [note](#notes-rests-and-supersets) pinned to the exercise                                        |
+| `restSeconds` | No       | The [rest](#notes-rests-and-supersets) after its working sets, in seconds                          |
+| `superset`    | No       | A label that puts it in a [superset](#notes-rests-and-supersets)                                   |
 
 The same exercise can be listed twice in a day.
+
+### Notes, rests and supersets
+
+Ironaut checks and saves these, and the Setup page describes them. They don't change anything during a workout yet.
+
+| Field         | Values                                                                                                       | Left out                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `note`        | Text, not empty, for form cues and machine settings. It has no placeholders, so braces are ordinary text     | No note                                                                  |
+| `restSeconds` | Whole seconds, 0 or more: one number for every set, or a list with exactly one for each set. 0 means no rest | The screen's [`timer`](workout-screen.md#timer) applies, if there is one |
+| `superset`    | Text, not empty: a label such as `"a"`                                                                       | Not in a superset                                                        |
+
+A list of rests includes one for the last set.
+
+Exercises next to each other in a day with the same label are one superset. It's done in turn: one set of each exercise in order, then round again. The exercises can have different numbers of sets, and one that has finished its sets is skipped. `restSeconds` means the same in a superset: the rest after each of that exercise's sets.
+
+- A label has to be on at least two exercises in the day, all next to each other
+- Two supersets in one day need different labels
+- The same label in two days is two separate supersets
+
+Here, each bench press set is followed straight away by a row, and then a rest:
+
+```json
+{
+	"programme": {
+		"rotation": ["upper"],
+		"days": {
+			"upper": {
+				"name": "Upper",
+				"exercises": [
+					{
+						"exercise": "barbell-bench-press",
+						"sets": 3,
+						"repRange": [6, 10],
+						"progression": "double",
+						"note": "Rack height 5. Feet flat.",
+						"restSeconds": 0,
+						"superset": "a"
+					},
+					{
+						"exercise": "barbell-row",
+						"sets": 3,
+						"repRange": [6, 10],
+						"progression": "double",
+						"restSeconds": [90, 90, 180],
+						"superset": "a"
+					}
+				]
+			}
+		}
+	},
+	"screens": {
+		"workout": [
+			{ "component": "target" },
+			{ "component": "rep-stepper" },
+			{ "component": "done-button" }
+		],
+		"workoutStyle": "one-page"
+	}
+}
+```
+
+When someone edits a workout by hand, a superset that gets split keeps its label on the longest run of two or more neighbours, or the first if tied. The other exercises lose theirs. If an exercise's `sets` changes, its list of rests is cut from the end, or its last rest is repeated.
 
 ## `warmups`
 
@@ -150,6 +215,15 @@ These placeholders work in messages, and in a `target`'s `wording`. Any other te
 
 Messages are plain text. HTML in them is shown as typed.
 
+## `screens`
+
+| Field          | Required | What it is                                                                                                                       |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `workout`      | Yes      | The [components](workout-screen.md) on the screen that shows one set at a time                                                   |
+| `workoutStyle` | No       | `"one-page"` for the whole workout on one page, or `"one-set"` for one set at a time. Left out, it means the same as `"one-set"` |
+
+`workoutStyle` has no effect yet: every workout shows one set at a time. `workout` and [its required components](workout-screen.md#what-every-screen-needs) are needed whichever style is chosen.
+
 ## Exercise IDs
 
 A setup refers to exercises by ID and holds nothing else about them. Built-in IDs, such as `barbell-squat`, are the same on every server and are never changed or removed. A person's own exercises have IDs that start with `custom-`.
@@ -173,6 +247,8 @@ The structure is published as a JSON Schema in the `format` field of `get_schema
 - Every `warmup`, `progression` and `flag` names something that exists
 - In each rule list, the last rule leaves out `when`, and every other rule has one
 - `min` isn't higher than `max` in `repRange`
+- A `restSeconds` list has exactly one number for each of the exercise's `sets`
+- Each `superset` label in a day is on at least two exercises, all next to each other
 - Only the three placeholders are used
 - The workout screen has [the required components](workout-screen.md#what-every-screen-needs)
 
@@ -232,6 +308,8 @@ The structure is published as a JSON Schema in the `format` field of `get_schema
 | `exercises` | Each custom exercise the setup uses: `id`, `name`, `equipment`, `mainMuscles`, `secondaryMuscles` |
 
 An `id` is `custom-` and 16 hex characters. `equipment` is `barbell`, `dumbbell`, `machine`, `cable` or `bodyweight`. The muscles are `chest`, `front-delts`, `side-delts`, `rear-delts`, `triceps`, `biceps`, `forearms`, `lats`, `upper-back`, `traps`, `lower-back`, `abs`, `obliques`, `glutes`, `quads`, `hamstrings`, `adductors`, `abductors` and `calves`. `mainMuscles` has at least one, and no muscle is listed twice. A name has up to 100 characters.
+
+The file has all the text in the setup, including exercise notes. Notes can be personal, such as one about an injury, so read them before sharing the file.
 
 A file can be up to 1 MB, and unknown fields are refused. Importing makes a proposal: nothing changes until the person accepts it. If an ID is already taken by a different exercise on the new server, the imported one gets a new ID and the setup is changed to match.
 

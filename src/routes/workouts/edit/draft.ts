@@ -3,9 +3,8 @@
 import {
 	addExercise,
 	addWorkout,
+	arrangeExercises,
 	changeExercise,
-	moveExercise,
-	removeExercise,
 	renameWorkout
 } from '#lib/setup/edit/index.ts';
 import type { Setup } from '#lib/setup/index.ts';
@@ -107,27 +106,13 @@ export function buildSetup(
 		if (name !== opened.programme.days[key].name) setup = renameWorkout(setup, key, name.trim());
 	}
 
-	// Remove from the end, so that the places still to be removed don't move.
-	const keptIndexes = new Set(exercises.map(({ openedIndex }) => openedIndex));
-	for (let index = setup.programme.days[key].exercises.length - 1; index >= 0; index--) {
-		if (!keptIndexes.has(index)) setup = removeExercise(setup, key, index);
-	}
-
-	// `order` follows the setup's exercises as they're added and moved into the draft's order.
-	const order = exercises
-		.filter(({ openedIndex }) => openedIndex !== null)
-		.sort((a, b) => a.openedIndex! - b.openedIndex!);
-	for (const added of exercises.filter(({ openedIndex }) => openedIndex === null)) {
-		setup = addExercise(setup, key, added.exerciseId, opened);
-		order.push(added);
-	}
-	exercises.forEach((wanted, to) => {
-		const from = order.indexOf(wanted);
-		if (from === to) return;
-		setup = moveExercise(setup, key, from, to);
-		order.splice(from, 1);
-		order.splice(to, 0, wanted);
+	// Each added exercise goes last, so those that were opened keep their places until all are arranged.
+	const indexesInOrder = exercises.map(({ openedIndex, exerciseId }) => {
+		if (openedIndex !== null) return openedIndex;
+		setup = addExercise(setup, key, exerciseId, opened);
+		return setup.programme.days[key].exercises.length - 1;
 	});
+	setup = arrangeExercises(setup, key, indexesInOrder);
 
 	exercises.forEach((exercise, index) => {
 		const current = setup.programme.days[key].exercises[index];

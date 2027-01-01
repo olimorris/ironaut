@@ -1,11 +1,18 @@
-import { MESSAGE_PLACEHOLDERS, type ProgressionRule, type Setup } from './schema';
+import {
+	MESSAGE_PLACEHOLDERS,
+	type ExerciseInDay,
+	type ProgressionRule,
+	type Setup
+} from './schema';
 import { formatPath, type PathSegment, type SetupError } from './setup-error';
+import { findSupersetRuns } from './supersets';
 
 /** Finds mistakes that need more than one part of the setup, or the exercise library, to see. */
 export function findReferenceErrors(setup: Setup, exerciseIds: ReadonlySet<string>): SetupError[] {
 	return [
 		...checkRotation(setup),
 		...checkExercises(setup, exerciseIds),
+		...checkSupersets(setup),
 		...checkProgression(setup),
 		...checkPlaceholders(setup),
 		...checkWorkoutScreen(setup)
@@ -37,7 +44,8 @@ function checkRotation({ programme }: Setup): SetupError[] {
 
 function checkExercises(setup: Setup, exerciseIds: ReadonlySet<string>): SetupError[] {
 	return Object.entries(setup.programme.days).flatMap(([dayKey, day]) =>
-		day.exercises.flatMap(({ exercise, warmup, progression }, index) => {
+		day.exercises.flatMap((exerciseInDay, index) => {
+			const { exercise, warmup, progression } = exerciseInDay;
 			const path = ['programme', 'days', dayKey, 'exercises', index];
 			const exerciseErrors = exerciseIds.has(exercise)
 				? []
@@ -45,10 +53,44 @@ function checkExercises(setup: Setup, exerciseIds: ReadonlySet<string>): SetupEr
 			return [
 				...exerciseErrors,
 				...checkName(warmup, setup.warmups, 'warmups', [...path, 'warmup']),
-				...checkName(progression, setup.progression, 'progression', [...path, 'progression'])
+				...checkName(progression, setup.progression, 'progression', [...path, 'progression']),
+				...checkRestCount(exerciseInDay, [...path, 'restSeconds'])
 			];
 		})
 	);
+}
+
+function checkRestCount(
+	{ sets, restSeconds }: ExerciseInDay,
+	path: readonly PathSegment[]
+): SetupError[] {
+	if (!Array.isArray(restSeconds) || restSeconds.length === sets) return [];
+	const message = `Must have one rest for each set: \`sets\` is ${sets}, but this list has ${restSeconds.length}. Use a single number for the same rest after every set`;
+	return [errorAt(path, message)];
+}
+
+function checkSupersets({ programme }: Setup): SetupError[] {
+	return Object.entries(programme.days).flatMap(([dayKey, { exercises }]) => {
+		const runs = findSupersetRuns(exercises);
+		const seenLabels = new Set<string>();
+
+		return runs.flatMap(({ label, indexes }) => {
+			const path = ['programme', 'days', dayKey, 'exercises', indexes[0], 'superset'];
+			const quotedLabel = JSON.stringify(label);
+			if (seenLabels.has(label)) {
+				const message = `The exercises in superset ${quotedLabel} must be next to each other. Move them together, or use a different label for each superset`;
+				return [errorAt(path, message)];
+			}
+			seenLabels.add(label);
+
+			const isOnlyRun = runs.filter((run) => run.label === label).length === 1;
+			if (isOnlyRun && indexes.length === 1) {
+				const message = `No other exercise in this day has the superset label ${quotedLabel}. Give it to an exercise next to this one, or leave \`superset\` out`;
+				return [errorAt(path, message)];
+			}
+			return [];
+		});
+	});
 }
 
 function checkProgression({ progression, voice }: Setup): SetupError[] {

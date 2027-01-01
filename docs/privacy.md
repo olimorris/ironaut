@@ -65,7 +65,7 @@ An agent can use your data only once you [connect it](../README.md#sparkles-what
 
 With **Read only** or **Read and propose**, it can read:
 
-- Your active setup, including any names and messages in it
+- Your active setup, including any names, messages and exercise notes in it
 - Your logged workouts, with every set
 - The names of your equipment
 - The built-in exercises and the ones you added
@@ -86,7 +86,7 @@ It can never approve a setup change.
 
 - **What a [connected agent](#connected-agents) reads**
 - **A request for an app's details.** When someone opens or answers the page to approve Claude, ChatGPT or Gemini, your server may fetch the details that app publishes, from `claude.ai`, `chatgpt.com` or `accountlinking.google.com`. The request holds none of your training data, but the site sees your server's address. This is the only request the app itself makes to another service
-- **An exported setup.** Press **Export setup** and you get a file with your setup and the custom exercises it uses. It leaves out your history, weights and equipment, but any names or messages in your setup are in it. Where it goes is up to you
+- **An exported setup.** Press **Export setup** and you get a file with your setup and the custom exercises it uses. It leaves out your history, weights and equipment, but any names, messages and exercise notes in your setup are in it. Notes can be personal, such as one about an injury, so read them before you share the file. Where it goes is up to you
 - **An invite link**, which you send yourself
 - **A certificate request.** With the Let's Encrypt setup, Caddy asks a certificate authority for a certificate for your domain. Domains with certificates are listed publicly
 - **Copies of backups**, if you [set that up](guide/backups.md#copy-backups-off-the-server)

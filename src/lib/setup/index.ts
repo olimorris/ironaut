@@ -1,4 +1,5 @@
 export { defaultSetup } from './built-in/default';
+export { describeRest, describeSuperset } from './describe-exercise';
 export { replaceExerciseIds, usedExerciseIds } from './exercise-ids';
 export { SETUP_EXPORT_FORMAT, setupExportSchema, type SetupExport } from './export';
 export { fiveByFiveExampleSetup } from './built-in/five-by-five';
@@ -17,4 +18,5 @@ export type {
 	WorkoutComponent
 } from './schema';
 export type { SetupError } from './setup-error';
+export { findSupersetPartners } from './supersets';
 export { validateSetup, type SetupValidation } from './validate';

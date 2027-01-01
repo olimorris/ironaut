@@ -324,8 +324,8 @@ export class OnePageWorkout {
 			const number = isWarmup ? ++warmupCount : ++workingCount;
 			return this.#row(set, name, number, equipmentId);
 		});
-		const hasDoneWorkingSet = exercise.sets.some((set) => set.isDone && set.type !== 'warmup');
-		const needsStartingWeight = target === null && !hasDoneWorkingSet;
+		const hasSetsLeft = exercise.sets.some(({ isDone }) => !isDone);
+		const needsStartingWeight = target === null && hasSetsLeft;
 		return {
 			key,
 			name,

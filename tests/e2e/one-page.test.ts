@@ -1,5 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { defaultSetup } from '#lib/setup/built-in/default.ts';
+import type { Setup, SetupExport } from '#lib/setup/index.ts';
 import { ALL_DUO_POSITIONS } from './duo.ts';
 import { Person } from './person.ts';
 import { startServer, type Server } from './server.ts';
@@ -8,6 +12,8 @@ import { startServer, type Server } from './server.ts';
 
 const BENCH = 'Barbell Bench Press';
 const PRESS = 'Dumbbell Shoulder Press';
+const MACHINE_PRESS = 'Machine Chest Press';
+const CURL = 'Barbell Curl';
 
 const { warmups, programme } = defaultSetup;
 /** Every row of the Push day: each exercise's warm-ups and working sets. */
@@ -37,6 +43,20 @@ async function switchToOnePage() {
 	await person.open('/workouts');
 	await person.tapButton('Switch to the whole workout on one page');
 	await person.sees('Switched the workout screen');
+}
+
+/** Puts a setup into effect, as someone would from a file. */
+async function useSetup(setup: Setup) {
+	const folder = mkdtempSync(join(tmpdir(), 'ironaut-e2e-files-'));
+	const path = join(folder, 'setup.json');
+	const file: SetupExport = { format: 'ironaut-export/1', setup, exercises: [] };
+	writeFileSync(path, JSON.stringify(file));
+	try {
+		await person.importSetup(path);
+		await person.acceptProposal();
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
 }
 
 async function startPush() {
@@ -175,11 +195,129 @@ describe('on an iPhone Duo', () => {
 		await person.open('/workout');
 		expect(await person.readNamedField(weightOf(`${BENCH}, set 2`))).toBe('62');
 
-		// A panel fits too, and so does an added exercise with no history.
+		// A panel fits too.
 		await person.tapButton(`Options for ${PRESS}`);
 		expect(await person.findLayoutProblems()).toEqual([]);
 		await person.tapButton('Close');
 	});
+
+	test('changed exercises and equipment are kept through folding and a reload, and fit', async () => {
+		await switchToOnePage();
+		await person.useDuo();
+		await startPush();
+		await giveStartingWeight(BENCH, '60');
+		await tick(`${BENCH}, set 1`);
+
+		// This equipment has no history, so it needs a starting weight of its own.
+		await person.tapButton(`Equipment for ${BENCH}: Barbell`);
+		await person.tap('dialog[open] li button::-p-text(Cable machine)');
+		await person.sees('On Barbell');
+		await giveStartingWeight(BENCH, '40');
+
+		await person.tapButton(`Options for ${PRESS}`);
+		await person.swapExercise(MACHINE_PRESS);
+		await vi.waitFor(async () =>
+			expect(await person.readFocusedName()).toBe(`Options for ${MACHINE_PRESS}`)
+		);
+		await person.tapButton('Add exercise');
+		await person.pickExercise(CURL);
+		await person.tapButton('Options for Triceps Pushdown');
+		await person.tapButton('Remove exercise');
+
+		const expectChangesKept = async () => {
+			await vi.waitFor(async () =>
+				expect(await person.readExerciseNames()).toEqual([
+					BENCH,
+					MACHINE_PRESS,
+					'Incline Dumbbell Bench Press',
+					'Dumbbell Lateral Raise',
+					CURL
+				])
+			);
+			expect(await person.canPress(`Equipment for ${BENCH}: Cable machine`)).toBe(true);
+			expect(await person.readNamedField(weightOf(`${BENCH}, set 1`))).toBe('60');
+			expect(await person.readNamedField(weightOf(`${BENCH}, set 2`))).toBe('40');
+		};
+		await person.markPage();
+		for (const position of ALL_DUO_POSITIONS) {
+			await person.holdDuo(position);
+			// The added and swapped-in exercises still ask for a starting weight, which has to fit too.
+			expect(await person.findLayoutProblems(), position).toEqual([]);
+			await expectChangesKept();
+		}
+		expect(await person.isPageStillMarked()).toBe(true);
+		await person.holdDuo('closed');
+		await person.open('/workout');
+		await expectChangesKept();
+
+		await tick(`${BENCH}, set 2`);
+		for (const [exercise, weight] of [
+			[MACHINE_PRESS, '35'],
+			[CURL, '25']
+		]) {
+			await giveStartingWeight(exercise, weight);
+			await tick(`${exercise}, set 1`);
+		}
+		await person.finishEarly();
+		await person.hasNothingWaiting();
+		expect(await person.readSetsOnServer()).toMatchObject([
+			{ exercise: BENCH, weightKg: 60 },
+			{ exercise: BENCH, weightKg: 40 },
+			{ exercise: MACHINE_PRESS, weightKg: 35 },
+			{ exercise: CURL, weightKg: 25 }
+		]);
+	});
+});
+
+test.each([
+	{ device: 'a phone', width: 390, height: 844 },
+	{ device: 'a desktop', width: 1280, height: 800 }
+])('the page and its panels fit $device', async ({ width, height }) => {
+	await switchToOnePage();
+	await startPush();
+	await giveStartingWeight(BENCH, '60');
+	await tick(`${BENCH}, set 1`);
+	await tick(`${PRESS}, set 1`);
+	await person.sees('Enter a weight from 0');
+	expect(await person.findLayoutProblemsAtSize(width, height)).toEqual([]);
+
+	for (const panelButton of [
+		`Set type of ${BENCH}, set 2: Working`,
+		`Options for ${BENCH}`,
+		`Equipment for ${BENCH}: Barbell`,
+		'Finish workout'
+	]) {
+		await person.tapButton(panelButton);
+		expect(await person.findLayoutProblemsAtSize(width, height), panelButton).toEqual([]);
+		await person.tapButton('Close');
+	}
+});
+
+test("an exercise shows its note, and its target's flag message", async () => {
+	const setup: Setup = structuredClone(defaultSetup);
+	setup.screens.workoutStyle = 'one-page';
+	setup.programme.rotation = ['push'];
+	const [bench] = setup.programme.days.push.exercises;
+	setup.programme.days = {
+		push: { name: 'Push', exercises: [{ ...bench, sets: 1, note: 'Seat height 5' }] }
+	};
+	await useSetup(setup);
+	const flagMessage = `You reached the top of the rep range on ${BENCH}. Move up to 62.5 kg.`;
+
+	await startPush();
+	await person.sees('Seat height 5');
+	expect(await person.readScreen()).not.toContain(flagMessage);
+	await giveStartingWeight(BENCH, '60');
+	await person.retype(repsOf(`${BENCH}, set 1`), '10');
+	await tick(`${BENCH}, set 1`);
+	await person.finishEarly();
+	await person.hasNothingWaiting();
+
+	await startPush();
+	await person.sees(flagMessage);
+	await person.sees('Target: 62.5 kg × 6');
+	await tick(`${BENCH}, set 1`);
+	expect(await person.readScreen()).toContain(flagMessage);
 });
 
 test('the page can be used with a keyboard, and keeps the focus', async () => {

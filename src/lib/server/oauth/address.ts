@@ -5,7 +5,7 @@
 export interface Addresses {
 	/** Where people open Ironaut, such as https://ironaut.example.com. Also the OAuth issuer. */
 	origin: string;
-	/** What someone types into Claude. A token only works for this. */
+	/** What someone types into Claude, ChatGPT or Gemini. A token only works for this. */
 	mcp: string;
 	mcpMetadata: string;
 }
@@ -25,8 +25,8 @@ export function appAddresses(): Addresses | undefined {
 export function reportIfAppsAreOff() {
 	if (appAddresses()) return;
 	console.log(
-		"Connecting apps such as Claude is off, because ORIGIN isn't set. To turn it on, set ORIGIN to " +
-			'the address people open, such as https://ironaut.example.com, and restart.'
+		"Connecting apps such as Claude, ChatGPT and Gemini is off, because ORIGIN isn't set. To turn it on, " +
+			'set ORIGIN to the address people open, such as https://ironaut.example.com, and restart.'
 	);
 }
 

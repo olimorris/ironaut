@@ -2,6 +2,7 @@
 date: 2026-12-31
 topics: ["connected-apps", "sign-in"]
 paths: ["src/lib/server/oauth/connections.ts", "src/lib/server/auth/reset.ts", "src/routes/settings/connections/**"]
+amended_by: [41]
 ---
 
 # A new password ends every connection, and so do disconnecting and time

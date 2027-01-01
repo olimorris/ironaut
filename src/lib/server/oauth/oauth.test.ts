@@ -219,8 +219,12 @@ describe('the 401', () => {
 			revocation_endpoint: `${ORIGIN}/oauth/revoke`,
 			client_id_metadata_document_supported: true,
 			scopes_supported: ['ironaut:read', 'ironaut:propose'],
-			token_endpoint_auth_methods_supported: ['none'],
-			revocation_endpoint_auth_methods_supported: ['none'],
+			token_endpoint_auth_methods_supported: ['none', 'client_secret_basic', 'client_secret_post'],
+			revocation_endpoint_auth_methods_supported: [
+				'none',
+				'client_secret_basic',
+				'client_secret_post'
+			],
 			code_challenge_methods_supported: ['S256']
 		});
 		expect(oauth).not.toHaveProperty('registration_endpoint');
@@ -242,12 +246,16 @@ describe('the 401', () => {
 	});
 });
 
-test('the only app listed is Claude', async () => {
+test('the only apps listed are Claude and ChatGPT', async () => {
 	const { allowedApps } = await vi.importActual<typeof import('./apps.ts')>('./apps.ts');
 
-	expect(allowedApps).toEqual(['https://claude.ai/oauth/mcp-oauth-client-metadata']);
+	expect(allowedApps).toEqual([
+		'https://claude.ai/oauth/mcp-oauth-client-metadata',
+		'https://chatgpt.com/oauth/client.json'
+	]);
 });
 
+// ChatGPT only uses its one listed ID with a server that does all of this. See ADR 0040.
 describe('saying who issued an answer', () => {
 	const read = async (path: string) => (await appFetch(`${ORIGIN}${path}`)).json();
 	const issuer = async (): Promise<string> =>

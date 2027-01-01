@@ -4,6 +4,7 @@
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import PermissionChoice from '#lib/ui/PermissionChoice.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
+	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import Wordmark from '#lib/ui/Wordmark.svelte';
 	import CodeField from '../../(auth)/CodeField.svelte';
 	import Screen from '../../settings/connections/Screen.svelte';
@@ -55,10 +56,18 @@
 		<li><ListRow title={data.returnsTo} detail="Where you go next, whichever you choose" /></li>
 	</Card>
 
-	<p class="quiet">
-		Only allow this if you started it yourself, in {data.appName}. You can disconnect it at any time
-		in Settings.
-	</p>
+	{#if data.isGemini}
+		<!-- Anyone with a Google account can start this, and Ironaut can't tell whose it was. -->
+		<WarningBox title="Only allow this if you've just added Ironaut in your own Gemini">
+			If someone sent you the link, press Refuse. If you allowed it, their Gemini could use your
+			account. You can disconnect it at any time in Settings.
+		</WarningBox>
+	{:else}
+		<p class="quiet">
+			Only allow this if you started it yourself, in {data.appName}. You can disconnect it at any
+			time in Settings.
+		</p>
+	{/if}
 
 	<!-- The Allow button at the foot sends this. -->
 	<form

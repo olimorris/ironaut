@@ -107,7 +107,7 @@ describe('the list', () => {
 	});
 });
 
-describe('connecting Claude', () => {
+describe('connecting a built-in app', () => {
 	test('shows the address to enter', async () => {
 		expect(await show()).toMatch(/<code[^>]*>https:\/\/ironaut\.example\.com\/mcp<\/code>/);
 	});

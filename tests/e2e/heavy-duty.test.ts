@@ -84,6 +84,7 @@ test('an agent creates a Heavy Duty programme, and it goes live when the person 
 	const before = await agent.currentSetup();
 	const heavyDuty = await writeHeavyDutySetup(agent);
 	const { changes } = await agent.call<{ changes: string[] }>('propose_change', {
+		requestId: crypto.randomUUID(),
 		baseRevision: before.revision,
 		setup: heavyDuty
 	});

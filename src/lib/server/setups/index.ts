@@ -111,14 +111,21 @@ export function readRevision(db: Db, userId: number, revision: number): Revision
 /**
  * Saves a whole new setup to wait for the person's approval. Nothing is saved if `baseRevision`
  * isn't the current revision, or if the setup is invalid. `outOfDate` is the current revision.
+ *
+ * If the person has already used the request ID, nothing is checked or saved: the proposal it added
+ * is returned, with `isNew` false. Without a request ID, every call is a new proposal.
  */
 export function proposeSetup(
 	db: Db,
 	userId: number,
-	{ setup, baseRevision }: { setup: unknown; baseRevision: number }
-): { proposal: Proposal } | { outOfDate: Revision } | { errors: SetupError[] } {
+	{ setup, baseRevision, requestId }: { setup: unknown; baseRevision: number; requestId?: string }
+): { proposal: Proposal; isNew: boolean } | { outOfDate: Revision } | { errors: SetupError[] } {
 	return db.transaction(
 		() => {
+			// This comes before the other checks, because the setup may have moved on since the first call.
+			const earlier = requestId && findProposalByRequest(db, userId, requestId);
+			if (earlier) return { proposal: earlier, isNew: false };
+
 			const current = currentRevision(db, userId);
 			if (baseRevision !== current.revision) return { outOfDate: current };
 
@@ -127,13 +134,22 @@ export function proposeSetup(
 
 			const { id } = db
 				.insert(setupProposals)
-				.values({ userId, baseRevision, setup: validation.setup })
+				.values({ userId, baseRevision, setup: validation.setup, requestId })
 				.returning({ id: setupProposals.id })
 				.get();
-			return { proposal: readProposal(db, userId, id)! };
+			return { proposal: readProposal(db, userId, id)!, isNew: true };
 		},
 		{ behavior: 'immediate' }
 	);
+}
+
+function findProposalByRequest(db: Db, userId: number, requestId: string): Proposal | undefined {
+	const found = db
+		.select({ id: setupProposals.id })
+		.from(setupProposals)
+		.where(and(eq(setupProposals.userId, userId), eq(setupProposals.requestId, requestId)))
+		.get();
+	return found && readProposal(db, userId, found.id);
 }
 
 /** Newest first. */

@@ -125,6 +125,13 @@ describe('proposing', () => {
 		expect(currentRevision(db, ann.id)).toMatchObject({ revision: 1, setup: defaultSetup });
 	});
 
+	test('adds a proposal each time when there is no request ID', () => {
+		const ids = [propose(ann), propose(ann), propose(ann)].map(({ id }) => id);
+
+		expect(new Set(ids).size).toBe(3);
+		expect(stored().proposals.map(({ requestId }) => requestId)).toEqual([null, null, null]);
+	});
+
 	test.each([1, 3])('refuses revision %i when 2 is current, even if invalid', (baseRevision) => {
 		const current = change(ann, 'Second');
 		const before = stored();

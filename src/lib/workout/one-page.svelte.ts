@@ -1,0 +1,393 @@
+// The one-page workout screen: the words and values it shows, and what its controls do. It draws
+// nothing. The components in `one-page/` draw what this gives them.
+
+import { MAX_WEIGHT_KG, type Equipment } from '#lib/equipment/index.ts';
+import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
+import { editable, parseNumber } from '#lib/ui/number.ts';
+import { fieldNumber, formatConverted, type WeightUnit } from '#lib/weight.ts';
+import type { WorkoutData } from './active-workout.svelte.ts';
+import {
+	exerciseKey,
+	OpenWorkout,
+	type OpenExercise,
+	type OpenSet
+} from './open-workout.svelte.ts';
+import type { SetType, WorkoutInProgress, WorkoutStorage } from './storage.ts';
+
+export interface SetRow {
+	id: string;
+	/** Such as "Barbell bench press, set 2", to name the row's controls. */
+	name: string;
+	/** What the type badge shows: a working set's number, with F if it's to failure, or W. */
+	badge: string;
+	type: SetType;
+	typeName: string;
+	isDone: boolean;
+	/** What the weight and reps fields hold. */
+	weight: string;
+	reps: string;
+	/** Such as "60 kg × 8". Null if there's no matching set from last time. */
+	lastResult: string | null;
+	/** The equipment's name, if this set isn't on the exercise's. */
+	otherEquipment: string | null;
+	/** Why it couldn't be ticked or changed, and the fields to put right. */
+	problem: string | null;
+	isWeightInvalid: boolean;
+	isRepsInvalid: boolean;
+}
+
+export interface ExerciseBlock {
+	key: string;
+	name: string;
+	note: string | null;
+	target: string;
+	flagMessage: string | null;
+	equipmentName: string;
+	/** Null unless a starting weight is needed. */
+	startingWeight: { text: string; reps: number; problem: string | null } | null;
+	rows: SetRow[];
+}
+
+/** What a panel over the page is about. */
+export type PanelSubject =
+	| { kind: 'set'; setId: string }
+	| { kind: 'exercise' | 'equipment' | 'swap'; key: string }
+	| { kind: 'add' }
+	| { kind: 'finish' };
+
+export const SET_TYPES: readonly { type: SetType; name: string }[] = [
+	{ type: 'warmup', name: 'Warm-up' },
+	{ type: 'working', name: 'Working' },
+	{ type: 'toFailure', name: 'To failure' }
+];
+
+/** Where the focus can be sent. The drawing marks each of these with `data-focus`. */
+export const FOCUS = {
+	badge: (setId: string) => `badge ${setId}`,
+	weight: (setId: string) => `weight ${setId}`,
+	addSet: (key: string) => `add-set ${key}`,
+	options: (key: string) => `options ${key}`,
+	addExercise: 'add-exercise'
+};
+
+const roundedAsShown = (value: number | null) =>
+	value === null || Number.isNaN(value) ? null : Math.round(value * 100) / 100;
+
+export class OnePageWorkout {
+	readonly #open: OpenWorkout;
+	readonly #data: WorkoutData;
+
+	/** The text in fields that have been typed in, so that "42." isn't rewritten as it's typed. */
+	#typed: Record<string, string> = $state({});
+	/** The row or exercise that `problem` is about. */
+	#problemAt = $state<string | null>(null);
+
+	isPanelOpen = $state(false);
+	/** Stays set while the panel closes. */
+	panel = $state.raw<PanelSubject>({ kind: 'add' });
+	isConfirmingRemoval = $state(false);
+	/** Set when the focus has to move, because what had it has gone. */
+	focusRequest = $state.raw<{ target: string } | null>(null);
+
+	readonly exercises: ExerciseBlock[] = $derived.by(() => {
+		const timesSeen: Record<string, number> = {};
+		return this.#open.exercises.map((exercise) => {
+			const count = (timesSeen[exercise.name] = (timesSeen[exercise.name] ?? 0) + 1);
+			// Two blocks can be the same exercise, and their controls still need names of their own.
+			const name = count === 1 ? exercise.name : `${exercise.name} (${count})`;
+			return this.#block(exercise, name);
+		});
+	});
+
+	constructor(
+		storage: WorkoutStorage,
+		workout: WorkoutInProgress,
+		data: WorkoutData,
+		sendWaitingSets: () => void
+	) {
+		this.#data = data;
+		this.#open = new OpenWorkout(storage, workout, data, sendWaitingSets);
+	}
+
+	get dayName(): string {
+		return this.#open.dayName;
+	}
+
+	get isFinished(): boolean {
+		return this.#open.isFinished;
+	}
+
+	get unsentSetCount(): number {
+		return this.#open.unsentSetCount;
+	}
+
+	get unit(): WeightUnit {
+		return this.#data.weightUnit;
+	}
+
+	/** A problem that no row or exercise on the page is there to show. */
+	get problem(): string | null {
+		const isShownBelow = this.exercises.some(
+			({ startingWeight, rows }) =>
+				startingWeight?.problem || rows.some((row) => row.problem !== null)
+		);
+		return isShownBelow ? null : this.#open.problem;
+	}
+
+	get untickedCount(): number {
+		return this.exercises.flatMap(({ rows }) => rows).filter(({ isDone }) => !isDone).length;
+	}
+
+	refresh() {
+		this.#open.refresh();
+	}
+
+	typeWeight(setId: string, text: string) {
+		this.#type(setId, 'weight', text);
+	}
+
+	typeReps(setId: string, text: string) {
+		this.#type(setId, 'fullReps', text);
+	}
+
+	useLastResult(setId: string) {
+		this.#problemAt = setId;
+		this.#open.useLastResult(setId);
+	}
+
+	/** Ticks a set, or takes its tick back. */
+	toggleDone(setId: string) {
+		this.#problemAt = setId;
+		if (this.#findRow(setId)?.row.isDone) this.#open.undo(setId);
+		else this.#open.markDone(setId);
+	}
+
+	typeStartingWeight(key: string, text: string) {
+		this.#problemAt = key;
+		this.#open.typeStartingWeight(key, text);
+	}
+
+	giveStartingWeight(key: string) {
+		this.#problemAt = key;
+		if (!this.#open.giveStartingWeight(key)) return;
+		const first = this.#findBlock(key)?.rows.find(({ isDone }) => !isDone);
+		this.#focus(first ? FOCUS.weight(first.id) : FOCUS.addSet(key));
+	}
+
+	addSet(key: string) {
+		this.#problemAt = key;
+		this.#open.addSet(key);
+	}
+
+	// The panels.
+
+	/** The set that the panel is about. */
+	get panelRow(): SetRow | undefined {
+		return this.panel.kind === 'set' ? this.#findRow(this.panel.setId)?.row : undefined;
+	}
+
+	/** The exercise that the panel is about. */
+	get panelBlock(): ExerciseBlock | undefined {
+		return 'key' in this.panel ? this.#findBlock(this.panel.key) : undefined;
+	}
+
+	/** How many of the sets that would be removed are done, and so would leave history. */
+	get doneToBeRemoved(): number {
+		if (this.panel.kind === 'set') return this.panelRow?.isDone ? 1 : 0;
+		return this.panelBlock?.rows.filter(({ isDone }) => isDone).length ?? 0;
+	}
+
+	/** All of the person's equipment, with the exercise's own type first. */
+	get equipmentChoices(): (Equipment & { isInUse: boolean })[] {
+		const open = this.#openExercise(this.panelBlock?.key);
+		const type = this.#data.exercises.find(({ id }) => id === open?.exerciseId)?.equipment;
+		const { equipment } = this.#data;
+		return [
+			...equipment.filter((piece) => piece.type === type),
+			...equipment.filter((piece) => piece.type !== type)
+		].map((piece) => ({ ...piece, isInUse: piece.id === open?.equipmentId }));
+	}
+
+	get exercisesToPick(): readonly PickableExercise[] {
+		const swapped =
+			this.panel.kind === 'swap' ? this.#openExercise(this.panel.key)?.exerciseId : undefined;
+		return this.#data.exercises.filter(({ id }) => id !== swapped);
+	}
+
+	showPanel(panel: PanelSubject) {
+		this.panel = panel;
+		this.isConfirmingRemoval = false;
+		this.isPanelOpen = true;
+	}
+
+	closePanel() {
+		this.isPanelOpen = false;
+	}
+
+	chooseType(type: SetType) {
+		if (this.panel.kind !== 'set') return;
+		this.#problemAt = this.panel.setId;
+		this.#open.setType(this.panel.setId, type);
+		this.closePanel();
+	}
+
+	/** Removes the set or exercise that the panel is about. It asks first if that loses done sets. */
+	remove() {
+		if (this.doneToBeRemoved > 0 && !this.isConfirmingRemoval) {
+			this.isConfirmingRemoval = true;
+		} else if (this.panel.kind === 'set') {
+			this.#removeSet(this.panel.setId);
+		} else if (this.panel.kind === 'exercise') {
+			this.#removeExercise(this.panel.key);
+		}
+	}
+
+	addExercise(exerciseId: string) {
+		this.#problemAt = null;
+		this.#open.addExercise(exerciseId);
+		this.closePanel();
+	}
+
+	swapExercise(exerciseId: string) {
+		if (this.panel.kind !== 'swap') return;
+		const position = this.#openExercise(this.panel.key)?.position;
+		this.#problemAt = null;
+		this.#open.swapExercise(this.panel.key, exerciseId);
+		this.closePanel();
+		if (position !== undefined) this.#focus(FOCUS.options(exerciseKey(position, exerciseId)));
+	}
+
+	useEquipment(equipmentId: string) {
+		if (this.panel.kind !== 'equipment') return;
+		this.#problemAt = this.panel.key;
+		this.#open.useEquipment(this.panel.key, equipmentId);
+		this.closePanel();
+	}
+
+	/** Asks first if any set isn't ticked. */
+	finish() {
+		if (this.untickedCount > 0) this.showPanel({ kind: 'finish' });
+		else this.#open.finish();
+	}
+
+	finishAnyway() {
+		this.closePanel();
+		this.#open.finish();
+	}
+
+	#removeSet(setId: string) {
+		const found = this.#findRow(setId);
+		if (!found) return;
+		const { block, row } = found;
+		const index = block.rows.indexOf(row);
+		const neighbour = block.rows[index + 1] ?? block.rows[index - 1];
+		this.#problemAt = null;
+		this.#open.removeSet(setId);
+		this.closePanel();
+		this.#focus(neighbour ? FOCUS.badge(neighbour.id) : FOCUS.addSet(block.key));
+	}
+
+	#removeExercise(key: string) {
+		const index = this.exercises.findIndex((block) => block.key === key);
+		this.#problemAt = null;
+		this.#open.removeExercise(key);
+		this.closePanel();
+		const next = this.exercises[index] ?? this.exercises[index - 1];
+		this.#focus(next ? FOCUS.options(next.key) : FOCUS.addExercise);
+	}
+
+	#focus(target: string) {
+		this.focusRequest = { target };
+	}
+
+	#type(setId: string, field: 'weight' | 'fullReps', text: string) {
+		if (this.#findRow(setId)?.row.isDone !== false) return;
+		this.#typed[`${field} ${setId}`] = text;
+		this.#problemAt = setId;
+		this.#open.enter(setId, { [field]: parseNumber(text) });
+	}
+
+	/** What was typed, for as long as it still says what the set holds. */
+	#fieldText(setId: string, field: 'weight' | 'fullReps', value: number | null): string {
+		const typed = this.#typed[`${field} ${setId}`];
+		const isStillWhatItSays =
+			typed !== undefined && roundedAsShown(parseNumber(typed)) === roundedAsShown(value);
+		return isStillWhatItSays ? typed : editable(value);
+	}
+
+	#block(exercise: OpenExercise, name: string): ExerciseBlock {
+		const { key, target, equipmentId, repRange } = exercise;
+		let workingCount = 0;
+		let warmupCount = 0;
+		const rows = exercise.sets.map((set) => {
+			const isWarmup = set.type === 'warmup';
+			const number = isWarmup ? ++warmupCount : ++workingCount;
+			return this.#row(set, name, number, equipmentId);
+		});
+		const hasSetsLeft = exercise.sets.some(({ isDone }) => !isDone);
+		const needsStartingWeight = target === null && hasSetsLeft;
+		return {
+			key,
+			name,
+			note: exercise.note,
+			target: target ? `Target: ${this.#describe(target)}` : 'No target yet',
+			flagMessage: exercise.flagMessage,
+			equipmentName: exercise.equipmentName ?? 'none',
+			startingWeight: needsStartingWeight
+				? {
+						text: exercise.typedStartingWeight,
+						reps: repRange[0],
+						problem: this.#problemAt === key ? this.#open.problem : null
+					}
+				: null,
+			rows
+		};
+	}
+
+	#row(set: OpenSet, exerciseName: string, number: number, equipmentId: string): SetRow {
+		const { id, type, isDone, lastResult, weight, fullReps } = set;
+		const isWarmup = type === 'warmup';
+		const problem = this.#problemAt === id ? this.#open.problem : null;
+		return {
+			id,
+			name: `${exerciseName}, ${isWarmup ? 'warm-up' : 'set'} ${number}`,
+			badge: isWarmup ? 'W' : type === 'toFailure' ? `${number}F` : `${number}`,
+			type,
+			typeName: SET_TYPES.find((option) => option.type === type)!.name,
+			isDone,
+			weight: this.#fieldText(id, 'weight', weight),
+			reps: this.#fieldText(id, 'fullReps', fullReps),
+			lastResult: lastResult && this.#describe(lastResult),
+			otherEquipment:
+				set.equipmentId === equipmentId
+					? null
+					: (this.#data.equipment.find((piece) => piece.id === set.equipmentId)?.name ??
+						'other equipment'),
+			problem,
+			isWeightInvalid:
+				problem !== null && (weight === null || weight > fieldNumber(MAX_WEIGHT_KG, this.unit)),
+			isRepsInvalid:
+				problem !== null && (fullReps === null || fullReps < 0 || !Number.isInteger(fullReps))
+		};
+	}
+
+	#describe({ weight, reps }: { weight: number; reps: number }): string {
+		return `${formatConverted(weight, this.#data.weightUnit)} × ${reps}`;
+	}
+
+	#openExercise(key: string | undefined): OpenExercise | undefined {
+		return this.#open.exercises.find((exercise) => exercise.key === key);
+	}
+
+	#findBlock(key: string): ExerciseBlock | undefined {
+		return this.exercises.find((block) => block.key === key);
+	}
+
+	#findRow(setId: string): { block: ExerciseBlock; row: SetRow } | undefined {
+		for (const block of this.exercises) {
+			const row = block.rows.find(({ id }) => id === setId);
+			if (row) return { block, row };
+		}
+		return undefined;
+	}
+}

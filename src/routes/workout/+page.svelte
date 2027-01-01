@@ -2,8 +2,7 @@
 	import { untrack } from 'svelte';
 	import { goto, preloadData } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { ActiveWorkout } from '#lib/workout/active-workout.svelte.ts';
-	import { sendWaitingSets } from '#lib/workout/send.ts';
+	import { openInProgress, type WorkoutOnScreen } from '#lib/workout/in-progress.ts';
 	import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
 	import Workout from './Workout.svelte';
 	import type { PageProps } from './$types';
@@ -11,7 +10,7 @@
 	let { data }: PageProps = $props();
 
 	/** Undefined until the page is in the browser, and null when no workout is in progress. */
-	let workout = $state.raw<ActiveWorkout | null>();
+	let workout = $state.raw<WorkoutOnScreen | null>();
 
 	$effect(() => {
 		const storage = new WorkoutStorage(data.accountId);
@@ -24,10 +23,10 @@
 		});
 	});
 
-	function openWorkout(storage: WorkoutStorage): ActiveWorkout | null {
+	function openWorkout(storage: WorkoutStorage): WorkoutOnScreen | null {
 		const stored = storage.readWorkout();
 		if (!stored) return null;
-		return new ActiveWorkout(storage, stored, data, () => sendWaitingSets(storage));
+		return openInProgress(storage, stored, data);
 	}
 
 	$effect(() => {

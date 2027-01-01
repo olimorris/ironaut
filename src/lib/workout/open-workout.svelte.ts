@@ -1,11 +1,15 @@
 // A workout whose sets can be done in any order: every exercise and set in it, and each change to
 // them. `ActiveWorkout` is for a workout that's done one set at a time.
 
+import { MAX_WEIGHT_KG } from '#lib/equipment/index.ts';
 import { readWorkoutSet, type SessionWithSets, type WorkoutSet } from '#lib/history/index.ts';
+import { parseNumber } from '#lib/ui/number.ts';
+import { fillMessage } from '#lib/voice/index.ts';
 import { workOutWarmupSets } from '#lib/warmups/index.ts';
 import { fieldNumber } from '#lib/weight.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
 import type { EquipmentInUse } from './equipment.ts';
+import { findLastSets } from './last-results.ts';
 import {
 	addSetsTo,
 	exercisesWithSavedSets,
@@ -17,7 +21,7 @@ import {
 	warmupStepsOf
 } from './planned-exercises.ts';
 import { dayNameOf } from './progress.ts';
-import { describeSetProblem, readTypedWeight } from './set-fields.ts';
+import { describeSetProblem, readTypedWeight, weightProblem } from './set-fields.ts';
 import type {
 	PlannedExercise,
 	PlannedSet,
@@ -42,6 +46,8 @@ export interface OpenSet extends SetFields {
 	isDone: boolean;
 	/** The exercise's, unless the set was done on something else before that was picked. */
 	equipmentId: string;
+	/** The matching set from last time on this equipment, with the weight in the person's unit. */
+	lastResult: { weight: number; reps: number } | null;
 }
 
 export interface OpenExercise {
@@ -55,8 +61,14 @@ export interface OpenExercise {
 	equipmentId: string;
 	/** Null when the person has no equipment of the exercise's type, and hasn't picked any. */
 	equipmentName: string | null;
-	/** Null if there's no history to work it out from. */
+	/** From the setup's entry for this exercise. A swapped-in exercise has none. */
+	note: string | null;
+	/** Null if there's no history to work it out from, and no starting weight has been given. */
 	target: { weight: number; reps: number } | null;
+	/** What the setup says about the rule behind the target, if it has something to say. */
+	flagMessage: string | null;
+	/** What's typed for a starting weight that isn't given yet. */
+	typedStartingWeight: string;
 	sets: OpenSet[];
 	/** Warm-ups included. Removing the exercise takes these out of history, so ask first if there are any. */
 	doneSetCount: number;
@@ -67,13 +79,18 @@ export interface OpenExercise {
 /** What an exercise's sets start from, until something is entered for them. */
 interface ExerciseBasis {
 	equipment: EquipmentInUse;
-	target: ReturnType<typeof targetFor>;
+	target: { weightKg: number; aimReps: number; flag?: string } | null;
 	workingValues: SetValues;
 	/** By step of the warm-up. */
 	warmupValues: SetValues[];
 }
 
-const keyOf = ({ position, exercise }: PlannedExercise) => `${position} ${exercise}`;
+export const exerciseKey = (position: number, exerciseId: string) => `${position} ${exerciseId}`;
+
+const keyOf = ({ position, exercise }: PlannedExercise) => exerciseKey(position, exercise);
+
+const startingWeightKey = (exerciseId: string, equipmentId: string) =>
+	`${exerciseId} ${equipmentId}`;
 
 const valuesOfSaved = ({
 	weightKg,
@@ -183,6 +200,58 @@ export class OpenWorkout {
 		}
 		this.#keep({ exercises: this.#exercisesWith({ ...planned, type }) });
 		if (saved) this.#sendWaitingSets();
+	}
+
+	/** Fills a set that isn't done with the weight and reps done last time. */
+	useLastResult(setId: string) {
+		const found = this.#find(setId);
+		if (!found || found.saved) return;
+		const { exercise, planned } = found;
+		const equipmentId = planned.equipmentId ?? this.#basisOf(exercise).equipment.id;
+		const last = this.#lastSetFor(exercise, planned, equipmentId);
+		if (!last) return;
+		const { weightKg, fullReps } = last;
+		this.problem = null;
+		this.#keep({
+			exercises: this.#exercisesWith({
+				...planned,
+				entered: { ...planned.entered, weightKg, fullReps }
+			})
+		});
+	}
+
+	/** Keeps what's typed for a starting weight, so that a reload doesn't lose it. */
+	typeStartingWeight(exerciseKey: string, text: string) {
+		const exercise = this.#findExercise(exerciseKey);
+		if (!exercise) return;
+		const key = startingWeightKey(exercise.exercise, this.#basisOf(exercise).equipment.id);
+		this.problem = null;
+		this.#keep({
+			typedStartingWeights: { ...this.#workout.typedStartingWeights, [key]: text }
+		});
+	}
+
+	/**
+	 * Uses what's typed as the weight to start an exercise at. Returns false if it isn't a weight, and
+	 * `problem` says so.
+	 */
+	giveStartingWeight(exerciseKey: string): boolean {
+		const exercise = this.#findExercise(exerciseKey);
+		if (!exercise) return false;
+		const { equipment } = this.#basisOf(exercise);
+		const key = startingWeightKey(exercise.exercise, equipment.id);
+		const typed = parseNumber(this.#workout.typedStartingWeights?.[key] ?? '');
+		const weightKg = readTypedWeight(typed, equipment.weightsKg, this.#data.weightUnit);
+		// Also false for NaN, which is what unreadable text comes to.
+		if (!(weightKg !== null && weightKg >= 0 && weightKg <= MAX_WEIGHT_KG)) {
+			this.problem = weightProblem(this.#data.weightUnit);
+			return false;
+		}
+		this.problem = null;
+		this.#keep({
+			startingWeightsKg: { ...this.#workout.startingWeightsKg, [key]: weightKg }
+		});
+		return true;
 	}
 
 	/** Saves the set on the device, then sends it. */
@@ -354,30 +423,62 @@ export class OpenWorkout {
 		const sets = exercise.sets.map((planned): OpenSet => {
 			const { weightKg, ...reps } = this.#valuesOf(planned, basis);
 			const saved = this.#findSaved(planned.id);
+			const equipmentId = saved?.equipment ?? planned.equipmentId ?? equipment.id;
+			const last = this.#lastSetFor(exercise, planned, equipmentId);
 			return {
 				id: planned.id,
 				type: this.#typeOf(planned),
 				isDone: saved !== undefined,
-				equipmentId: saved?.equipment ?? planned.equipmentId ?? equipment.id,
+				equipmentId,
+				lastResult: last ? { weight: this.#inUnit(last.weightKg), reps: last.fullReps } : null,
 				weight: weightKg === null ? null : this.#inUnit(weightKg),
 				...reps
 			};
 		});
+		const name =
+			this.#data.exercises.find(({ id }) => id === exercise.exercise)?.name ?? 'Unknown exercise';
+		const { programmed } = exercise;
+		const key = startingWeightKey(exercise.exercise, equipment.id);
 		return {
 			key: keyOf(exercise),
 			position: exercise.position,
 			exerciseId: exercise.exercise,
-			name:
-				this.#data.exercises.find(({ id }) => id === exercise.exercise)?.name ?? 'Unknown exercise',
+			name,
 			repRange: exercise.programmed.repRange,
 			equipmentId: equipment.id,
 			equipmentName: this.#data.equipment.find(({ id }) => id === equipment.id)?.name ?? null,
+			note: programmed.exercise === exercise.exercise ? (programmed.note ?? null) : null,
 			target: target && { weight: this.#inUnit(target.weightKg), reps: target.aimReps },
+			flagMessage: target && this.#flagMessage(target, name),
+			typedStartingWeight: this.#workout.typedStartingWeights?.[key] ?? '',
 			sets,
 			doneSetCount: sets.filter(({ isDone }) => isDone).length,
 			workingSetCount: sets.filter(({ type }) => type !== 'warmup').length
 		};
 	};
+
+	#flagMessage(
+		{ flag, weightKg, aimReps }: NonNullable<ExerciseBasis['target']>,
+		exercise: string
+	): string | null {
+		const { voice } = this.#workout.setup;
+		// `hasOwn`, so a name such as "constructor" doesn't find an inherited property.
+		if (flag === undefined || !Object.hasOwn(voice, flag)) return null;
+		return fillMessage(voice[flag], { weightKg, aimReps, exercise }, this.#data.weightUnit);
+	}
+
+	/** The set from last time that lines up with this one: warm-ups with warm-ups, in order. */
+	#lastSetFor(
+		exercise: PlannedExercise,
+		planned: PlannedSet,
+		equipmentId: string
+	): WorkoutSet | undefined {
+		const isWarmup = (set: PlannedSet) => this.#typeOf(set) === 'warmup';
+		const sameKind = exercise.sets.filter((set) => isWarmup(set) === isWarmup(planned));
+		const index = sameKind.findIndex(({ id }) => id === planned.id);
+		const last = findLastSets(this.#pastSessions, exercise.exercise, equipmentId);
+		return (isWarmup(planned) ? last.warmups : last.working)[index];
+	}
 
 	#basisOf(exercise: PlannedExercise): ExerciseBasis {
 		const { setup, session } = this.#workout;
@@ -390,19 +491,21 @@ export class OpenWorkout {
 			[...this.#pastSessions, { ...session, sets: doneSets }],
 			exercise.equipmentId
 		);
-		const target = targetFor(
-			{ ...programmed, exercise: exercise.exercise },
-			exercise.position,
-			setup.progression,
-			equipment,
-			this.#pastSessions
-		);
-		const lastWorkingSet = doneSets.findLast(
-			(set) => !set.isWarmup && set.equipment === equipment.id
-		);
+		const givenKg =
+			this.#workout.startingWeightsKg[startingWeightKey(exercise.exercise, equipment.id)];
+		const target =
+			givenKg !== undefined
+				? { weightKg: givenKg, aimReps: programmed.repRange[0] }
+				: targetFor(
+						{ ...programmed, exercise: exercise.exercise },
+						exercise.position,
+						setup.progression,
+						equipment,
+						this.#pastSessions
+					);
 		const noExtraReps = { partialReps: 0, restPauseReps: 0 };
 		const workingValues = {
-			weightKg: lastWorkingSet?.weightKg ?? target?.weightKg ?? null,
+			weightKg: target?.weightKg ?? null,
 			fullReps: target?.aimReps ?? programmed.repRange[0],
 			...noExtraReps
 		};

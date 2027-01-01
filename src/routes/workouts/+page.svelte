@@ -4,7 +4,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { connection } from '#lib/offline/connection.svelte.ts';
-	import { removeWorkout } from '#lib/setup/edit/index.ts';
+	import { removeWorkout, setWorkoutStyle, type WorkoutStyle } from '#lib/setup/edit/index.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
 	import { receiveTodayData, toTodaySessions, tryToStartWorkout } from '#lib/workout/today.ts';
@@ -27,6 +27,7 @@
 	let change = $derived(lastChange.current);
 	let changeProblem = $state<string | null>(null);
 	let isRestoring = false;
+	let isSwitching = $state(false);
 
 	$effect(() => {
 		const todayData = { ...data, sessions: toTodaySessions(data.history) };
@@ -78,6 +79,30 @@
 		return null;
 	}
 
+	async function switchScreen(style: WorkoutStyle) {
+		// A second tap before the first is answered would find the setup already changed.
+		if (!setupToEdit || isSwitching) return;
+		const { setup, revision } = setupToEdit;
+		isSwitching = true;
+		dismiss();
+		const result = await send<{ undoRevision: number }>('save', {
+			setup: JSON.stringify(setWorkoutStyle(setup, style)),
+			openedRevision: String(revision)
+		});
+		if (!('problem' in result) || result.isOutOfDate) await invalidateAll();
+		isSwitching = false;
+		if ('problem' in result) {
+			changeProblem = result.isOutOfDate
+				? 'Not switched, because your setup had changed. This is the latest, so try again.'
+				: result.problem;
+			return;
+		}
+		lastChange.current = {
+			text: 'Switched the workout screen',
+			undoRevision: result.reply.undoRevision
+		};
+	}
+
 	async function undo() {
 		// A second tap before the first is answered would restore twice.
 		if (isRestoring || change?.undoRevision === undefined) return;
@@ -102,7 +127,9 @@
 				const removed = removeWorkout(setup, workoutKey);
 				return 'problem' in removed ? removed.problem : null;
 			},
-			remove
+			remove,
+			switchScreen,
+			isSwitching
 		} satisfies WorkoutEditing;
 	}
 </script>
@@ -120,6 +147,7 @@
 	onpreview={() => (problem = null)}
 	editing={setupToEdit && editingFor(setupToEdit)}
 	whyNotEditable="Your setup can't be edited, because this version of Ironaut can't read its format."
+	isOffline={connection.isOffline}
 />
 <Notice
 	change={change && {

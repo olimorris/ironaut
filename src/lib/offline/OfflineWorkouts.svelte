@@ -75,6 +75,7 @@
 			{problem}
 			onstart={start}
 			onpreview={holdPage}
+			isOffline
 		/>
 	{/key}
 {:else}

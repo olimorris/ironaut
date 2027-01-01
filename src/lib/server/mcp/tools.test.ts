@@ -345,6 +345,10 @@ describe('get_schema', () => {
 		const rules = data.extraRules.join('\n');
 		expect(rules).toContain('exactly one number for each of its `sets`');
 		expect(rules).toContain('two or more exercises in the same day, all next to each other');
+		expect(rules).toContain('`note` shows during a workout only on the one-page screen');
+		expect(rules).toContain(
+			"saves `restSeconds` and `superset`, and the Setup page describes them, but they don't change"
+		);
 	});
 
 	test('warns that a rule that reduces the weight on declines can keep reducing', async () => {

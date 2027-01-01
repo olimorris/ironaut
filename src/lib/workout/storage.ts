@@ -124,11 +124,14 @@ export interface WorkoutInProgress {
 	pickedEquipmentIds: Record<string, string>;
 	/**
 	 * Only in a workout whose sets can be done in any order, which `OpenWorkout` reads and changes. It
-	 * doesn't use the starting weights, entered set, swaps or picked equipment above.
+	 * uses `startingWeightsKg` above, but not the typed starting weight, entered set, swaps or picked
+	 * equipment.
 	 */
 	exercises?: readonly PlannedExercise[];
 	/** The last place that's been given to one of `exercises`, even if that one was removed. */
 	highestPositionUsed?: number;
+	/** In a workout with `exercises`, what's typed for starting weights, keyed as `startingWeightsKg`. */
+	typedStartingWeights?: Record<string, string>;
 }
 
 export interface DeviceSet {

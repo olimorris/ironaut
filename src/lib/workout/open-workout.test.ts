@@ -32,6 +32,7 @@ import { dayNameReader } from '../../routes/history/names.server.ts';
 import { load as loadWorkout } from '../../routes/workout/+page.server.ts';
 import { GET as getAccount } from '../../routes/workout/account/+server.ts';
 import { ActiveWorkout, type WorkoutData } from './active-workout.svelte.ts';
+import { OnePageWorkout } from './one-page.svelte.ts';
 import { OpenWorkout } from './open-workout.svelte.ts';
 import { UNPLANNED_WORKOUT_DAY } from './rotation.ts';
 import { sendWaitingSets } from './send.ts';
@@ -385,7 +386,7 @@ describe('the exercises and sets', () => {
 		}
 	});
 
-	test('a changed weight carries over to later sets once its set is done', async () => {
+	test('a changed weight stays with its own set, done or not', async () => {
 		storeWorkout(1, '2026-12-29');
 		const workout = await startDay();
 		const [first, second, third] = workingAt(workout, 1);
@@ -395,7 +396,8 @@ describe('the exercises and sets', () => {
 
 		markDone(workout, second.id);
 
-		expect(setWithId(workout, first.id)).toMatchObject({ weight: 65, fullReps: 9 });
+		expect(setWithId(workout, first.id)).toMatchObject({ weight: 60, fullReps: 9 });
+		expect(setWithId(workout, second.id)).toMatchObject({ weight: 65, fullReps: 5 });
 		expect(setWithId(workout, third.id).weight).toBe(50);
 	});
 
@@ -422,6 +424,180 @@ describe('the exercises and sets', () => {
 		const [done, typed] = history().at(-1)!.sets;
 		expect(done.weightKg).toBe(61.123456);
 		expect(typed.weightKg).toBe(weightKg);
+	});
+});
+
+describe('last time', () => {
+	const lastResults = (workout: OpenWorkout) =>
+		workingAt(workout, 1).map(({ lastResult }) => lastResult);
+
+	test('lines up with the last workout that had a working set, kind by kind', async () => {
+		storeWorkout(1, '2026-12-27', [
+			{ isWarmup: true, weightKg: 30, fullReps: 5 },
+			{ weightKg: 60, fullReps: 8 },
+			{ weightKg: 60, fullReps: 7, reachedFailure: true }
+		]);
+		// Only warm-ups, so it's passed over.
+		storeWorkout(2, '2026-12-29', [{ isWarmup: true, weightKg: 35, fullReps: 3 }]);
+
+		const workout = await startDay();
+
+		expect(lastResults(workout)).toEqual([{ weight: 60, reps: 8 }, { weight: 60, reps: 7 }, null]);
+		expect(warmupsAt(workout, 1).map(({ lastResult }) => lastResult)).toEqual(
+			warmupsAt(workout, 1).map((_, index) => (index === 0 ? { weight: 30, reps: 5 } : null))
+		);
+	});
+
+	test('includes a workout that is only on the device', async () => {
+		const first = await startDay();
+		loseConnection();
+		const [set] = workingAt(first, 1);
+		first.enter(set.id, { weight: 55, fullReps: 6 });
+		markDone(first, set.id);
+		first.finish();
+		await sending;
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+
+		const workout = await startDay();
+
+		expect(lastResults(workout)[0]).toEqual({ weight: 55, reps: 6 });
+	});
+
+	test('fills a set that is not done with it, in the exact kg', async () => {
+		setWeightUnit(db, ann.id, 'lb');
+		storeWorkout(1, '2026-12-29', [{ weightKg: 61.123456, fullReps: 10 }]);
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 10, fullReps: 2 });
+
+		workout.useLastResult(set.id);
+
+		expect(setWithId(workout, set.id)).toMatchObject({ isDone: false, fullReps: 10 });
+		markDone(workout, set.id);
+		await sending;
+		expect(history().at(-1)!.sets).toMatchObject([{ weightKg: 61.123456, fullReps: 10 }]);
+	});
+});
+
+describe('a starting weight', () => {
+	test('fills the working sets and works out the warm-ups, and is kept', async () => {
+		const workout = await startDay();
+		const { key } = exerciseAt(workout, 1);
+		workout.typeStartingWeight(key, '60');
+		expect((await openWorkout()).exercises[0].typedStartingWeight).toBe('60');
+
+		const page = await openWorkout();
+		expect(page.giveStartingWeight(key)).toBe(true);
+
+		const expected = workOutWarmupSets(
+			defaultSetup.programme.days.push.exercises[0],
+			defaultSetup.warmups,
+			60,
+			weightsOf(annsEquipment('barbell'))
+		);
+		for (const shown of [page, await openWorkout()]) {
+			expect(exerciseAt(shown, 1).target).toEqual({ weight: 60, reps: 6 });
+			expect(workingAt(shown, 1).map(({ weight }) => weight)).toEqual([60, 60, 60]);
+			expect(warmupsAt(shown, 1).map(({ weight }) => weight)).toEqual(
+				expected.map(({ weight }) => weight)
+			);
+		}
+	});
+
+	test('is refused if it is not a weight', async () => {
+		const workout = await startDay();
+		const { key } = exerciseAt(workout, 1);
+		workout.typeStartingWeight(key, 'heavy');
+
+		expect(workout.giveStartingWeight(key)).toBe(false);
+		expect(workout.problem).toContain('Enter a weight');
+		expect(exerciseAt(workout, 1).target).toBeNull();
+	});
+});
+
+describe('the one-page screen', () => {
+	async function openOnePage() {
+		await reopenApp();
+		const data = await pageData<WorkoutData>(loadWorkout);
+		return new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+	}
+
+	function pickEquipment(page: OnePageWorkout, key: string, equipmentId: string) {
+		page.showPanel({ kind: 'equipment', key });
+		page.useEquipment(equipmentId);
+	}
+
+	test('asks for a starting weight on equipment with no history, even after a set is ticked', async () => {
+		storeWorkout(1, '2026-12-29', [{ weightKg: 60 }]);
+		await startDay();
+		const page = await openOnePage();
+		const bench = () => page.exercises[0];
+		const workingRows = () => bench().rows.filter(({ type }) => type === 'working');
+		expect(bench().startingWeight).toBeNull();
+		page.toggleDone(workingRows()[0].id);
+
+		pickEquipment(page, bench().key, annsEquipment('machine').id);
+
+		expect(bench().target).toBe('No target yet');
+		expect(bench().startingWeight).not.toBeNull();
+		page.typeStartingWeight(bench().key, '40');
+		page.giveStartingWeight(bench().key);
+		expect(bench().startingWeight).toBeNull();
+		expect(workingRows().map(({ weight, isDone }) => [weight, isDone])).toEqual([
+			['60', true],
+			['40', false],
+			['40', false]
+		]);
+	});
+
+	test('asks for a starting weight only while sets are left', async () => {
+		await startDay();
+		const page = await openOnePage();
+		const bench = () => page.exercises[0];
+		for (const { id } of bench().rows) {
+			expect(bench().startingWeight).not.toBeNull();
+			page.typeWeight(id, '60');
+			page.toggleDone(id);
+		}
+		expect(bench().startingWeight).toBeNull();
+
+		page.addSet(bench().key);
+
+		expect(bench().startingWeight).not.toBeNull();
+	});
+});
+
+describe("an exercise's note and flag message", () => {
+	const SETUP_WITH_NOTE = structuredClone(defaultSetup);
+	SETUP_WITH_NOTE.programme.days.push.exercises[0].note = 'Seat height 5';
+
+	test('are there for the exercise they are about, and not for one swapped in', async () => {
+		// Every set reached the top of the range, which the setup's rule flags.
+		storeWorkout(1, '2026-12-29', Array(3).fill({ weightKg: 60, fullReps: 10 }));
+		const workout = await startDay('push', SETUP_WITH_NOTE);
+
+		expect(exerciseAt(workout, 1)).toMatchObject({
+			note: 'Seat height 5',
+			target: { weight: 62.5, reps: 6 },
+			flagMessage:
+				'You reached the top of the rep range on Barbell Bench Press. Move up to 62.5 kg.'
+		});
+		expect(exerciseAt(workout, 2)).toMatchObject({ note: null, flagMessage: null });
+
+		workout.swapExercise(exerciseAt(workout, 1).key, MACHINE_PRESS);
+
+		expect(exerciseAt(workout, 1)).toMatchObject({
+			exerciseId: MACHINE_PRESS,
+			note: null,
+			flagMessage: null
+		});
+	});
+
+	test('there is no flag message when the rule behind the target has no flag', async () => {
+		storeWorkout(1, '2026-12-29', Array(3).fill({ weightKg: 60, fullReps: 8 }));
+		const workout = await startDay();
+
+		expect(exerciseAt(workout, 1)).toMatchObject({ target: { weight: 60 }, flagMessage: null });
 	});
 });
 

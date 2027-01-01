@@ -18,6 +18,7 @@ import {
 	removeWorkout,
 	renameWorkout,
 	setSupersets,
+	setWorkoutStyle,
 	takeOutOfSuperset,
 	type Step
 } from './index';
@@ -418,5 +419,15 @@ describe('notes, rests and superset labels', () => {
 
 		expect(labelsIn(changed)).toBe('- - b b -');
 		expect(changed.programme.days.a.exercises[0].note).toBe('Number 0');
+	});
+});
+
+describe('setWorkoutStyle', () => {
+	test('changes only which screen workouts are done on', () => {
+		const changed = setWorkoutStyle(defaultSetup, 'one-page');
+
+		expect(changed.screens.workoutStyle).toBe('one-page');
+		expect({ ...changed, screens: { workout: changed.screens.workout } }).toEqual(defaultSetup);
+		expect(defaultSetup.screens.workoutStyle).toBeUndefined();
 	});
 });

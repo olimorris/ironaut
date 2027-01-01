@@ -6,6 +6,8 @@ Open **Settings**, then **Equipment**, and check the weights against what your g
 
 ## Your first workout
 
+These steps use the screen that shows one set at a time, as do [Undo](#undo-a-set), [Swap](#swap-an-exercise) and [Finish](#finish-early) below. You can also have [the whole workout on one page](#the-whole-workout-on-one-page).
+
 You start with a Push, Pull, Legs setup. **Today** shows your next workout and its exercises.
 
 1. Press **Start Push**
@@ -71,6 +73,33 @@ To do the same exercise on different equipment, press **Equipment** and pick ano
 ## Finish early
 
 Press **Finish**, then **Finish workout**. The sets you've logged are kept, and you can't reopen the workout. If you logged none, it doesn't count as a workout.
+
+## The whole workout on one page
+
+You can have every exercise and set on one scrolling page instead of one set at a time.
+
+To switch, go to **Workouts** and press the button under **Workout screen**, then start a workout. A workout in progress keeps the screen it started with. To go back, press the button there again, or press **Undo** in the message that shows. Switching [changes your setup](changing-your-setup.md#choose-the-workout-screen), so it needs a connection.
+
+Each exercise shows its target, its note if it has one, and a row for each set, warm-ups first. In a row:
+
+- **Set** is the set's number. **W** is a warm-up, and **F** after a number means to failure
+- **Last time** is the matching set from your last workout with this exercise on this equipment. Press it to fill in its weight and reps
+- The weight and reps are already filled in, from the target or the warm-up. Change them to what you did
+- The box at the end ticks the set as done. Press it again to take the tick back and change the set
+
+A superset shows as ordinary exercises, one after the other. This screen has no rest timer, and doesn't use the [layout of the workout screen](../reference/workout-screen.md) from your setup. It records full reps only, so add partials and rest-pause reps in History afterwards.
+
+With no history for an exercise on its equipment, enter a **Starting weight** and press **Use this weight**.
+
+You can change the workout as you go. This changes only this workout, not your setup:
+
+- Press a set's number to make it a warm-up, working or to failure set, or to remove it
+- Press **Add set** under an exercise
+- Press **Options** to swap or remove an exercise
+- Press **Equipment** to use another piece for the sets that are left
+- Press **Add exercise** at the end
+
+Press **Finish workout** when you're done. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and asks first. Only ticked sets go into your history.
 
 ## Correct history
 

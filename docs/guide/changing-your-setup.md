@@ -4,7 +4,7 @@ Your setup holds your training days and their order, the exercises with their se
 
 The **Setup** page shows it. To open it, go to **Workouts** and press **Setup**. While a change is waiting, **Workouts** is marked in the navigation, and the **Setup** link says so.
 
-You can [edit your workouts by hand](#edit-your-workouts). Everything else, and any edit an AI app or a [file you import](#export-and-import) makes, arrives as a proposal, and nothing changes until you accept it.
+You can [edit your workouts by hand](#edit-your-workouts) and [choose the workout screen](#choose-the-workout-screen). Everything else, and any edit an AI app or a [file you import](#export-and-import) makes, arrives as a proposal, and nothing changes until you accept it.
 
 Editing and the Setup page need a connection.
 
@@ -42,7 +42,7 @@ A superset is two or more neighbouring exercises done in turn: one set of each, 
 
 A superset left with one exercise is no longer a superset.
 
-The workout screen doesn't show or use notes, rest times or supersets yet.
+During a workout, notes show only on the screen with [the whole workout on one page](working-out.md#the-whole-workout-on-one-page). Rest times and supersets don't change anything during a workout yet.
 
 Also in **Workouts**:
 
@@ -53,6 +53,10 @@ Also in **Workouts**:
 A save or removal puts any change that's waiting for you out of date, so you can only reject it. A workout in progress keeps the version it started with. If your setup changed elsewhere while you were editing, nothing is saved, and what you typed stays on screen.
 
 To undo a save or removal, press **Undo** in the message at the foot of the screen, or [restore the earlier version](#undo-a-change) later.
+
+## Choose the workout screen
+
+Under **Workout screen** in **Workouts**, press the button to switch between one set at a time and [the whole workout on one page](working-out.md#the-whole-workout-on-one-page). The switch is an edit of your setup, so it needs a connection. It's saved straight away, puts any change that's waiting for you out of date, and can be undone like any other edit. A workout in progress keeps the screen it started with.
 
 ## Read a proposed change
 

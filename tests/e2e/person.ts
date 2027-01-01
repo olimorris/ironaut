@@ -150,16 +150,21 @@ export class Person {
 
 	/** What doesn't fit on the Duo as it's held now. */
 	async findLayoutProblems() {
-		// A panel that's sliding in isn't where it will be.
+		await this.waitForAnimations();
+		return this.page.evaluate(findProblems, DUO_POSITIONS[this.duo!.position]);
+	}
+
+	/** A panel that's sliding in isn't where it will be. */
+	private async waitForAnimations() {
 		await this.page.waitForFunction(() =>
 			document.getAnimations().every((animation) => animation.playState !== 'running')
 		);
-		return this.page.evaluate(findProblems, DUO_POSITIONS[this.duo!.position]);
 	}
 
 	/** As `findLayoutProblems`, on an ordinary phone or desktop of this size. */
 	async findLayoutProblemsAtSize(width: number, height: number) {
 		await this.page.setViewport({ ...PHONE, width, height });
+		await this.waitForAnimations();
 		const problems = await this.page.evaluate(findProblems, {
 			width,
 			height,
@@ -207,6 +212,11 @@ export class Person {
 	/** Swaps the exercise on the screen for another, for this workout. */
 	async swapExercise(name: string) {
 		await this.tapButton('Swap exercise');
+		await this.pickExercise(name);
+	}
+
+	/** Picks an exercise in the panel that's open. */
+	async pickExercise(name: string) {
 		await this.typeInto('dialog[open] input[type="search"]', name);
 		await this.tap(`dialog[open] li button::-p-text(${name})`);
 	}
@@ -593,6 +603,23 @@ export class Person {
 		}));
 	}
 
+	/** Every set the server has, oldest workout first, with exercises by name. */
+	async readSetsOnServer() {
+		const { sessions } = await this.page.evaluate(async () => {
+			const reply = await fetch('/api/v1/sessions?from=0000-01-01&to=9999-12-31');
+			return (await reply.json()) as { sessions: SessionWithSets[] };
+		});
+		return sessions.flatMap(({ sets }) =>
+			sets.map(({ id, exercise, weightKg, fullReps, isWarmup }) => ({
+				id,
+				exercise: findExercise(exercise)?.name ?? exercise,
+				weightKg,
+				fullReps,
+				isWarmup
+			}))
+		);
+	}
+
 	/** Waits until this phone could open the app with no connection. No screen says when that is. */
 	async canWorkOffline() {
 		await vi.waitFor(async () => {
@@ -702,6 +729,13 @@ export class Person {
 			const focused = document.activeElement!;
 			return focused.getAttribute('aria-label') ?? focused.textContent.trim();
 		});
+	}
+
+	/** The exercises on the one-page workout screen, in order. */
+	readExerciseNames() {
+		return this.page.$$eval('section.exercise h2', (headings) =>
+			headings.map((heading) => heading.textContent)
+		);
 	}
 
 	/** What's in the field with this name. */

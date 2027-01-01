@@ -173,10 +173,16 @@ function saveNewWorkout(
 	});
 }
 
-/** Starts a workout as `startWorkout` does. Returns why it couldn't, or null if it did. */
+/**
+ * Starts a workout for the screen that its setup asks for. It keeps that screen until it ends, because
+ * only a workout for the one-page screen has its own list of exercises. Returns why it couldn't start,
+ * or null if it did.
+ */
 export function tryToStartWorkout(...args: Parameters<typeof startWorkout>): string | null {
+	const [, { setup }] = args;
+	const start = setup.screens.workoutStyle === 'one-page' ? startOpenWorkout : startWorkout;
 	try {
-		startWorkout(...args);
+		start(...args);
 		return null;
 	} catch (error) {
 		console.error("Couldn't save the new workout on this device", error);

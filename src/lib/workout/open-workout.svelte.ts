@@ -21,10 +21,12 @@ import {
 	warmupStepsOf
 } from './planned-exercises.ts';
 import { dayNameOf } from './progress.ts';
+import { findRests, restStartedByHandSeconds, type Rests } from './rests.ts';
 import { describeSetProblem, readTypedWeight, weightProblem } from './set-fields.ts';
 import type {
 	PlannedExercise,
 	PlannedSet,
+	Rest,
 	SetType,
 	SetValues,
 	WorkoutInProgress,
@@ -48,6 +50,8 @@ export interface OpenSet extends SetFields {
 	equipmentId: string;
 	/** The matching set from last time on this equipment, with the weight in the person's unit. */
 	lastResult: { weight: number; reps: number } | null;
+	/** How long the rest after it is. Null if no rest follows it. */
+	restSeconds: number | null;
 }
 
 export interface OpenExercise {
@@ -55,6 +59,8 @@ export interface OpenExercise {
 	key: string;
 	/** Its place in the workout, from 1. Places can have gaps, and two exercises share one after a swap. */
 	position: number;
+	/** The first place in its superset. Null if it isn't in one. */
+	supersetPosition: number | null;
 	exerciseId: string;
 	name: string;
 	repRange: readonly [number, number];
@@ -136,7 +142,14 @@ export class OpenWorkout {
 	readonly #planned = $derived.by(() => exercisesWithSavedSets(this.#workout, this.#savedSets));
 
 	/** By place, each with its sets in the order planned. */
-	readonly exercises: OpenExercise[] = $derived.by(() => this.#planned.map(this.#describe));
+	readonly exercises: OpenExercise[] = $derived.by(() => {
+		const rests = findRests(
+			this.#workout.setup,
+			this.#planned,
+			(set) => this.#typeOf(set) === 'warmup'
+		);
+		return this.#planned.map((exercise) => this.#describe(exercise, rests));
+	});
 
 	constructor(
 		storage: WorkoutStorage,
@@ -154,6 +167,39 @@ export class OpenWorkout {
 	/** True once the person has finished it, here or in another tab. Nothing can be changed then. */
 	get isFinished(): boolean {
 		return this.#isFinished;
+	}
+
+	/** The last rest, which may be over. Null once it's skipped, or the tick that started it is gone. */
+	get rest(): Rest | null {
+		const { rest } = this.#workout;
+		if (!rest) return null;
+		const isTickTakenBack = rest.afterSetId !== undefined && !this.#findSaved(rest.afterSetId);
+		return isTickTakenBack ? null : rest;
+	}
+
+	/** Starts a rest by hand, in place of any other. */
+	startRest() {
+		if (this.isFinished) return;
+		this.#keep({
+			rest: {
+				startedAt: this.#now().getTime(),
+				lengthSeconds: restStartedByHandSeconds(this.#workout.setup)
+			}
+		});
+	}
+
+	/** Makes the rest longer, or shorter if `seconds` is negative. */
+	changeRestLength(seconds: number) {
+		const { rest } = this;
+		if (this.isFinished || !rest) return;
+		const lengthSeconds = Math.max(rest.lengthSeconds + seconds, 0);
+		this.#keep({ rest: { ...rest, lengthSeconds } });
+	}
+
+	/** Skips a rest, or dismisses one that's over. */
+	endRest() {
+		if (this.isFinished) return;
+		this.#keep({ rest: undefined });
 	}
 
 	/** The name of the day, or of an unplanned workout. */
@@ -262,6 +308,13 @@ export class OpenWorkout {
 		const basis = this.#basisOf(exercise);
 		const values = this.#valuesOf(planned, basis);
 		const now = this.#now();
+		const restSeconds = this.exercises
+			.flatMap(({ sets }) => sets)
+			.find(({ id }) => id === setId)?.restSeconds;
+		// Ticking any set ends the rest before it.
+		const rest = restSeconds
+			? { startedAt: now.getTime(), lengthSeconds: restSeconds, afterSetId: setId }
+			: undefined;
 
 		// A set that this refuses would be refused by the server every time it was sent.
 		const checked = readWorkoutSet({
@@ -292,7 +345,7 @@ export class OpenWorkout {
 		});
 		if (!isSaved) return;
 		this.#readSavedSets();
-		this.#keep({ exercises });
+		this.#keep({ exercises, rest });
 		this.#sendWaitingSets();
 	}
 
@@ -417,7 +470,7 @@ export class OpenWorkout {
 		this.#readSavedSets();
 	}
 
-	#describe = (exercise: PlannedExercise): OpenExercise => {
+	#describe(exercise: PlannedExercise, rests: Rests): OpenExercise {
 		const basis = this.#basisOf(exercise);
 		const { equipment, target } = basis;
 		const sets = exercise.sets.map((planned): OpenSet => {
@@ -431,6 +484,7 @@ export class OpenWorkout {
 				isDone: saved !== undefined,
 				equipmentId,
 				lastResult: last ? { weight: this.#inUnit(last.weightKg), reps: last.fullReps } : null,
+				restSeconds: rests.secondsAfterSet.get(planned.id) ?? null,
 				weight: weightKg === null ? null : this.#inUnit(weightKg),
 				...reps
 			};
@@ -442,6 +496,7 @@ export class OpenWorkout {
 		return {
 			key: keyOf(exercise),
 			position: exercise.position,
+			supersetPosition: rests.supersetAtPosition.get(exercise.position) ?? null,
 			exerciseId: exercise.exercise,
 			name,
 			repRange: exercise.programmed.repRange,
@@ -455,7 +510,7 @@ export class OpenWorkout {
 			doneSetCount: sets.filter(({ isDone }) => isDone).length,
 			workingSetCount: sets.filter(({ type }) => type !== 'warmup').length
 		};
-	};
+	}
 
 	#flagMessage(
 		{ flag, weightKg, aimReps }: NonNullable<ExerciseBasis['target']>,

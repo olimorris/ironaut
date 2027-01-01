@@ -125,7 +125,7 @@ The same exercise can be listed twice in a day.
 
 ### Notes, rests and supersets
 
-Ironaut checks and saves these, and the Setup page describes them. Notes show during a workout on the [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) only. `restSeconds` and `superset` don't change anything during a workout yet.
+Ironaut checks and saves these, and the Setup page describes them. During a workout, all three apply on the [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) only.
 
 | Field         | Values                                                                                                       | Left out                                                                 |
 | ------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -135,7 +135,7 @@ Ironaut checks and saves these, and the Setup page describes them. Notes show du
 
 A list of rests includes one for the last set.
 
-Exercises next to each other in a day with the same label are one superset. It's done in turn: one set of each exercise in order, then round again. The exercises can have different numbers of sets, and one that has finished its sets is skipped. `restSeconds` means the same in a superset: the rest after each of that exercise's sets.
+Exercises next to each other in a day with the same label are one superset. It's done in turn: one set of each exercise in order, then round again. The exercises can have different numbers of sets, and one that has finished its sets is skipped. On the one-page screen a superset rests once per round, after the set of the last exercise that has one in that round, for that exercise's `restSeconds`. The other exercises' `restSeconds` aren't used.
 
 - A label has to be on at least two exercises in the day, all next to each other
 - Two supersets in one day need different labels

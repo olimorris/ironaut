@@ -106,6 +106,15 @@ export interface PlannedExercise {
 	sets: PlannedSet[];
 }
 
+/** A rest that was started, and hasn't been skipped or dismissed. It may be over. */
+export interface Rest {
+	/** As from `Date.now()`, so the time left can be worked out after a reload. */
+	startedAt: number;
+	lengthSeconds: number;
+	/** The set whose tick started it. Left out for a rest started by hand. */
+	afterSetId?: string;
+}
+
 export interface WorkoutInProgress {
 	session: WorkoutSession;
 	/** What the workout started with. It keeps these even if the person's setup changes. */
@@ -132,6 +141,8 @@ export interface WorkoutInProgress {
 	highestPositionUsed?: number;
 	/** In a workout with `exercises`, what's typed for starting weights, keyed as `startingWeightsKg`. */
 	typedStartingWeights?: Record<string, string>;
+	/** In a workout with `exercises`, the last rest. */
+	rest?: Rest;
 }
 
 export interface DeviceSet {

@@ -6,6 +6,7 @@ import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import { editable, parseNumber } from '#lib/ui/number.ts';
 import { fieldNumber, formatConverted, type WeightUnit } from '#lib/weight.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
+import { formatCountdown, secondsLeft } from './components/countdown.ts';
 import {
 	exerciseKey,
 	OpenWorkout,
@@ -30,6 +31,8 @@ export interface SetRow {
 	lastResult: string | null;
 	/** The equipment's name, if this set isn't on the exercise's. */
 	otherEquipment: string | null;
+	/** How long the rest after it is, such as "1:30". Null if no rest follows it. */
+	rest: string | null;
 	/** Why it couldn't be ticked or changed, and the fields to put right. */
 	problem: string | null;
 	isWeightInvalid: boolean;
@@ -39,6 +42,8 @@ export interface SetRow {
 export interface ExerciseBlock {
 	key: string;
 	name: string;
+	/** The first place in its superset. Null if it isn't in one. */
+	supersetPosition: number | null;
 	note: string | null;
 	target: string;
 	flagMessage: string | null;
@@ -46,6 +51,13 @@ export interface ExerciseBlock {
 	/** Null unless a starting weight is needed. */
 	startingWeight: { text: string; reps: number; problem: string | null } | null;
 	rows: SetRow[];
+}
+
+/** The exercises of one superset, or one exercise that isn't in any. */
+export interface ExerciseGroup {
+	key: string;
+	isSuperset: boolean;
+	exercises: ExerciseBlock[];
 }
 
 /** What a panel over the page is about. */
@@ -67,8 +79,13 @@ export const FOCUS = {
 	weight: (setId: string) => `weight ${setId}`,
 	addSet: (key: string) => `add-set ${key}`,
 	options: (key: string) => `options ${key}`,
-	addExercise: 'add-exercise'
+	addExercise: 'add-exercise',
+	startRest: 'start-rest',
+	skipRest: 'skip-rest'
 };
+
+/** How much one press adds to a rest or takes from it. */
+const REST_STEP_SECONDS = 15;
 
 const roundedAsShown = (value: number | null) =>
 	value === null || Number.isNaN(value) ? null : Math.round(value * 100) / 100;
@@ -88,6 +105,8 @@ export class OnePageWorkout {
 	isConfirmingRemoval = $state(false);
 	/** Set when the focus has to move, because what had it has gone. */
 	focusRequest = $state.raw<{ target: string } | null>(null);
+	/** The time as last read, which the rest is counted down to. */
+	#clock = $state(Date.now());
 
 	readonly exercises: ExerciseBlock[] = $derived.by(() => {
 		const timesSeen: Record<string, number> = {};
@@ -97,6 +116,20 @@ export class OnePageWorkout {
 			const name = count === 1 ? exercise.name : `${exercise.name} (${count})`;
 			return this.#block(exercise, name);
 		});
+	});
+
+	/** `exercises`, with each superset's together. */
+	readonly groups: ExerciseGroup[] = $derived.by(() => {
+		const groups: ExerciseGroup[] = [];
+		for (const exercise of this.exercises) {
+			const { supersetPosition } = exercise;
+			const isSuperset = supersetPosition !== null;
+			const key = isSuperset ? `superset-${supersetPosition}` : exercise.key;
+			const last = groups.at(-1);
+			if (last?.key === key) last.exercises.push(exercise);
+			else groups.push({ key, isSuperset, exercises: [exercise] });
+		}
+		return groups;
 	});
 
 	constructor(
@@ -139,7 +172,55 @@ export class OnePageWorkout {
 	}
 
 	refresh() {
+		this.readClock();
 		this.#open.refresh();
+	}
+
+	// The rest timer.
+
+	/** Call it often while a rest is running, and when the app comes back to the front. */
+	readClock() {
+		this.#clock = Date.now();
+	}
+
+	get #restSecondsLeft(): number | null {
+		const { rest } = this.#open;
+		return rest && secondsLeft(rest.startedAt, rest.lengthSeconds, this.#clock);
+	}
+
+	/** Such as "1:29". Null when no rest is running. */
+	get restTimeLeft(): string | null {
+		const left = this.#restSecondsLeft;
+		return left ? formatCountdown(left) : null;
+	}
+
+	/** Whether a rest has ended and hasn't been dismissed. */
+	get isRestOver(): boolean {
+		return this.#restSecondsLeft === 0;
+	}
+
+	startRest() {
+		this.readClock();
+		this.#open.startRest();
+		this.#focus(FOCUS.skipRest);
+	}
+
+	shortenRest() {
+		this.readClock();
+		this.#open.changeRestLength(-REST_STEP_SECONDS);
+		// The buttons go when the time is up.
+		if (this.isRestOver) this.#focus(FOCUS.startRest);
+	}
+
+	lengthenRest() {
+		this.readClock();
+		this.#open.changeRestLength(REST_STEP_SECONDS);
+	}
+
+	/** Skips the rest, or dismisses one that's over. */
+	endRest() {
+		this.#open.endRest();
+		this.#focus(FOCUS.startRest);
 	}
 
 	typeWeight(setId: string, text: string) {
@@ -157,6 +238,7 @@ export class OnePageWorkout {
 
 	/** Ticks a set, or takes its tick back. */
 	toggleDone(setId: string) {
+		this.readClock();
 		this.#problemAt = setId;
 		if (this.#findRow(setId)?.row.isDone) this.#open.undo(setId);
 		else this.#open.markDone(setId);
@@ -329,6 +411,7 @@ export class OnePageWorkout {
 		return {
 			key,
 			name,
+			supersetPosition: exercise.supersetPosition,
 			note: exercise.note,
 			target: target ? `Target: ${this.#describe(target)}` : 'No target yet',
 			flagMessage: exercise.flagMessage,
@@ -363,6 +446,7 @@ export class OnePageWorkout {
 					? null
 					: (this.#data.equipment.find((piece) => piece.id === set.equipmentId)?.name ??
 						'other equipment'),
+			rest: set.restSeconds === null ? null : formatCountdown(set.restSeconds),
 			problem,
 			isWeightInvalid:
 				problem !== null && (weight === null || weight > fieldNumber(MAX_WEIGHT_KG, this.unit)),

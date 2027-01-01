@@ -47,7 +47,8 @@ export function warmupStepsOf(
 
 /**
  * The setup's entry for an exercise, from the day being trained first and then the others. One that
- * isn't in the setup gets what it would if it were added to it.
+ * isn't in the setup gets what it would if it were added to it. It's never in a superset, because only
+ * the day's own exercises are.
  */
 export function findProgrammed(setup: Setup, setupDay: string, exerciseId: string): ExerciseInDay {
 	const { days } = setup.programme;
@@ -55,7 +56,11 @@ export function findProgrammed(setup: Setup, setupDay: string, exerciseId: strin
 	const entry = [...trainedDay, ...Object.values(days)]
 		.flatMap(({ exercises }) => exercises)
 		.find(({ exercise }) => exercise === exerciseId);
-	if (entry) return entry;
+	if (entry) {
+		const alone = { ...entry };
+		delete alone.superset;
+		return alone;
+	}
 
 	// Any day will do, because what an added exercise gets comes from the whole setup.
 	const [anyDay] = Object.keys(days);

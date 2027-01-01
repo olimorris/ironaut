@@ -67,8 +67,11 @@
 			{#if row.isDone}<Icon name="check" size={22} />{/if}
 		</button>
 	</div>
+	{#if row.rest}
+		<p class="detail">Rest {row.rest}</p>
+	{/if}
 	{#if row.otherEquipment}
-		<p class="equipment">On {row.otherEquipment}</p>
+		<p class="detail">On {row.otherEquipment}</p>
 	{/if}
 	<!-- Always here, because screen readers only announce changes to an alert they know about. -->
 	<div id="{uid}-problem" class="problem" role="alert">
@@ -160,7 +163,7 @@
 		color: var(--color-card);
 	}
 
-	.equipment {
+	.detail {
 		margin: 0;
 		padding: 0 var(--space-2) var(--space-1);
 		color: var(--color-quiet);

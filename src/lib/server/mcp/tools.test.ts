@@ -347,7 +347,7 @@ describe('get_schema', () => {
 		expect(rules).toContain('two or more exercises in the same day, all next to each other');
 		expect(rules).toContain('`note` shows during a workout only on the one-page screen');
 		expect(rules).toContain(
-			"saves `restSeconds` and `superset`, and the Setup page describes them, but they don't change"
+			'`restSeconds` and `superset` apply during a workout only on the one-page screen'
 		);
 	});
 

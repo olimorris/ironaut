@@ -209,6 +209,43 @@ export class Person {
 		});
 	}
 
+	/** What the first match says, or null if there's none. */
+	readText(selector: string) {
+		return this.page.evaluate(
+			(selector) => document.querySelector(selector)?.textContent.trim() ?? null,
+			selector
+		);
+	}
+
+	/** Puts the field at the foot of the screen, behind anything that stays there, and focuses it. */
+	async focusFieldAtFoot(name: string) {
+		const field = await this.waitToSee(`::-p-aria([name="${name}"][role="textbox"])`);
+		await field!.evaluate((input) => {
+			input.scrollIntoView({ block: 'end' });
+			(input as HTMLInputElement).focus({ preventScroll: true });
+		});
+	}
+
+	/** Scrolls to the top or the foot of the page, and of each half of a folding phone. */
+	scrollToEnd(end: 'top' | 'foot') {
+		return this.page.evaluate((end) => {
+			for (const scrolled of [window, ...document.querySelectorAll('.pane')]) {
+				scrolled.scrollTo(0, end === 'top' ? 0 : 100_000);
+			}
+		}, end);
+	}
+
+	/** Whether all of the first match can be seen, with nothing drawn over it. */
+	isInView(selector: string) {
+		return this.page.$eval(selector, (element) => {
+			const { left, top, right, bottom } = element.getBoundingClientRect();
+			const isUncovered = [top + 1, bottom - 1].every((down) =>
+				element.contains(document.elementFromPoint((left + right) / 2, down))
+			);
+			return top >= 0 && bottom <= innerHeight && isUncovered;
+		});
+	}
+
 	/** Swaps the exercise on the screen for another, for this workout. */
 	async swapExercise(name: string) {
 		await this.tapButton('Swap exercise');

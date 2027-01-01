@@ -59,12 +59,12 @@ const exerciseInDay = z
 				)
 			})
 			.describe(
-				"How long to rest after the working sets of this exercise, in whole seconds, 0 or more. Give one number to rest that long after every set, such as 90, or a list with exactly one number for each of its `sets`, the last set included, such as [60, 60, 120] for 3 sets. 0 means no rest. It means the same in a superset: the rest after each set of this exercise, before the next exercise's set. Leave it out to use the rest `timer` in `screens.workout`, if there is one."
+				"How long to rest after the working sets of this exercise, in whole seconds, 0 or more. Give one number to rest that long after every set, such as 90, or a list with exactly one number for each of its `sets`, the last set included, such as [60, 60, 120] for 3 sets. 0 means no rest. In a superset there's one rest per round, after the set of the last exercise that has one in that round, with that exercise's length. The other exercises' `restSeconds` aren't used. It applies during a workout only on the one-page screen. Leave it out to use the rest `timer` in `screens.workout`, if there is one."
 			)
 			.optional(),
 		superset: nonEmptyText
 			.describe(
-				'Puts this exercise in a superset. The value is a label of your choice, not empty, such as "a". Two or more exercises next to each other in a day with the same label are one superset. Its sets are done in turn: one set of each exercise, in the order listed, then round again until all the sets are done. The exercises can have different numbers of `sets`, and one that has finished its sets is skipped. Use a different label for each superset in a day. The same label in another day is a separate superset. Leave it out for an exercise that is not in a superset.'
+				'Puts this exercise in a superset. The value is a label of your choice, not empty, such as "a". Two or more exercises next to each other in a day with the same label are one superset. Its sets are done in turn: one set of each exercise, in the order listed, then round again until all the sets are done. The exercises can have different numbers of `sets`, and one that has finished its sets is skipped. Use a different label for each superset in a day. The same label in another day is a separate superset. It changes a workout only on the one-page screen. Leave it out for an exercise that is not in a superset.'
 			)
 			.optional()
 	})

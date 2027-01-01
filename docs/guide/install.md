@@ -2,7 +2,7 @@
 
 Ironaut runs on your own Linux server with Docker. You clone the repo, and Docker builds the app from it. There's no published image to download yet. You can also [try it on your own computer](#try-it-on-your-own-computer) first.
 
-You can't record a workout in the app yet. See [what it does today](../../README.md#sparkles-what-it-does-today).
+See [what it does today](../../README.md#sparkles-what-it-does-today).
 
 ## Before you start
 

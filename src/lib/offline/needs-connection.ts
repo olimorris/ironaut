@@ -28,6 +28,7 @@ const MESSAGES: [pathStart: string, title: string, message: string][] = [
 	['/settings/password', 'Change password', 'Changing your password needs a connection.'],
 	['/settings/two-factor', 'Two-factor sign-in', 'Two-factor sign-in needs a connection.'],
 	['/settings/connections', 'Connections', 'Connecting and disconnecting apps needs a connection.'],
+	['/settings/clear-data', 'Clear data', 'Clearing data needs a connection.'],
 	['/settings', 'Settings', 'Settings needs a connection. So does signing out.'],
 	['/sign-in', 'Sign in', 'Signing in needs a connection.'],
 	['/invite', 'Invite', 'Joining from an invite needs a connection.'],

@@ -15,7 +15,7 @@ Ironaut sends no usage statistics, no crash reports and no email. Nothing goes t
 
 It's all in one SQLite database file. With Docker it's on a volume called `data`.
 
-- **Your account:** username, email if you gave one, a hash of your password, whether you're the admin, when you joined and your weight unit
+- **Your account:** username, email if you gave one, a hash of your password, whether you're the admin, when you joined, your weight unit and when you last [cleared your data](#clearing-your-data)
 - **Workouts:** each one's date, start time and day in your setup, and each set's exercise, equipment, weight, reps, whether it was a warm-up or reached failure, and when it was done. A workout [imported from Strong](guide/import-from-strong.md) that matches no day in your setup keeps the name it had in Strong. The file you import isn't kept
 - **Edits to sets:** every earlier version of an edited set is kept, and a set you remove is hidden, not deleted
 - **Your setup:** every version of it, and every proposed change, including rejected ones
@@ -37,6 +37,17 @@ The server's log, which `docker compose logs app` shows, has the setup code befo
 - They're on your server: on a Docker volume called `backups`, or in the folder in `BACKUPS_PATH`. From source, they're in `backups/` next to the database
 - They aren't encrypted, and hold the whole database, for everyone
 
+## Clearing your data
+
+You can clear your own data in **Settings** under **Clear data**. It can't be undone in the app. There are two choices:
+
+- **Only workouts** deletes your workouts and their sets, with the earlier versions of edited sets and the sets you removed
+- **All training data** also deletes your setup with its earlier versions and proposed changes, your equipment and the exercises you added. You then have the default setup and equipment again
+
+Your account, sign-in, connected apps, keys and weight unit stay, and nobody else's data changes. Your devices remove their copies of what you cleared, unsent sets too, when they next reach the server. What your agents have already read stays with whoever runs those agents.
+
+Backups taken before still hold what you cleared: nightly ones until 14 newer ones replace them, and pre-upgrade ones until they're deleted.
+
 ## Removing someone
 
 Removing a person deletes their account and all their data from the database. Backups taken before still hold it: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them. Their apps and keys stop working, but what their agents have already read stays with whoever runs those agents. Their phone or computer keeps its saved data until it next reaches the server, and keeps any [unsent sets](#whats-stored-on-your-phone-or-computer).
@@ -55,7 +66,7 @@ Removing a person deletes their account and all their data from the database. Ba
 
 **Signing out removes what's kept for training without a connection, and so does someone else signing in.** It's also removed if your sign-in ends some other way, once the app finds out. A device that's offline can't know, so if your sign-in ends while it is, the data stays until the app next reaches the server.
 
-**Sets that haven't been sent stay on the device after you sign out**, and you aren't asked about them. They're sent only when you sign in again on that device, and Ironaut doesn't show them to other accounts. They go once the server has them, if you discard a refused one, or if you clear the site's data in the browser.
+**Sets that haven't been sent stay on the device after you sign out**, and you aren't asked about them. They're sent only when you sign in again on that device, and Ironaut doesn't show them to other accounts. They go once the server has them, if you discard a refused one, if you [clear your data](#clearing-your-data), or if you clear the site's data in the browser.
 
 Ironaut doesn't encrypt what it keeps here, including unsent sets. **Anyone with access to the browser's storage can read them**, so think about that before using Ironaut on a shared device.
 

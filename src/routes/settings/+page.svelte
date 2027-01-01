@@ -92,6 +92,10 @@
 	<Button type="submit" variant="outlined">Sign out of all devices</Button>
 </form>
 
+<Card rows>
+	<ListRow title="Clear data" href="/settings/clear-data" />
+</Card>
+
 <Version />
 
 <Message {message} ondismiss={() => (message = null)} />

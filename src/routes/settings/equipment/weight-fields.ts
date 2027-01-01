@@ -63,18 +63,25 @@ export function readForm(
 	saved?: Weights
 ): { value: NewEquipment; problems?: undefined } | { value?: undefined; problems: Problems } {
 	const { weights, problems } = readWeights(fields, unit, saved);
-	// Stands in for weights that couldn't be read, so that the name and type are still checked.
-	// The shared check reports one problem at a time, so the weights are checked apart from the name
-	// and type. A wrong name mustn't hide a highest weight below the lowest.
+	// The shared check reports one problem at a time, so the name, type and weights are each checked
+	// with stand-ins for the others. A wrong name mustn't hide a missing type.
 	const stand = { name: 'Equipment', type: 'barbell', weights: { listKg: [0] } };
-	const about = readNewEquipment({ ...stand, name, type });
+	const named = readNewEquipment({ ...stand, name });
+	const typed = readNewEquipment({ ...stand, type });
 	const loads = readNewEquipment({ ...stand, weights: weights ?? stand.weights });
 
-	for (const checked of [about, loads]) {
+	for (const checked of [named, typed, loads]) {
 		if ('problem' in checked) addProblem(problems, checked.problem);
 	}
-	if ('value' in about && 'value' in loads && weights && Object.keys(problems).length === 0) {
-		return { value: { ...about.value, weights: loads.value.weights } };
+	if (
+		'value' in named &&
+		'value' in typed &&
+		'value' in loads &&
+		weights &&
+		Object.keys(problems).length === 0
+	) {
+		const value = { name: named.value.name, type: typed.value.type, weights: loads.value.weights };
+		return { value };
 	}
 	return { problems };
 }

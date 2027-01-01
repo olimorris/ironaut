@@ -123,6 +123,24 @@ describe('bad input', () => {
 		});
 		expect(listEquipment(db, ann)).toEqual(before);
 	});
+
+	test('a blank form names every problem at once and saves nothing', async () => {
+		const before = listEquipment(db, ann);
+
+		const result = await send('add', { ...range, name: '', type: '', lowest: '' });
+
+		expect(result).toMatchObject({
+			status: 400,
+			data: {
+				problems: {
+					name: expect.stringContaining('Enter a name'),
+					type: expect.stringContaining('Choose one of'),
+					lowest: expect.stringContaining('Enter a lowest weight')
+				}
+			}
+		});
+		expect(listEquipment(db, ann)).toEqual(before);
+	});
 });
 
 test("another person's equipment can't be changed or removed", async () => {

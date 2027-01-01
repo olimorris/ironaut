@@ -3,6 +3,7 @@
 	import { EQUIPMENT_TYPES, MUSCLES } from '#lib/exercises/index.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
+	import ChoiceChips from '#lib/ui/ChoiceChips.svelte';
 	import ExercisePicker, { matchesQuery } from '#lib/ui/ExercisePicker.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -10,7 +11,6 @@
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
-	import ChoiceChips from './ChoiceChips.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -23,6 +23,8 @@
 	);
 
 	let isAdding = $state(false);
+	/** Made each time the panel opens, so that sending its form twice adds one exercise. */
+	let requestId = $state('');
 	let newName = $state('');
 	let equipment = $state<string[]>([]);
 	let mainMuscles = $state<string[]>([]);
@@ -39,6 +41,7 @@
 	let done = $state<{ text: string } | null>(null);
 
 	function startAdding(name: string) {
+		requestId = crypto.randomUUID();
 		newName = name;
 		equipment = [];
 		mainMuscles = [];
@@ -127,7 +130,7 @@
 
 <Panel bind:open={isAdding} title="Add exercise">
 	<form method="POST" action="?/add" {@attach send((name) => `Added ${name}.`)}>
-		<input type="hidden" name="requestId" value={data.newRequestId} />
+		<input type="hidden" name="requestId" value={requestId} />
 		<TextField
 			variant="form"
 			label="Name"

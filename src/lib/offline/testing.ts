@@ -1,5 +1,5 @@
 /** Runs built copies of the app behind a proxy the tests control, and opens them in Chrome. */
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import {
 	cpSync,
 	existsSync,
@@ -24,6 +24,8 @@ import { readHistory } from '#lib/server/history/index.ts';
 import type { SetupRevision } from '#lib/workout/storage.ts';
 import type { UnsentSet } from './queue.ts';
 import type { Owner } from './store.ts';
+import { openPage } from '../../../tests/e2e/page-errors.ts';
+import { runBuild } from '../../../tests/e2e/run-build.ts';
 
 /**
  * Only a real browser has a service worker, and only a build has the list of files it keeps.
@@ -51,9 +53,7 @@ export function buildCopy(changes: SourceChange[] = []): string {
 		writeFileSync(join(folder, file), before.replaceAll(from, to));
 	}
 
-	const vite = resolve('node_modules/vite/bin/vite.js');
-	const built = spawnSync(process.execPath, [vite, 'build'], { cwd: folder, env: environment() });
-	if (built.status !== 0) throw new Error(`The build failed: ${built.stderr}`);
+	runBuild(folder);
 	return folder;
 }
 
@@ -258,9 +258,7 @@ export async function inPage(other: Page, work: () => Promise<unknown>) {
 
 /** Opens a page and waits for its script, so that forms and buttons work. */
 export async function open(path = '/') {
-	await page.goto(site.origin + path);
-	// SvelteKit adds this once the page has started.
-	await page.waitForSelector('#svelte-announcer');
+	await openPage(page, site.origin + path, () => site.requests);
 }
 
 export const text = () => page.evaluate(() => document.body.innerText);

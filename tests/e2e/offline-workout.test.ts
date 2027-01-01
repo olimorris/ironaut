@@ -73,12 +73,16 @@ test('a set or workout whose reply is lost is sent again, and stored once', asyn
 	const { connection } = server;
 
 	const sessionReplyLost = connection.loseNextReply('POST', '/api/v1/sessions');
-	connection.comeBack();
-	await sessionReplyLost;
-	const setReplyLost = connection.loseNextReply('POST', '/api/v1/sets');
+	let setReplyLost: Promise<void>;
+	await person.waitForReopening(async () => {
+		connection.comeBack();
+		await sessionReplyLost;
+		// The page that opens can send the set at once.
+		setReplyLost = connection.loseNextReply('POST', '/api/v1/sets');
+	});
 	// Coming back to the app sends again straight away. It might otherwise wait 30 seconds.
 	await person.returnToApp();
-	await setReplyLost;
+	await setReplyLost!;
 	await person.returnToApp();
 	await person.hasNothingWaiting();
 

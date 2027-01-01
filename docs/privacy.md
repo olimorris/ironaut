@@ -2,11 +2,12 @@
 
 Ironaut runs on a server that you, or someone you trust, control. This page says what it stores, where, and what can leave that server.
 
-Ironaut sends no usage statistics, no crash reports and no email. The app makes no requests to other services, and nothing goes to the people who wrote it.
+Ironaut sends no usage statistics, no crash reports and no email. Nothing goes to the people who wrote it. What can leave your server is [listed below](#what-can-leave-the-server).
 
 ## Who can see what
 
 - **You** see your own setup, history, equipment and added exercises
+- **Agents you connect** can see [your training data](#connected-agents), and nobody else's
 - **The admin** also sees each person's username and when they joined, and can remove them. The app shows the admin nobody else's training
 - **Whoever runs the server** can read everything. The database and backups aren't encrypted
 
@@ -15,13 +16,16 @@ Ironaut sends no usage statistics, no crash reports and no email. The app makes 
 It's all in one SQLite database file. With Docker it's on a volume called `data`.
 
 - **Your account:** username, email if you gave one, a hash of your password, whether you're the admin, when you joined and your weight unit
-- **Workouts:** each one's date, start time and day in your setup, and each set's exercise, equipment, weight, reps, whether it was a warm-up or reached failure, and when it was done. The app can't record workouts yet, but its API can already store them
+- **Workouts:** each one's date, start time and day in your setup, and each set's exercise, equipment, weight, reps, whether it was a warm-up or reached failure, and when it was done
 - **Edits to sets:** every earlier version of an edited set is kept, and a set you remove is hidden, not deleted
 - **Your setup:** every version of it, and every proposed change, including rejected ones
 - **Equipment:** names, types and weights. Removed equipment is kept, for your history
 - **Added exercises:** names, equipment types and muscles
 - **Signing in:** which devices are signed in or have signed in before, and counts of wrong guesses. Devices, and the usernames and addresses that guesses are counted against, are stored as hashes
 - **Two-factor sign-in:** the key your authenticator app uses, **unencrypted**, and hashes of your unused recovery codes
+- **Connected apps:** each one's name, ID (for Claude, ChatGPT and Gemini, a web address), access level, when you connected it and last used it, what it asked for when connecting, and hashes of its codes and tokens
+- **Apps you added:** each one's name, redirect address, when you added it and a hash of its secret
+- **Keys:** each one's name, access level, when you made it and last used it, and a hash of the key
 - **Invites:** a hash of each link, and when it was made, expires, and was used or cancelled. Not who used it
 
 The server's log, which `docker compose logs app` shows, has the setup code before the first account exists, backup messages and errors. Errors can include details of what went wrong. Ironaut keeps no log of requests. The bundled Caddy keeps no access log, though its error messages can include a visitor's address.
@@ -31,19 +35,49 @@ The server's log, which `docker compose logs app` shows, has the setup code befo
 - A full copy of the database is saved every night, and the last 14 are kept
 - Another is saved before an upgrade changes how the database is laid out. These are kept until you delete them
 - They're on your server: on a Docker volume called `backups`, or in the folder in `BACKUPS_PATH`. From source, they're in `backups/` next to the database
-- They aren't encrypted, and hold everything above for everyone
+- They aren't encrypted, and hold the whole database, for everyone
 
 ## Removing someone
 
-Removing a person deletes their account and all their data from the database. Backups taken before still hold it: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them.
+Removing a person deletes their account and all their data from the database. Backups taken before still hold it: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them. Their apps and keys stop working, but what their agents have already read stays with whoever runs those agents. Their phone or computer keeps its saved data until it next reaches the server, and keeps any [unsent sets](#whats-stored-on-your-phone-or-computer).
 
 ## What's stored on your phone or computer
 
 - **Cookies** that keep you signed in, hold a sign-in that's waiting for a two-factor code, and remember that this device has signed in before (up to 400 days, even after signing out)
 - **Your Light or Dark choice**
+- **The app's own files**, so that it opens without a connection
+- **A copy for training without a connection:** your setup, equipment, exercises, weight unit and recent workouts, and any workout in progress. Signing out removes it, and so does your session ending or someone else signing in. A device that's offline keeps it until it next reaches the server
+- **Sets, edits and removals not yet sent to the server**, including any it refused. **These stay after signing out.** They're kept for your account, sent when you next sign in on that device, and Ironaut doesn't show them to anyone else. They go once the server has them, if you discard a refused one, or if you clear the site's data in the browser
+
+None of this is encrypted by Ironaut.
+
+## Connected agents
+
+An agent can use your data only once you [connect it](../README.md#sparkles-what-it-does-today), in **Settings** under **Connections**. **What it reads goes to the company that runs it**, such as Anthropic for Claude, OpenAI for ChatGPT or Google for Gemini. That company's privacy terms then apply to it.
+
+With **Read only** or **Read and propose**, it can read:
+
+- Your active setup, including any names and messages in it
+- Your logged workouts, with every set
+- The names of your equipment
+- The built-in exercises and the ones you added
+- How a proposed setup change would have altered your targets over your last 10 workouts
+
+It can't read your username, email or password, or anyone else's data.
+
+With **Read and propose**, it can also:
+
+- **Add exercises and finished workouts, without your approval.** They're saved straight away, and it can't change or remove them afterwards. You can rename or hide an exercise, and correct or remove a workout's sets in **History**
+- **Propose setup changes.** These do nothing until you accept them
+
+It can never approve a setup change.
+
+**Disconnect** an app, or **Revoke** a key, to stop it. That can't take back what it has already read. Signing out doesn't disconnect anything, but changing or resetting your password does.
 
 ## What can leave the server
 
+- **What a [connected agent](#connected-agents) reads**
+- **A request for an app's details.** When someone opens or answers the page to approve Claude, ChatGPT or Gemini, your server may fetch the details that app publishes, from `claude.ai`, `chatgpt.com` or `accountlinking.google.com`. The request holds none of your training data, but the site sees your server's address. This is the only request the app itself makes to another service
 - **An exported setup.** Press **Export setup** and you get a file with your setup and the custom exercises it uses. It leaves out your history, weights and equipment, but any names or messages in your setup are in it. Where it goes is up to you
 - **An invite link**, which you send yourself
 - **A certificate request.** With the Let's Encrypt setup, Caddy asks a certificate authority for a certificate for your domain. Domains with certificates are listed publicly
@@ -51,8 +85,6 @@ Removing a person deletes their account and all their data from the database. Ba
 
 Installing and upgrading download code and images to the server, from sites such as GitHub, Docker Hub and the npm registry. Those sites see your server's address.
 
-Agent access is planned. Once an agent can connect, what it reads will go to the company that runs it.
-
 ## What Cloudflare can see
 
-With a [Cloudflare Tunnel](guide/install.md#cloudflare-tunnel), or your domain proxied through Cloudflare, Cloudflare decrypts the traffic on the way through. It **can read all of it**: passwords and codes, your sign-in cookie, your training and invite links. Any other proxy, CDN or tunnel service you put in front can see the same.
+With a [Cloudflare Tunnel](guide/install.md#cloudflare-tunnel), or your domain proxied through Cloudflare, Cloudflare decrypts the traffic on the way through. It **can read all of it**: passwords and codes, your sign-in cookie, your training, invite links, agents' keys and tokens, and what agents read and add. Any other proxy, CDN or tunnel service you put in front can see the same.

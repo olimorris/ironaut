@@ -18,10 +18,12 @@ To run the built app instead:
 
 ```sh
 bun run build
-DATABASE_PATH=ironaut.db ORIGIN=http://localhost:3000 bun run start
+DATABASE_PATH=ironaut.db ORIGIN=http://localhost:3000 BODY_SIZE_LIMIT=2M bun run start
 ```
 
 It serves on port 3000 unless you set `PORT`. `bun run start` doesn't read `.env`, so set these on the command line, and run it from the root of the repo, because it reads the migrations from `drizzle/`. Without `ORIGIN`, the app expects HTTPS and refuses forms sent from an `http://` page.
+
+Without `BODY_SIZE_LIMIT=2M`, the server refuses setup files over 512 KB, although the app accepts them up to 1 MB.
 
 ## Change the database
 
@@ -49,7 +51,9 @@ bun run test
 bun run build
 ```
 
-It also tests the Docker install:
+Some tests in `bun run test` drive Google Chrome, so it has to be installed. Set `CHROME_PATH` if they can't find it.
+
+CI also tests the Docker install:
 
 ```sh
 bash docker/smoke-test.sh
@@ -62,11 +66,12 @@ That needs Docker with Compose and port 4766 free. It ignores `.env` and uses vo
 - `src/routes/`: pages and API endpoints
 - `src/lib/server/`: server code, with a folder for each area, such as `auth` or `history`
 - `src/lib/ui/`: shared components
-- `src/lib/workout/`: the workout screen's components
+- `src/lib/workout/`: the workout screen and its components, and what it saves on the device
+- `src/lib/offline/` and `src/service-worker/`: working without a connection
 - `src/lib/setup/`: the setup format, its checks and the built-in setups
 - `src/lib/rules/`: the rules that set the next target
 
-Tests sit next to the code, as `*.test.ts`.
+Tests sit next to the code, as `*.test.ts`. The tests of whole journeys in a browser are in `tests/e2e/`.
 
 ## Pull request titles
 

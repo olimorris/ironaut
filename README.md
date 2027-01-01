@@ -1,34 +1,34 @@
 # Ironaut
 
-Ironaut is a strength training app that you host yourself, for you and a few people you invite. It's being built so that your own AI agent can reshape how you train, by editing one setup file that you approve.
+Ironaut is a strength training app that you host yourself, for you and a few people you invite. Your own AI agent can reshape how you train, by proposing changes to one setup file, which you approve.
 
-It's early. You can't record a workout in the app yet, and no agent can connect to it. What's [planned](#world_map-planned) is listed below.
+It's early, and there are no numbered releases yet. What's [planned](#world_map-planned) is listed below.
 
 ## :compass: Principles
 
-Ironaut is [malleable software](https://www.inkandswitch.com/essay/malleable-software/): people can reshape it to fit how they train, without forking it. These principles from the [v1 spec](docs/spec/ironaut-v1.md) say what it's being built to be:
+Ironaut is [malleable software](https://www.inkandswitch.com/essay/malleable-software/): people can reshape it to fit how they train, without forking it. These principles from the [v1 spec](docs/spec/ironaut-v1.md) guide it:
 
 1. **Good defaults.** The app works well without an agent.
 2. **Config only.** Agents change a documented file and never edit the app's code.
 3. **The agent writes the rules and the app runs them.** Workouts need neither AI nor a connection.
-4. **You approve every change.** You can preview it first and undo it later.
+4. **You approve every change to your setup.** You can preview it first and undo it later.
 5. **Your setup is yours.** It's readable, can be exported and is kept when Ironaut updates.
 
 ## :sparkles: What it does today
 
 - :busts_in_silhouette: Keeps a separate account, setup and history for each person you invite
 - :clipboard: Starts you on a Push, Pull, Legs setup, shows it, and exports it as a file to share or imports one from another server
+- :weight_lifting: Runs and logs your workouts, with warm-ups, timers and targets worked out from your history
+- :calendar: Shows your past workouts, where you can correct or remove sets
+- :iphone: Installs to your phone's home screen, and lets you train without a connection once you've [opened it online](docs/guide/offline.md)
 - :books: Lists the built-in exercises, and lets you add your own
 - :mechanical_arm: Stores your equipment and the weights you can load, in kg or lb
+- :robot: Connects your own AI agent through MCP, in **Settings** under **Connections**. Claude, ChatGPT, Gemini and other apps connect by signing in, which needs `ORIGIN` set in `.env` and a server they can reach over the internet. Agents such as Claude Code and Codex use a key
+- :mag_right: Lets a connected agent read your setup, workouts, exercises and equipment names. With **Read and propose**, it can also add exercises and finished workouts, which are saved without your approval, and propose setup changes, which do nothing until you accept them
+- :leftwards_arrow_with_hook: Shows what a proposed setup change would do before you accept it, and lets you undo it or restore an earlier setup
 - :lock: Has optional two-factor sign-in, and sends no usage statistics. The [privacy page](docs/privacy.md) says what can leave your server
 
 ## :world_map: Planned
-
-For version 1:
-
-- Logging workouts, with warm-ups, timers and targets for next time
-- Workouts without a connection
-- Connecting your own AI agent through MCP, to propose changes to your setup
 
 Later: built-in AI chat, an iPhone app, Concept2 import and a gallery of shared setups.
 

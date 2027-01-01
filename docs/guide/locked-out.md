@@ -14,6 +14,8 @@ If you know your password, change it yourself:
 
 The device you're using stays signed in, and every other device is signed out. Two-factor sign-in stays on.
 
+Every connected app is disconnected, every app you added is removed and every key is revoked. Set up the ones you still want again, in **Settings** under **Connections**.
+
 ## Forgotten password
 
 ```sh
@@ -23,6 +25,8 @@ docker compose exec app node scripts/reset-password.ts ann
 It asks for the new password twice, and doesn't show what you type. Run it yourself, so that the password never passes through an AI agent.
 
 The person is signed out on every device, and any wait after too many wrong passwords for their account is cleared. Two-factor sign-in stays on.
+
+Their connected apps are disconnected, the apps they added are removed and their keys are revoked. They have to set up the ones they still want again, in **Settings** under **Connections**.
 
 If you've forgotten the username too, this lists them all:
 

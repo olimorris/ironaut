@@ -1,6 +1,6 @@
 # Ironaut guides
 
-Ironaut is a strength training app you host yourself. These guides cover training with it, installing it and looking after it.
+Ironaut is a strength training app you host yourself. These guides cover training with it, connecting your own AI agent, installing it and looking after it.
 
 **Were you invited?** Start with [Put it on your phone](phone.md) and [Working out](working-out.md).
 
@@ -16,6 +16,15 @@ For training:
 - [Train without a connection](offline.md): what works offline, and waiting sets
 - [Changing your setup](changing-your-setup.md): accept, reject, undo, export and import
 
+For your AI agent:
+
+- [Use an AI agent](agents.md): the two access levels, asking for a programme, and accepting or undoing it
+- [Connect Claude](connect-claude.md)
+- [Connect ChatGPT](connect-chatgpt.md)
+- [Connect Gemini](connect-gemini.md)
+- [Connect Claude Code and Codex](connect-claude-code-and-codex.md)
+- [Connect another app](connect-another-app.md)
+
 For looking after it:
 
 - [Install](install.md): install Ironaut, change how it's served, or look up a setting
@@ -25,6 +34,10 @@ For looking after it:
 - [Locked out](locked-out.md): a forgotten password, a lost phone or lost recovery codes
 - [Privacy](../privacy.md): what's stored, and what can leave your server
 - [Work on Ironaut](../development.md): run it from source, change the database or run the checks
+
+For building on Ironaut:
+
+- [Reference](../reference/README.md): the setup format, workout screen, rules, shared test cases and API
 
 ## If you're an AI agent
 

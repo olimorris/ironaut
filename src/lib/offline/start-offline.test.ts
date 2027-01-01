@@ -147,6 +147,13 @@ test('a device with nothing downloaded says that it needs a connection once', as
 	expect(await text()).toContain('Try again');
 });
 
+/**
+ * Waits until the page knows that its panel closed. The words go before that, and a card pressed in
+ * between doesn't open.
+ */
+const panelClosed = () =>
+	vi.waitFor(async () => expect(await page.$('dialog .panel')).toBeNull(), SOON);
+
 /** The words of every card, then of the preview of each one. */
 async function readWorkouts() {
 	await see('Not done yet');
@@ -156,7 +163,7 @@ async function readWorkouts() {
 		await see(`Start ${name}`);
 		read.push(await page.$eval('dialog[open]', (panel) => (panel as HTMLElement).innerText));
 		await pressNamed('Close');
-		await seeGone(`Start ${name}`);
+		await panelClosed();
 	}
 	return read;
 }

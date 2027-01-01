@@ -11,6 +11,7 @@ import { expect, vi } from 'vitest';
 import { findExercise } from '#lib/exercises/index.ts';
 import type { SessionWithSets } from '#lib/history/index.ts';
 import { DUO_POSITIONS, findProblems, type DuoPosition } from './duo.ts';
+import { describeScreen, openPage } from './page-errors.ts';
 import type { Server } from './server.ts';
 
 const CHROME_PATH = [
@@ -78,7 +79,7 @@ export class Person {
 	private constructor(
 		private browser: Browser,
 		private page: Page,
-		private origin: string,
+		private server: Server,
 		private account: Account,
 		private profileFolder: string,
 		private downloadFolder: string
@@ -90,7 +91,7 @@ export class Person {
 		const downloadFolder = mkdtempSync(join(tmpdir(), 'ironaut-e2e-downloads-'));
 		const { browser, page } = await openPhone(profileFolder, downloadFolder);
 
-		const person = new Person(browser, page, server.origin, account, profileFolder, downloadFolder);
+		const person = new Person(browser, page, server, account, profileFolder, downloadFolder);
 		await person.open('/setup');
 		await person.fill('code', server.setupCode);
 		await person.fill('username', account.username);
@@ -210,17 +211,29 @@ export class Person {
 	}
 
 	async open(path: string) {
-		await this.page.goto(this.origin + path);
-		// SvelteKit adds this once the page's script is running.
-		await this.page.waitForSelector('#svelte-announcer');
+		await openPage(this.page, this.server.origin + path, () =>
+			this.server.connection.requests.map(({ method, path }) => `${method} ${path}`)
+		);
 	}
 
 	/**
 	 * Switches to another app and back, as far as Ironaut can tell. It sends what's waiting, without
-	 * reloading the page and cutting off a request that's on its way.
+	 * reloading the page and cutting off a request that's on its way. Just after the connection returns,
+	 * use `waitForReopening` first.
 	 */
 	async returnToApp() {
 		await this.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+	}
+
+	/**
+	 * Runs `reconnect`, and waits until the app has opened its offline page again from the server, which
+	 * it does by itself. Until then, a page opened by the test can hang, and a script in the page can be
+	 * cut off.
+	 */
+	async waitForReopening(reconnect: () => unknown) {
+		await this.markPage();
+		await reconnect();
+		await this.page.waitForFunction(() => !('isSamePage' in window), { timeout: WAIT.timeout });
 	}
 
 	readScreen() {
@@ -248,9 +261,20 @@ export class Person {
 		await input!.type(text);
 	}
 
+	private async waitToSee(selector: string) {
+		try {
+			return await this.page.waitForSelector(selector, { visible: true });
+		} catch (error) {
+			const screen = await describeScreen(this.page);
+			throw new Error(`${selector} didn't show: ${error}\nOn the screen:\n${screen}`, {
+				cause: error
+			});
+		}
+	}
+
 	/** Scrolls to the first match and taps it once it's still. Fails if something covers it. */
 	async tap(selector: string) {
-		const target = await this.page.waitForSelector(selector, { visible: true });
+		const target = await this.waitToSee(selector);
 		// Puppeteer doesn't scroll to what's behind the bottom bar, because it's in the window.
 		await target!.evaluate((element) => element.scrollIntoView({ block: 'center' }));
 		await vi.waitFor(async () => {

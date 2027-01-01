@@ -21,6 +21,7 @@ These readings fill the gaps in the v1 spec:
 
 - **Session weight** is the heaviest working set. Only working sets at that weight count towards rules. Programmed sets that are missing or lighter count as falling short, so an unfinished session can't trigger an increase
 - **`last` reps** is the lowest full reps among those sets. `last+1` isn't capped at the top of the range
+- **A decline** is a lower weight than the comparable session before, or fewer full reps at the same weight. A lower weight counts even if a rule's reduce set it, so a rule with `declines` that reduces the weight can trigger again at the next session and keep reducing
 - **Fewer full reps**, for a decline, compares the total across those sets
 - **The starting point** is the latest session with the same exercise and equipment, in any place in the workout. Place only matters for declines
 - **An exercise done twice in one workout** uses the sets from the place the target is for. If that session has none there, it uses the last place the exercise was done

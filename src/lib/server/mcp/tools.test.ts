@@ -308,6 +308,13 @@ describe('get_schema', () => {
 		]);
 		expect(Object.keys(rule.then.properties)).toEqual(['weight', 'aimReps', 'flag']);
 	});
+
+	test('warns that a rule that reduces the weight on declines can keep reducing', async () => {
+		const { data } = await call('get_schema');
+		const warning = data.extraRules.find((rule: string) => rule.includes('counts as a decline'));
+		expect(warning).toContain('keep reducing');
+		expect(warning).toContain('`"hold"` with a `flag`');
+	});
 });
 
 describe('get_setup', () => {
@@ -428,6 +435,36 @@ describe('read_history', () => {
 		expect(data.sessions[0].sets).toMatchObject([
 			{ exercise: id, exerciseName: 'Zercher Squat', equipmentName: 'unknown' }
 		]);
+	});
+
+	test("refuses an unknown ID and another person's exercise with the same message", async () => {
+		const bens = addExercise(ben, 'Zercher Squat');
+		logWorkout(ben, 1, 1, [{ exercise: bens }]);
+
+		for (const exercise of ['barbel-bench-press', bens]) {
+			const { isError, text } = await call('read_history', { exercise });
+			expect(isError).toBe(true);
+			expect(text).toBe(
+				`exercise: There is no exercise with the ID "${exercise}". Find its ID with search_exercises`
+			);
+		}
+	});
+
+	test('gives an empty list for a known exercise that was never done', async () => {
+		const hidden = addExercise(ann, 'Zercher Squat');
+		updateCustomExercise(db, ann.id, hidden, { isHidden: true });
+
+		for (const exercise of ['deadlift', hidden]) {
+			const { data } = await call('read_history', { exercise });
+			expect(data).toEqual({ sessions: [], hasMore: false });
+		}
+	});
+
+	test('gives the sets of an unknown ID that is in their history', async () => {
+		logWorkout(ann, 1, 1, [{ exercise: 'made-up' }]);
+
+		const { data } = await call('read_history', { exercise: 'made-up' });
+		expect(data.sessions[0].sets).toMatchObject([{ exercise: 'made-up', exerciseName: 'unknown' }]);
 	});
 
 	test("leaves out removed sets and other people's history", async () => {
@@ -810,6 +847,45 @@ describe('log_workout', () => {
 		expect(isError).toBe(true);
 		expect(text).toContain(message);
 		expect(allHistory()).toEqual([]);
+	});
+
+	const setAt = (completedAt?: string) => ({ ...bench.sets[0], completedAt });
+
+	test.each([
+		[
+			'in the same exercise',
+			[[setAt('2026-12-01T18:10:00Z'), setAt(), setAt('2026-12-01T18:05:00Z')]],
+			'exercises[0].sets[2].completedAt: This is earlier than exercises[0].sets[0].completedAt.'
+		],
+		[
+			'in an earlier exercise',
+			[[setAt('2026-12-01T18:10:00Z'), setAt()], [setAt('2026-12-01T18:05:00Z')]],
+			'exercises[1].sets[0].completedAt: This is earlier than exercises[0].sets[0].completedAt.'
+		],
+		[
+			'as a moment, though later as text',
+			[[setAt('2026-12-01T18:00:00Z'), setAt('2026-12-01T18:30:00+01:00')]],
+			'exercises[0].sets[1].completedAt: This is earlier than exercises[0].sets[0].completedAt.'
+		]
+	])('refuses a time that runs backwards %s', async (_, setsOfExercises, message) => {
+		const exercises = setsOfExercises.map((sets) => ({ ...bench, sets }));
+		const { isError, text } = await add('log_workout', { ...pushDay, exercises });
+		expect(isError).toBe(true);
+		expect(text).toContain(message);
+		expect(text).toContain('in the order they were done, or correct the times');
+		expect(allHistory()).toEqual([]);
+	});
+
+	test('accepts equal times, left-out times and offsets that only look backwards', async () => {
+		const sets = [
+			setAt('2026-12-01T19:00:00+01:00'),
+			setAt(),
+			setAt('2026-12-01T18:00:00Z'),
+			setAt('2026-12-01T17:30:00-01:00')
+		];
+		const { isError } = await add('log_workout', { ...pushDay, exercises: [{ ...bench, sets }] });
+		expect(isError).toBe(false);
+		expect(allHistory()[0].sets).toHaveLength(4);
 	});
 
 	test('names every field to fix at once', async () => {

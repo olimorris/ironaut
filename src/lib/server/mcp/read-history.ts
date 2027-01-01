@@ -5,7 +5,7 @@ import { equipmentNames } from '../equipment/index.ts';
 import { readHistory as readStoredHistory } from '../history/index.ts';
 import { READ } from '../oauth/scopes.ts';
 import { userExerciseNames } from '../setups/index.ts';
-import { defineTool, READS_ONLY } from './define-tool.ts';
+import { defineTool, READS_ONLY, refusedFields } from './define-tool.ts';
 
 /** Apps limit how long a reply can be. A page can go over this only if one session does alone. */
 const MAX_SETS_PER_PAGE = 100;
@@ -104,7 +104,8 @@ export const readHistory = defineTool({
 		'dates, or `exercise` for every time they did one exercise. All weights are in kg. The newest ' +
 		"workouts come first. A long history comes in pages: when hasMore is true, there's more to " +
 		'fetch, so call again with nextPageToken before you draw conclusions about the whole period. ' +
-		'An empty list means that nothing was logged. For what they plan to do, use get_setup.',
+		'An empty list means that nothing was logged. An exercise ID that does not exist gets an ' +
+		'error instead. For what they plan to do, use get_setup.',
 	requiredScopes: [READ],
 	annotations: READS_ONLY,
 	input,
@@ -112,6 +113,10 @@ export const readHistory = defineTool({
 	run(db, userId, { pageToken, ...filter }) {
 		// The input's checks leave either both dates or an exercise.
 		const newestFirst = readStoredHistory(db, userId, filter as HistoryFilter).toReversed();
+		// History can hold IDs that aren't in the list of exercises, so it is looked at first.
+		if (filter.exercise !== undefined && newestFirst.length === 0) {
+			refuseUnknownExercise(db, userId, filter.exercise);
+		}
 		const remaining = pageToken
 			? newestFirst.filter((session) => isAfterPage(session, pageToken))
 			: newestFirst;
@@ -122,6 +127,15 @@ export const readHistory = defineTool({
 		return { sessions, hasMore: true, nextPageToken: pageTokenFor(page.at(-1)!) };
 	}
 });
+
+/** Otherwise a misspelled ID would look like an exercise the person has never done. */
+function refuseUnknownExercise(db: Db, userId: number, exercise: string) {
+	if (userExerciseNames(db, userId).has(exercise)) return;
+	const message =
+		`There is no exercise with the ID ${JSON.stringify(exercise)}. ` +
+		'Find its ID with search_exercises';
+	throw refusedFields([{ path: 'exercise', message }]);
+}
 
 /** Whole sessions only, and always at least one if there are any. */
 function firstPage(sessions: SessionWithSets[]): SessionWithSets[] {

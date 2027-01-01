@@ -46,7 +46,7 @@ const setInput = z.strictObject({
 	completedAt: time
 		.optional()
 		.describe(
-			'When the set was done, with the offset from UTC. Leave it out unless the person said, and it gets the time of the set before it, or the start of the workout.'
+			'When the set was done, with the offset from UTC. Leave it out unless the person said, and it gets the time of the set before it, or the start of the workout. It cannot be earlier than a time given for a set before it, including in an earlier exercise.'
 		)
 });
 
@@ -221,12 +221,23 @@ function findTimeErrors({ date, startedAt, exercises }: Input, now: number): Fie
 	};
 	if (startedAt) checkTime('startedAt', startedAt, dayEnds);
 
+	// read_history puts sets in order of time, so times mustn't run backwards.
+	let previousGiven: { path: string; completedAt: string } | undefined;
 	for (const [exerciseIndex, { sets }] of exercises.entries()) {
 		for (const [setIndex, { completedAt }] of sets.entries()) {
 			if (!completedAt) continue;
 			const path = `exercises[${exerciseIndex}].sets[${setIndex}].completedAt`;
+			const previous = previousGiven;
+			previousGiven = { path, completedAt };
 			if (startedAt && Date.parse(completedAt) < Date.parse(startedAt)) {
 				errors.push({ path, message: 'This is before startedAt' });
+				continue;
+			}
+			if (previous && Date.parse(completedAt) < Date.parse(previous.completedAt)) {
+				const message =
+					`This is earlier than ${previous.path}. ` +
+					'Give exercises and sets in the order they were done, or correct the times';
+				errors.push({ path, message });
 				continue;
 			}
 			// A workout can go on past midnight.

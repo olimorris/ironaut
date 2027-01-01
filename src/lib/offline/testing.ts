@@ -89,7 +89,8 @@ export class Site {
 			return;
 		}
 		const onwards = request({ port: this.appPort, method, path: url, headers }, async (answer) => {
-			const index = this.held.findIndex(({ path }) => path === url);
+			const pathname = url!.split('?')[0];
+			const index = this.held.findIndex(({ path }) => path === url || path === pathname);
 			if (index >= 0) {
 				const [hold] = this.held.splice(index, 1);
 				hold.arrived();
@@ -125,7 +126,7 @@ export class Site {
 		for (const socket of this.sockets) socket.destroy();
 	}
 
-	/** Holds back the app's next answer to a request, once it has made it. */
+	/** Holds back the app's next answer to a path, with this query or any, once it has made it. */
 	hold(path: string) {
 		let arrived = () => {};
 		let release = () => {};

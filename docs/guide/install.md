@@ -35,6 +35,8 @@ Then pick one of these and follow it:
 
 Ironaut uses port 4766, so it can share a server with Macronaut. Only one Caddy can have ports 80 and 443, so if Macronaut's has them, use [your own proxy in Docker](#your-own-proxy-in-docker).
 
+Each setup with a domain sets `ORIGIN`, the address people open. Use your own domain in place of `ironaut.example.com`. `ORIGIN` has to match the address people open exactly, or every form is refused.
+
 To switch from one setup to another later, run `docker compose down` before you edit `.env`. Your data stays.
 
 ## Caddy with Let's Encrypt
@@ -45,6 +47,7 @@ To switch from one setup to another later, run `docker compose down` before you 
 
    ```sh
    DOMAIN=ironaut.example.com
+   ORIGIN=https://ironaut.example.com
    ADDRESS_HEADER=x-forwarded-for
    ```
 
@@ -66,6 +69,7 @@ Cloudflare sits in front of your server and can [read all the traffic](../privac
    ```sh
    COMPOSE_FILE=compose.yaml:compose.no-caddy.yaml
    ADDRESS_HEADER=cf-connecting-ip
+   ORIGIN=https://ironaut.example.com
    ```
 
 2. Run `docker compose up -d --build`. The app is now on `127.0.0.1:4766`, which only the server itself can reach. If something else uses that port, [change it](#change-the-port)
@@ -85,6 +89,7 @@ This is for a proxy running directly on the server.
    COMPOSE_FILE=compose.yaml:compose.no-caddy.yaml
    ADDRESS_HEADER=x-forwarded-for
    XFF_DEPTH=1
+   ORIGIN=https://ironaut.example.com
    ```
 
 2. Run `docker compose up -d --build`. The app is now on `127.0.0.1:4766`. If something else uses that port, [change it](#change-the-port)
@@ -121,6 +126,7 @@ Ironaut joins your proxy's Docker network and answers there as `ironaut:4766`. I
    PROXY_NETWORK=caddy_default
    ADDRESS_HEADER=x-forwarded-for
    XFF_DEPTH=1
+   ORIGIN=https://ironaut.example.com
    ```
 
 3. Run `docker compose up -d --build`
@@ -197,6 +203,20 @@ Then, in **Settings**:
 - Turn on [two-factor sign-in](locked-out.md#turn-on-two-factor-sign-in) if you want it
 - [Invite people](people.md) under **People**
 
+## Set `ORIGIN` on a server that's already running
+
+Without `ORIGIN`, apps that sign in, such as Claude, ChatGPT and Gemini, can't connect. To add it:
+
+1. In `.env`, set the address people open, with your own domain:
+
+   ```sh
+   ORIGIN=https://ironaut.example.com
+   ```
+
+2. Run `docker compose up -d`
+
+Forms, including the sign-in form, are then refused at any other address. If people have been using a second address, tell them to open this one.
+
 ## Change the port
 
 With [Cloudflare Tunnel](#cloudflare-tunnel), [your own proxy](#your-own-proxy) or [your own computer](#try-it-on-your-own-computer), the app is published on port 4766. To use another, set it in `.env`:
@@ -211,18 +231,18 @@ On your own computer, change `ORIGIN` to match. Run `docker compose up -d` again
 
 All of these go in `.env`. After changing it, run `docker compose up -d` again.
 
-| Setting          | What it does                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DOMAIN`         | The domain Ironaut's Caddy serves                                                                                                           |
-| `COMPOSE_FILE`   | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                            |
-| `PUBLISHED_PORT` | The port on the server the app is published on, with `compose.no-caddy.yaml`. Unset means 4766                                              |
-| `PROXY_NETWORK`  | The Docker network your proxy's container is on, with `compose.proxy-network.yaml`                                                          |
-| `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                   |
-| `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                           |
-| `ORIGIN`         | The address people open. Needed for [local use](#try-it-on-your-own-computer), or if your proxy doesn't pass the `Host` header on           |
-| `BACKUPS_PATH`   | The folder to keep backups in. Unset means a Docker volume. See [Keep backups in another folder](backups.md#keep-backups-in-another-folder) |
-| `TZ`             | The time zone for the nightly backup, such as `Europe/London`. Unset means UTC                                                              |
-| `DATABASE_PATH`  | For [running from source](../development.md). Docker ignores it and keeps the database on a volume                                          |
+| Setting          | What it does                                                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DOMAIN`         | The domain Ironaut's Caddy serves                                                                                                                                                                   |
+| `COMPOSE_FILE`   | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                                                                                    |
+| `PUBLISHED_PORT` | The port on the server the app is published on, with `compose.no-caddy.yaml`. Unset means 4766                                                                                                      |
+| `PROXY_NETWORK`  | The Docker network your proxy's container is on, with `compose.proxy-network.yaml`                                                                                                                  |
+| `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                                                                           |
+| `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                                                                                   |
+| `ORIGIN`         | The address people open. Needed to connect apps that sign in, such as Claude, ChatGPT and Gemini, for [local use](#try-it-on-your-own-computer), or if your proxy doesn't pass the `Host` header on |
+| `BACKUPS_PATH`   | The folder to keep backups in. Unset means a Docker volume. See [Keep backups in another folder](backups.md#keep-backups-in-another-folder)                                                         |
+| `TZ`             | The time zone for the nightly backup, such as `Europe/London`. Unset means UTC                                                                                                                      |
+| `DATABASE_PATH`  | For [running from source](../development.md). Docker ignores it and keeps the database on a volume                                                                                                  |
 
 ## Upgrade
 

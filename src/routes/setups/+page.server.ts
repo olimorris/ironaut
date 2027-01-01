@@ -7,7 +7,7 @@ import { parseWholeNumber, readSetupFileUpload } from '#lib/server/setups/http.t
 import { importSetup, type ImportRefusal } from '#lib/server/setups/import.ts';
 import {
 	currentRevision,
-	describeChanges,
+	describeIfReadable,
 	listProposals,
 	listRevisions,
 	readProposal,
@@ -15,7 +15,7 @@ import {
 	userExerciseNames
 } from '#lib/server/setups/index.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
-import type { Setup, SetupValidation } from '#lib/setup/index.ts';
+import type { Setup } from '#lib/setup/index.ts';
 import { describeDays } from './describe-setup.ts';
 import { previewProposal } from './preview.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -37,20 +37,16 @@ export const load: PageServerLoad = ({ locals }) => {
 
 	const waitingProposals = listProposals(db, userId)
 		.filter(({ status }) => status === 'waiting')
-		.map(({ id, createdAt, baseRevision, isOutOfDate }) => {
+		.map(({ id, createdAt, isOutOfDate }) => {
 			const proposal = readProposal(db, userId, id)!;
-			const { exercisesToAdd } = proposal;
+			const { changes, exercisesToAdd } = proposal;
 			const pendingIds = exercisesToAdd.map((exercise) => exercise.id);
 			const setup = toCurrentFormat(db, userId, proposal.setup, pendingIds);
-			const names = new Map([
-				...exerciseNames,
-				...exercisesToAdd.map((exercise) => [exercise.id, exercise.name] as const)
-			]);
 			return {
 				id,
 				createdAt,
 				isOutOfDate,
-				changes: describeIfReadable(setupOf(baseRevision), setup, names),
+				changes,
 				exercisesToAdd,
 				// One that's out of date can't be accepted, and its base is no longer the current setup.
 				preview: isOutOfDate ? null : previewProposal(db, userId, id, currentSetup, setup)
@@ -84,20 +80,6 @@ function describeSetup(setup: Setup, exerciseNames: ReadonlyMap<string, string>)
 		rotation: rotation.map((dayKey) => days[dayKey].name),
 		days: describeDays(setup, exerciseNames)
 	};
-}
-
-/** What changed between two setups, or one sentence saying why that can't be listed. */
-function describeIfReadable(
-	before: SetupValidation,
-	after: SetupValidation,
-	exerciseNames: ReadonlyMap<string, string>
-): string[] {
-	if (!before.ok || !after.ok) {
-		return [
-			"The changes can't be listed, because one of the two setups is in a format that this version of Ironaut can't read"
-		];
-	}
-	return describeChanges(before.setup, after.setup, exerciseNames);
 }
 
 /** Reads the number in a form's field, along with the cookies that say who sent it. */

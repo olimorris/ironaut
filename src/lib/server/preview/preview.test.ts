@@ -140,6 +140,53 @@ describe('differences', () => {
 		expect(difference.proposed).toMatchObject({ weightKg: 34 });
 	});
 
+	describe('weights that read the same', () => {
+		/** Two weights that both read "34 kg", but 74.96 lb and 74.97 lb. */
+		function trainBelowAHairHeavier() {
+			const { id } = addEquipment(db, ann, {
+				name: 'Fine bar',
+				type: 'barbell',
+				weights: { listKg: [32, 34, 34.004] }
+			});
+			train(1, { reps: [8, 8, 8], equipment: id, weightKg: 34 });
+			train(3, { reps: [8, 8, 8], equipment: id, weightKg: 34 });
+		}
+		const increase = (aimReps: 'last+1' | 'range.max', flag?: string) =>
+			propose((setup) => {
+				setup.progression.double[2].then = { weight: 'increase', aimReps, flag };
+			});
+
+		test('are not listed or counted', () => {
+			trainBelowAHairHeavier();
+
+			expect(replay(increase('last+1'))).toMatchObject({
+				outcome: 'sameTargets',
+				summary: 'No targets would have changed in the last 2 sessions.',
+				differences: []
+			});
+		});
+
+		test('are listed in a unit where they read differently', () => {
+			trainBelowAHairHeavier();
+
+			expect(replay(increase('last+1'), 'lb').differences[0].sentence).toContain(
+				'set 74.97 lb instead of 74.96 lb.'
+			);
+		});
+
+		test('are left out of a sentence about reps or a message', () => {
+			trainBelowAHairHeavier();
+			const start = 'Barbell Bench Press on 3 Dec 2026: this would have';
+
+			expect(replay(increase('range.max')).differences[0].sentence).toBe(
+				`${start} aimed for 10 reps instead of 9 at 34 kg.`
+			);
+			expect(replay(increase('last+1', 'decline')).differences[0].sentence).toBe(
+				`${start} shown the message "decline" instead of no message.`
+			);
+		});
+	});
+
 	test('gives what the rule engine gives', () => {
 		const reps = [
 			[10, 10, 10],

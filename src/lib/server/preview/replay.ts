@@ -2,10 +2,9 @@ import type { Equipment } from '../../equipment/index.ts';
 import { weightsOf } from '../../equipment/index.ts';
 import { toPastSessions, type SessionWithSets } from '../../history/index.ts';
 import { nextTarget, type NextTarget, type PastSession } from '../../rules/index.ts';
-import { isSameWeight } from '../../rules/available-weights.ts';
 import type { ExerciseInDay, Setup } from '../../setup/index.ts';
 import type { WeightUnit } from '../../voice/index.ts';
-import { addedExerciseSentence, sentencesFor, summarise } from './sentences.ts';
+import { addedExerciseSentence, isSameShownWeight, sentencesFor, summarise } from './sentences.ts';
 
 const SESSIONS_TO_REPLAY = 10;
 
@@ -112,7 +111,7 @@ export function replaySetups(input: ReplayInput): Replay {
 				notCompared.push({ ...done, sentence: sentences.equipmentRemoved() });
 			} else {
 				comparedCount++;
-				if (!isSameTarget(targets.active, targets.proposed)) {
+				if (!isSameTarget(targets.active, targets.proposed, input.unit)) {
 					differences.push({ ...done, ...targets, sentence: sentences.difference(targets) });
 				}
 			}
@@ -214,10 +213,10 @@ function findEntry(
 const isNew = ({ active, proposed }: { active: PlannedTarget; proposed: PlannedTarget }) =>
 	active.kind === 'startingWeightNeeded' || proposed.kind === 'startingWeightNeeded';
 
-function isSameTarget(active: PlannedTarget, proposed: PlannedTarget): boolean {
+function isSameTarget(active: PlannedTarget, proposed: PlannedTarget, unit: WeightUnit): boolean {
 	if (active.kind !== 'target' || proposed.kind !== 'target') return active.kind === proposed.kind;
 	return (
-		isSameWeight(active.weightKg, proposed.weightKg) &&
+		isSameShownWeight(active.weightKg, proposed.weightKg, unit) &&
 		active.aimReps === proposed.aimReps &&
 		active.flag === proposed.flag
 	);

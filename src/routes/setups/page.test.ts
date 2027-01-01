@@ -192,7 +192,7 @@ test("says when an earlier setup can't be read or restored, and changes nothing"
 	const data = await pageData();
 	expect(data.earlierRevisions[0]).toMatchObject({
 		name: null,
-		changes: [expect.stringContaining("can't be listed")]
+		changes: [expect.stringContaining("Replaces the whole setup. The changes can't be listed")]
 	});
 	expect(renderPage(data)).toContain("can't be listed");
 	expect(await send('restore', { revision: '2' })).toMatchObject({
@@ -209,6 +209,22 @@ test("the page still opens when the current setup can't be read", async () => {
 
 	expect(body).toContain("Your setup can't be shown");
 	expect(body).not.toContain('Export setup');
+});
+
+test("says that a proposal replaces a setup that can't be read", async () => {
+	saveRevisions(defaultSetup, unreadableSetup);
+	db.insert(setupProposals)
+		.values({ userId, baseRevision: 2, setup: changedSetup('Readable') })
+		.run();
+
+	const data = await pageData();
+
+	const unlisted = expect.stringContaining(
+		"Replaces the whole setup. The changes can't be listed, because"
+	);
+	expect(data.waitingProposals).toMatchObject([{ isOutOfDate: false, changes: [unlisted] }]);
+	expect(data.earlierRevisions).toMatchObject([{ changes: null }]);
+	expect(renderPage(data)).toContain('Replaces the whole setup.');
 });
 
 test("a proposal in an older format can't be accepted", async () => {

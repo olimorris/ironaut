@@ -1,16 +1,25 @@
-// Approving, rejecting and restoring: the only code that changes which setup is in effect after the
-// first, apart from `migrate-current.ts` when the app starts. Only a signed-in person can do these,
-// so each function takes the request's cookies and checks the session itself. Don't add one that
-// takes a user ID, and never import this file from `/api/v1/` or `/mcp`, or an agent could approve
-// its own proposal. See the ADR on setup revisions.
+// Approving, rejecting, restoring and saving a person's own edit: the only code that changes which
+// setup is in effect after the first, apart from `migrate-current.ts` when the app starts. Only a
+// signed-in person can do these, so each function takes the request's cookies and checks the session
+// itself. Don't add one that takes a user ID, and never import this file from `/api/v1/` or `/mcp`,
+// or an agent could approve its own proposal, or change the setup without one. See the ADRs on setup
+// revisions and on editing by hand.
 
 import type { Cookies } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
-import { replaceExerciseIds, type Setup, type SetupError } from '../../setup/index.ts';
+import {
+	replaceExerciseIds,
+	validateSetup,
+	type Setup,
+	type SetupError
+} from '../../setup/index.ts';
+import { formatPath } from '../../setup/setup-error.ts';
 import { signedInUser } from '../auth/sessions.ts';
 import type { Db } from '../db/index.ts';
 import { setupProposals, setupRevisions } from '../db/schema.ts';
 import { addImportedExercises, replaceTakenIds } from '../exercises/imported.ts';
+import { userExerciseIds } from '../exercises/index.ts';
+import { usedWorkoutKeys } from '../history/setup-days.ts';
 import { toCurrentFormat } from './current-format.ts';
 import { currentRevision, isOutOfDate, readRevision, type Revision } from './index.ts';
 
@@ -86,6 +95,38 @@ export function restoreRevision(
 	});
 }
 
+/**
+ * Saves the setup that a person edited by hand as their current one, with no proposal to approve.
+ * `openedRevision` is the revision they started editing. Nothing is saved if that's no longer the
+ * current one, if the setup is invalid, or if a new workout has a key that their history uses.
+ */
+export function saveEditedSetup(
+	db: Db,
+	cookies: Cookies,
+	{ setup, openedRevision }: { setup: unknown; openedRevision: number }
+):
+	| { current: Revision }
+	| { outOfDate: Revision; message: string }
+	| { errors: SetupError[] }
+	| NotSignedIn {
+	return asSignedInPerson(db, cookies, (userId) => {
+		const current = currentRevision(db, userId);
+		if (openedRevision !== current.revision) {
+			const message =
+				'Not saved, because your setup has changed since you opened it. Reload the page and make your changes again.';
+			return { outOfDate: current, message };
+		}
+
+		const validation = validateSetup(setup, userExerciseIds(db, userId));
+		if (!validation.ok) return { errors: validation.errors };
+
+		const errors = findReusedWorkoutKeys(db, userId, current.setup, validation.setup);
+		if (errors.length > 0) return { errors };
+
+		return { current: addRevision(db, userId, validation.setup) };
+	});
+}
+
 /** Runs `decide` in one transaction, for whoever the cookies say is signed in. */
 function asSignedInPerson<Result>(
 	db: Db,
@@ -137,6 +178,17 @@ function addProposalsExercises(
 		.where(eq(setupProposals.id, id))
 		.run();
 	return renumbered;
+}
+
+/** An error for each new workout whose key the person's history already uses. */
+function findReusedWorkoutKeys(db: Db, userId: number, before: Setup, after: Setup): SetupError[] {
+	const usedKeys = usedWorkoutKeys(db, userId);
+	return Object.entries(after.programme.days)
+		.filter(([key]) => !Object.hasOwn(before.programme.days, key) && usedKeys.has(key))
+		.map(([key, { name }]) => ({
+			path: formatPath(['programme', 'days', key]),
+			message: `${JSON.stringify(name)} can't be saved, because your history already has a workout stored as "${key}". Reload the page and make your changes again.`
+		}));
 }
 
 function markDecided(db: Db, proposalId: number, status: 'approved' | 'rejected') {

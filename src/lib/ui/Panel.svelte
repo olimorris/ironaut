@@ -4,6 +4,9 @@
 	say what went wrong inside the panel.
 
 	What's in it is made again each time it opens.
+
+	It's as tall as what's in it. With an `ExercisePicker` in it, it's as tall as it can be, so that the
+	search box stays put while the results change.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -178,18 +181,35 @@
 	}
 
 	.panel {
+		--panel-top: 18px;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3-5);
 		max-height: calc(100% - var(--safe-top) - var(--space-5));
 		margin: 0 var(--room-right) 0 var(--room-left);
-		padding: 18px var(--page-side) max(var(--space-5), calc(var(--safe-bottom) + var(--space-2)));
+		padding: var(--panel-top) var(--page-side)
+			max(var(--space-5), calc(var(--safe-bottom) + var(--space-2)));
 		border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 		background: var(--color-card);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		transition: translate 0.2s;
 		animation: rise 0.25s ease-out;
+	}
+
+	/* `max-height` still keeps it off the top of the screen. */
+	.panel:has(:global([data-exercise-picker])) {
+		height: 100%;
+	}
+
+	/*
+		Room to stay scrolled down to the search box, however few results there are. It's enough for any
+		scroll position that leaves some of the box in sight. It doesn't depend on the focus, or a button
+		would move as it's pressed.
+	*/
+	.panel > :global([data-exercise-picker]) {
+		flex-shrink: 0;
+		min-height: calc(100% + var(--panel-top) + var(--height-button));
 	}
 
 	.panel.dragged {

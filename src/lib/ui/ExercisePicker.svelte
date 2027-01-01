@@ -54,7 +54,8 @@
 	}
 </script>
 
-<div class="picker">
+<!-- `Panel` looks for this. -->
+<div class="picker" data-exercise-picker>
 	<div class="search">
 		<TextField
 			variant="search"

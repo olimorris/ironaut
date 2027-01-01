@@ -128,7 +128,7 @@
 			<Button
 				variant="soft"
 				size="large"
-				href={editing.isOffline ? undefined : '/workouts'}
+				href={editing.isOffline ? undefined : '/workouts/edit'}
 				query="?add"
 				disabled={editing.isOffline}
 			>
@@ -137,7 +137,7 @@
 			<Button
 				variant="outlined"
 				size="large"
-				href={editing.isOffline ? undefined : '/workouts'}
+				href={editing.isOffline ? undefined : '/workouts/edit'}
 				query="?order"
 				disabled={editing.isOffline}
 			>
@@ -152,7 +152,7 @@
 		bind:open={isOpen}
 		edit={editing && opened && editing.workoutKeys.has(opened.key)
 			? {
-					query: `?edit=${encodeURIComponent(opened.key)}`,
+					query: `?workout=${encodeURIComponent(opened.key)}`,
 					isOffline: editing.isOffline,
 					hasWaitingProposal: editing.hasWaitingProposal,
 					whyKept: editing.whyKept(opened.key),

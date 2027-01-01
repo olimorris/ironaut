@@ -683,6 +683,15 @@ export class Person {
 		await button!.focus();
 	}
 
+	/** Whether the first match takes the focus. */
+	async canFocus(selector: string) {
+		const target = await this.waitToSee(selector);
+		return target!.evaluate((element) => {
+			(element as HTMLElement).focus();
+			return document.activeElement === element;
+		});
+	}
+
 	pressKey(key: 'Enter' | 'Space') {
 		return this.page.keyboard.press(key);
 	}

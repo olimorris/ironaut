@@ -12,9 +12,7 @@ import type { Actions, PageServerLoad } from './$types';
 // `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
 
 /** What Today is shown from, what the device works out targets from, and what can be edited. */
-export const load: PageServerLoad = ({ locals, url }) => {
-	// Reading this loads the data again whenever an editor opens, so that it opens the latest setup.
-	void url.search;
+export const load: PageServerLoad = ({ locals }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
 	const readAt = new Date().toISOString();
@@ -56,7 +54,7 @@ export const actions: Actions = {
 			const problems = result.errors.map(({ path, message }) =>
 				path ? `${path}: ${message}` : message
 			);
-			return fail(400, { problem: problems.join(' ') });
+			return fail(400, { problem: `Not saved. ${problems.join(' ')}` });
 		}
 		// What to restore to undo this. Each save adds one revision.
 		return { undoRevision: result.current.revision - 1 };

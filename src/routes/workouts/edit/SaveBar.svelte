@@ -7,13 +7,22 @@
 	interface Props {
 		hasWaitingProposal: boolean;
 		hasWorkoutInProgress: boolean;
-		/** Why it wasn't saved. */
-		problems: string[];
+		/** What to fix before it can be saved. */
+		problems?: string[];
+		/** What came of sending it, as a whole sentence, if it wasn't saved or might not have been. */
+		refusal: string | null;
 		isSending: boolean;
 		onsave: () => void;
 	}
 
-	let { hasWaitingProposal, hasWorkoutInProgress, problems, isSending, onsave }: Props = $props();
+	let {
+		hasWaitingProposal,
+		hasWorkoutInProgress,
+		problems = [],
+		refusal,
+		isSending,
+		onsave
+	}: Props = $props();
 </script>
 
 {#if hasWaitingProposal}
@@ -28,7 +37,9 @@
 {/if}
 <!-- Always here, because screen readers only announce changes to an alert they know about. -->
 <div role="alert">
-	{#if problems.length > 0}
+	{#if refusal !== null}
+		<WarningBox title={refusal} />
+	{:else if problems.length > 0}
 		<WarningBox title="Not saved">
 			<ul>
 				{#each problems as problem, index (index)}
@@ -41,7 +52,9 @@
 {#if connection.isOffline}
 	<p>Editing needs a connection. What you've changed stays here.</p>
 {/if}
-<Button size="large" disabled={isSending || connection.isOffline} onclick={onsave}>Save</Button>
+<Button size="large" disabled={isSending || connection.isOffline} onclick={onsave}>
+	{isSending ? 'Saving' : 'Save'}
+</Button>
 
 <style>
 	[role='alert']:empty {

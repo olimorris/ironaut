@@ -25,7 +25,7 @@ export class Connection {
 	private isDown = false;
 	private appPort = 0;
 	private sockets = new Set<Socket>();
-	private repliesToLose: { method: string; path: string; onLost: () => void }[] = [];
+	private repliesToLose: { method: string; path: string | RegExp; onLost: () => void }[] = [];
 	private repliesToHold: { method: string; path: string; onHeld: () => Promise<void> }[] = [];
 	private proxy: Server;
 
@@ -73,7 +73,7 @@ export class Connection {
 	 * The app gets the next request like this and answers it, but the phone never hears back. Resolves
 	 * once that has happened.
 	 */
-	loseNextReply(method: string, path: string) {
+	loseNextReply(method: string, path: string | RegExp) {
 		return new Promise<void>((onLost) => this.repliesToLose.push({ method, path, onLost }));
 	}
 
@@ -104,7 +104,9 @@ export class Connection {
 		const answerBody = await buffer(answer);
 
 		const index = this.repliesToLose.findIndex(
-			(lost) => lost.method === method && lost.path === path
+			(lost) =>
+				lost.method === method &&
+				(typeof lost.path === 'string' ? lost.path === path : lost.path.test(path))
 		);
 		if (index >= 0) {
 			const [{ onLost }] = this.repliesToLose.splice(index, 1);

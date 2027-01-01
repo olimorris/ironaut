@@ -78,7 +78,7 @@ test('a workout can be added, edited, started and the edit undone', async () => 
 	await addExercise('Barbell Curl');
 	expect((await person.readCurrentSetup()).revision).toBe(1);
 	await tapSave();
-	await person.sees('Saved Arms.');
+	await person.sees('Saved Arms');
 
 	const added = await person.readCurrentSetup();
 	expect(added.revision).toBe(2);
@@ -89,7 +89,7 @@ test('a workout can be added, edited, started and the edit undone', async () => 
 	expect(await person.readNamedField('Sets of Barbell Curl')).toBe('3');
 	await person.retype('Sets of Barbell Curl', '4');
 	await tapSave();
-	await person.sees('Saved Arms.');
+	await person.sees('Saved Arms');
 	expect((await person.readCurrentSetup()).revision).toBe(3);
 
 	await openWorkouts();
@@ -113,7 +113,7 @@ test('editing keeps what was not edited, and Undo puts the setup back', async ()
 	await person.retype('Fewest reps of Barbell Bench Press', '4');
 	await person.tap('input[aria-label="Go to failure: Barbell Bench Press"]');
 	await tapSave();
-	await person.sees('Saved Chest.');
+	await person.sees('Saved Chest');
 
 	const { days } = (await person.readCurrentSetup()).setup.programme;
 	const [bench, ...others] = defaultSetup.programme.days.push.exercises;
@@ -124,7 +124,7 @@ test('editing keeps what was not edited, and Undo puts the setup back', async ()
 	]);
 
 	await person.tapButton('Undo');
-	await person.sees('Restored the setup you had before.');
+	await person.sees('Restored the setup you had before');
 	expect((await person.readCurrentSetup()).setup).toEqual(defaultSetup);
 });
 
@@ -154,7 +154,7 @@ test('workouts and exercises can be reordered with the keyboard', async () => {
 	await expect.poll(() => person.readFocusedName()).toBe('Move Push up');
 	expect((await person.readCurrentSetup()).revision).toBe(1);
 	await tapSave();
-	await person.sees('Saved the order.');
+	await person.sees('Saved the order');
 	expect((await person.readCurrentSetup()).setup.programme.rotation).toEqual([
 		'pull',
 		'legs',
@@ -166,7 +166,7 @@ test('workouts and exercises can be reordered with the keyboard', async () => {
 	await person.pressKey('Enter');
 	await expect.poll(() => person.readFocusedName()).toBe('Move Barbell Bench Press down');
 	await tapSave();
-	await person.sees('Saved Push.');
+	await person.sees('Saved Push');
 	const [first, second] = defaultSetup.programme.days.push.exercises;
 	const saved = (await person.readCurrentSetup()).setup.programme.days.push.exercises;
 	expect(saved.slice(0, 2)).toEqual([second, first]);
@@ -179,7 +179,7 @@ test('removing asks first, can be undone, and the last workout stays', async () 
 		await person.tapButton('Remove workout');
 		await person.sees('Past workouts stay in History.');
 		await person.tapButton(`Remove ${name}`);
-		await person.sees(`Removed ${name}.`);
+		await person.sees(`Removed ${name}`);
 	}
 
 	await preview('Legs');
@@ -188,7 +188,7 @@ test('removing asks first, can be undone, and the last workout stays', async () 
 	await person.tapButton('Close');
 
 	await person.tapButton('Undo');
-	await person.sees('Restored the setup you had before.');
+	await person.sees('Restored the setup you had before');
 	expect((await person.readCurrentSetup()).setup.programme.rotation).toEqual(['pull', 'legs']);
 });
 
@@ -242,6 +242,32 @@ test('saving and removing warn about a waiting change and a workout in progress'
 	await person.sees('keeps the version it started with');
 });
 
+test('nothing can be changed while a save is sending', async () => {
+	await edit('Push');
+	await person.retype('Name', 'Chest');
+	const held = server.connection.holdNextReply('POST', '/workouts?/save');
+	await tapSave();
+	const release = await held;
+
+	expect(await person.canPress('Saving')).toBe(false);
+	await person.typeMore(' and arms');
+	expect(await person.canFocus('input[type="text"]')).toBe(false);
+	release();
+
+	await person.sees('Saved Chest');
+	expect((await person.readCurrentSetup()).setup.programme.days.push.name).toBe('Chest');
+
+	// The same goes for the order.
+	await person.tap('main a::-p-text(Change order)');
+	await person.tapButton('Move Chest down');
+	const heldOrder = server.connection.holdNextReply('POST', '/workouts?/save');
+	await tapSave();
+	const releaseOrder = await heldOrder;
+	expect(await person.canFocus('button[aria-label="Move Chest down"]')).toBe(false);
+	releaseOrder();
+	await person.sees('Saved the order');
+});
+
 test('a setup changed elsewhere is not overwritten', async () => {
 	await edit('Push');
 	await person.retype('Name', 'Mine');
@@ -249,7 +275,7 @@ test('a setup changed elsewhere is not overwritten', async () => {
 		await edit('Pull');
 		await person.retype('Name', 'Theirs');
 		await tapSave();
-		await person.sees('Saved Theirs.');
+		await person.sees('Saved Theirs');
 	});
 
 	await tapSave();
@@ -274,7 +300,29 @@ describe('without a connection', () => {
 		await expect.poll(() => person.canPress('Save'), { timeout: 20_000 }).toBe(true);
 		expect(await person.readNamedField('Name')).toBe('Chest');
 		await tapSave();
-		await person.sees('Saved Chest.');
+		await person.sees('Saved Chest');
+	});
+
+	test('keeps what was typed if the connection returns and drops again straight away', async () => {
+		await edit('Push');
+		await person.retype('Name', 'Chest');
+		await person.markPage();
+		await person.loseConnection(server);
+
+		// Loading the page again in the background would fail, and an error page would replace the editor.
+		const requestsBefore = server.connection.requests.length;
+		void server.connection.loseNextReply('GET', /__data\.json/);
+		server.connection.comeBack();
+		// The app downloads this after it has chosen whether to load the page again.
+		const requestsSince = () =>
+			server.connection.requests.slice(requestsBefore).map(({ path }) => path);
+		await expect.poll(requestsSince, { timeout: 20_000 }).toContain('/api/v1/offline');
+		await person.loseConnection(server);
+
+		expect(await person.readNamedField('Name')).toBe('Chest');
+		expect(await person.isPageStillMarked()).toBe(true);
+		server.connection.comeBack();
+		await expect.poll(() => person.canPress('Save'), { timeout: 20_000 }).toBe(true);
 	});
 
 	test('keeps what was typed when a save fails to send', async () => {
@@ -284,12 +332,34 @@ describe('without a connection', () => {
 		// The phone hasn't noticed yet, so Save can still be pressed.
 		server.connection.goDown();
 		await tapSave();
-		await person.sees("Ironaut couldn't be reached, so nothing was saved.");
+		await person.sees("Ironaut didn't answer, so your change may not have been saved.");
 		expect(await person.readNamedField('Name')).toBe('Chest');
 
 		server.connection.comeBack();
 		await tapSave();
-		await person.sees('Saved Chest.');
+		await person.sees('Saved Chest');
+	});
+
+	test('a save whose reply is lost says that it may not have been saved', async () => {
+		await edit('Push');
+		await person.retype('Name', 'Chest');
+		const lost = server.connection.loseNextReply('POST', '/workouts?/save');
+		await tapSave();
+		await lost;
+
+		await person.sees("Ironaut didn't answer, so your change may not have been saved.");
+		expect(await person.readScreen()).not.toContain('Not saved');
+		expect(await person.readNamedField('Name')).toBe('Chest');
+	});
+
+	test('the message about a save says that Undo needs a connection', async () => {
+		await edit('Push');
+		await person.retype('Name', 'Chest');
+		await tapSave();
+		await person.sees('Saved Chest');
+		await person.loseConnection(server);
+		await person.sees('Saved Chest. Undo needs a connection');
+		server.connection.comeBack();
 	});
 
 	test('removing cannot be used', async () => {
@@ -306,7 +376,7 @@ describe('without a connection', () => {
 		await person.canWorkOffline();
 		server.connection.goDown();
 
-		await person.open('/workouts?edit=push');
+		await person.open('/workouts/edit?workout=push');
 
 		await person.sees('Editing your workouts needs a connection.');
 		expect(await person.readScreen()).not.toContain('do a workout');

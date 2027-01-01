@@ -1,7 +1,7 @@
 <!-- What a workout holds, with the button that starts it. -->
 <script lang="ts" module>
 	export interface PreviewEdit {
-		/** Added to `/workouts` to open the editor. */
+		/** Added to `/workouts/edit` to open the editor. */
 		query: string;
 		isOffline: boolean;
 		hasWaitingProposal: boolean;
@@ -153,7 +153,7 @@
 			<Button
 				variant="outlined"
 				size="large"
-				href={edit.isOffline ? undefined : '/workouts'}
+				href={edit.isOffline ? undefined : '/workouts/edit'}
 				query={edit.query}
 				disabled={edit.isOffline}
 			>

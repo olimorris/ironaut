@@ -9,7 +9,7 @@
 	import { askBeforeLeaving } from './leaving.ts';
 	import ReorderList from './ReorderList.svelte';
 	import SaveBar from './SaveBar.svelte';
-	import { send } from './send.ts';
+	import { send } from '../send.ts';
 
 	interface Props {
 		editing: SetupToEdit;
@@ -78,16 +78,19 @@
 </PageHeader>
 
 <p>Workouts come round in this order, then start again.</p>
-<ReorderList items={places} nameOf={nameInList} onmove={move}>
-	{#snippet row(place)}
-		<h2>{workoutName(place.key)}</h2>
-	{/snippet}
-</ReorderList>
+<!-- A move made while it's sending wouldn't be saved. -->
+<div inert={isSending}>
+	<ReorderList items={places} nameOf={nameInList} onmove={move}>
+		{#snippet row(place)}
+			<h2>{workoutName(place.key)}</h2>
+		{/snippet}
+	</ReorderList>
+</div>
 
 <SaveBar
 	hasWaitingProposal={editing.hasWaitingProposal}
 	{hasWorkoutInProgress}
-	problems={refusal === null ? [] : [refusal]}
+	{refusal}
 	{isSending}
 	onsave={save}
 />

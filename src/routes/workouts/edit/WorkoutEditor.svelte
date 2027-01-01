@@ -20,7 +20,7 @@
 	import { askBeforeLeaving } from './leaving.ts';
 	import ReorderList from './ReorderList.svelte';
 	import SaveBar from './SaveBar.svelte';
-	import { send } from './send.ts';
+	import { send } from '../send.ts';
 
 	interface Props {
 		editing: SetupToEdit;
@@ -118,58 +118,62 @@
 {#if isMissing}
 	<p>That workout isn't in your setup any more.</p>
 {:else}
-	<TextField variant="form" label="Name" autocomplete="off" bind:value={draft.name} />
-	<p class="quiet">
-		An AI app you connect can change the rules for adding weight, warm-ups, messages and the workout
-		screen's layout.
-	</p>
+	<!-- Anything changed while it's sending wouldn't be saved. -->
+	<div class="fields" inert={isSending}>
+		<TextField variant="form" label="Name" autocomplete="off" bind:value={draft.name} />
+		<p class="quiet">
+			An AI app you connect can change the rules for adding weight, warm-ups, messages and the
+			workout screen's layout.
+		</p>
 
-	<h2 bind:this={exercisesHeading} tabindex="-1">Exercises</h2>
-	{#if draft.exercises.length === 0}
-		<p class="quiet">None yet. A workout needs at least one.</p>
-	{/if}
-	<ReorderList items={draft.exercises} nameOf={nameInList} onmove={move}>
-		{#snippet row(exercise, index)}
-			{const name = $derived(nameInList(exercise, index))}
-			<h3>{nameOfExercise(exercise.exerciseId)}</h3>
-			<div class="field" role="group" aria-label="Sets of {name}">
-				<span aria-hidden="true">Sets</span>
-				<Stepper whole label="Sets of {name}" bind:value={exercise.sets} />
-			</div>
-			<div class="field" role="group" aria-label="Fewest reps of {name}">
-				<span aria-hidden="true">Fewest reps</span>
-				<Stepper whole label="Fewest reps of {name}" bind:value={exercise.minReps} />
-			</div>
-			<div class="field" role="group" aria-label="Most reps of {name}">
-				<span aria-hidden="true">Most reps</span>
-				<Stepper whole label="Most reps of {name}" bind:value={exercise.maxReps} />
-			</div>
-			<label class="failure">
-				<input
-					type="checkbox"
-					aria-label="Go to failure: {name}"
-					bind:checked={exercise.toFailure}
-				/>
-				Go to failure
-			</label>
-		{/snippet}
-		{#snippet actions(exercise, index)}
-			<Button
-				variant="round"
-				label="Remove {nameInList(exercise, index)}"
-				onclick={() => remove(index)}
-			>
-				<Icon name="bin" />
-			</Button>
-		{/snippet}
-	</ReorderList>
-	<p class="visually-hidden" role="status">{removed}</p>
-	<Button variant="soft" size="large" onclick={() => (isPicking = true)}>Add exercise</Button>
+		<h2 bind:this={exercisesHeading} tabindex="-1">Exercises</h2>
+		{#if draft.exercises.length === 0}
+			<p class="quiet">None yet. A workout needs at least one.</p>
+		{/if}
+		<ReorderList items={draft.exercises} nameOf={nameInList} onmove={move}>
+			{#snippet row(exercise, index)}
+				{const name = $derived(nameInList(exercise, index))}
+				<h3>{nameOfExercise(exercise.exerciseId)}</h3>
+				<div class="field" role="group" aria-label="Sets of {name}">
+					<span aria-hidden="true">Sets</span>
+					<Stepper whole label="Sets of {name}" bind:value={exercise.sets} />
+				</div>
+				<div class="field" role="group" aria-label="Fewest reps of {name}">
+					<span aria-hidden="true">Fewest reps</span>
+					<Stepper whole label="Fewest reps of {name}" bind:value={exercise.minReps} />
+				</div>
+				<div class="field" role="group" aria-label="Most reps of {name}">
+					<span aria-hidden="true">Most reps</span>
+					<Stepper whole label="Most reps of {name}" bind:value={exercise.maxReps} />
+				</div>
+				<label class="failure">
+					<input
+						type="checkbox"
+						aria-label="Go to failure: {name}"
+						bind:checked={exercise.toFailure}
+					/>
+					Go to failure
+				</label>
+			{/snippet}
+			{#snippet actions(exercise, index)}
+				<Button
+					variant="round"
+					label="Remove {nameInList(exercise, index)}"
+					onclick={() => remove(index)}
+				>
+					<Icon name="bin" />
+				</Button>
+			{/snippet}
+		</ReorderList>
+		<p class="visually-hidden" role="status">{removed}</p>
+		<Button variant="soft" size="large" onclick={() => (isPicking = true)}>Add exercise</Button>
+	</div>
 
 	<SaveBar
 		hasWaitingProposal={editing.hasWaitingProposal}
 		{hasWorkoutInProgress}
-		problems={refusal === null ? problems : [refusal]}
+		{problems}
+		{refusal}
 		{isSending}
 		onsave={save}
 	/>
@@ -180,6 +184,12 @@
 {/if}
 
 <style>
+	.fields {
+		display: flex;
+		flex-direction: column;
+		gap: var(--gap-sections);
+	}
+
 	p {
 		margin: 0;
 		overflow-wrap: anywhere;

@@ -82,7 +82,7 @@ export function listWorkouts(
 		id: workout.id,
 		date: workout.date,
 		dayName: dayNames.get(workout.id) ?? dayNameOnDevice(workout, storage),
-		exerciseNames: [...new Set(workout.sets.map(({ exercise }) => exercise))].map(nameOf),
+		exerciseNames: exerciseIdsByPlace(workout.sets, nameOf).map(nameOf),
 		filteredSets: workout.sets
 			.filter(({ exercise }) => exercise === filterId)
 			.map((set) => ({ set, sendState: sendStateOf(set.id, workout) })),
@@ -99,6 +99,11 @@ export function listWorkouts(
 		workouts
 	};
 }
+
+/** Each once, in the order the opened workout lists them. */
+const exerciseIdsByPlace = (sets: readonly WorkoutSet[], nameOf: (id: string) => string) => [
+	...new Set(groupByExercise(sets, nameOf).map(({ sets }) => sets[0].exercise))
+];
 
 /** One workout, with what's on the device added. */
 export function openHistoryWorkout(

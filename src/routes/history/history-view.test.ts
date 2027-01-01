@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { WorkoutSession, WorkoutSet } from '#lib/history/index.ts';
+import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import type { DeviceSession, DeviceSet } from '#lib/workout/storage.ts';
 import { listWorkouts, openHistoryWorkout, type HistoryListData } from './history-view.ts';
 
@@ -103,6 +104,44 @@ describe('the list', () => {
 		const device = [{ session, isConfirmed: true, sets: [], undoneSets: [removed] }];
 
 		expect(shownSets(fromServer(workoutSet('a')), device)).toEqual([]);
+	});
+});
+
+describe("the exercises on a workout's card", () => {
+	/** A set of an exercise, by its place in the workout and the minute it was done. */
+	const done = (exercise: string, position: number, minute: number) =>
+		workoutSet(`${exercise} ${position} ${minute}`, {
+			exercise,
+			position,
+			completedAt: `2026-12-30T10:0${minute}:00.000Z`
+		});
+	const listed = (data: HistoryListData, device: DeviceSession[] = []) =>
+		listWorkouts({ ...data, filterId: null }, device, null).workouts[0].exerciseNames;
+	const named = (data: HistoryListData): HistoryListData => ({
+		...data,
+		exercises: ['bench', 'dip', 'fly'].map((id) => ({ id, name: id }) as PickableExercise)
+	});
+
+	test('are by their place in the workout when sets were done out of order', () => {
+		const data = named(fromServer(done('fly', 3, 1), done('bench', 1, 2), done('dip', 2, 3)));
+
+		expect(listed(data)).toEqual(['bench', 'dip', 'fly']);
+	});
+
+	test('include those with sets only on the device, in a workout done in order', () => {
+		const data = named(fromServer(done('bench', 1, 1)));
+		const device = onDevice(
+			{ set: done('dip', 2, 2), isConfirmed: false },
+			{ set: done('fly', 3, 3), isConfirmed: false }
+		);
+
+		expect(listed(data, device)).toEqual(['bench', 'dip', 'fly']);
+	});
+
+	test('have an exercise done in two places once, at its first place', () => {
+		const data = named(fromServer(done('bench', 3, 1), done('dip', 2, 2), done('bench', 1, 3)));
+
+		expect(listed(data)).toEqual(['bench', 'dip']);
 	});
 });
 

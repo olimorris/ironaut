@@ -22,7 +22,7 @@
 	import { formatConverted, type WeightUnit } from '#lib/weight.ts';
 	import RestDayWarning from './RestDayWarning.svelte';
 	import type { TodayView } from './today.ts';
-	import type { ExercisePreview } from './workouts.ts';
+	import { describeRestTime, labelSuperset, type ExercisePreview } from './workouts.ts';
 
 	interface Props {
 		open: boolean;
@@ -88,7 +88,10 @@
 
 	const describeExercise = (exercise: ExercisePreview) => [
 		...(exercise.mainMuscles.length > 0 ? [exercise.mainMuscles.map(toLabel).join(', ')] : []),
-		describeTarget(exercise)
+		describeTarget(exercise),
+		...(exercise.superset ? [labelSuperset(exercise.superset)] : []),
+		...(exercise.restSeconds === undefined ? [] : [describeRestTime(exercise.restSeconds)]),
+		...(exercise.note === undefined ? [] : [`Note: ${exercise.note}`])
 	];
 </script>
 
@@ -98,7 +101,13 @@
 	{/if}
 	<Card as="ul" rows>
 		{#each exercises as exercise, index (index)}
-			<li>
+			<li
+				class={{
+					superset: exercise.superset,
+					first: exercise.superset?.isFirst,
+					last: exercise.superset?.isLast
+				}}
+			>
 				<ListRow
 					title={exercise.name}
 					detail={describeSets(exercise)}
@@ -175,6 +184,31 @@
 </Panel>
 
 <style>
+	/* A bar joins the exercises of one superset, and stops short between two of them. */
+	.superset {
+		position: relative;
+	}
+
+	.superset::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: -1px;
+		left: calc(-1 * var(--space-2));
+		width: 4px;
+		background: var(--color-main);
+	}
+
+	.superset.first::before {
+		top: var(--space-2);
+		border-radius: 2px 2px 0 0;
+	}
+
+	.superset.last::before {
+		bottom: var(--space-2);
+		border-radius: 0 0 2px 2px;
+	}
+
 	/* Leaves no gap in the panel, and stays where screen readers can find it. */
 	[role='alert']:empty {
 		position: absolute;

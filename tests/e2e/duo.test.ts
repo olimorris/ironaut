@@ -193,6 +193,45 @@ test('the workout editors fit every position, and folding keeps what is being ed
 	await person.sees('Next workout');
 });
 
+test('notes, rest times and supersets fit every position, and folding keeps what is typed', async () => {
+	await person.holdDuo('closed');
+	await person.open('/workouts');
+	await person.tap('ul.workouts li button::-p-text(Workout A)');
+	await person.tap('dialog[open] a::-p-text(Edit)');
+	await person.sees('Edit workout');
+	await person.tapButton('Note, rest and superset: Barbell Squat');
+	await person.retype('Rest in seconds: Barbell Squat', '90');
+	await person.tapButton('Superset with next: Barbell Squat');
+	await person.retype('Note for Barbell Squat', 'Rack height');
+	await person.markPage();
+
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await person.readFocusedField(), position).toMatchObject({ value: 'Rack height' });
+		expect(await person.readNamedField('Rest in seconds: Barbell Squat'), position).toBe('90');
+	}
+	await person.typeMore(' 7');
+	expect(await person.readNamedField('Note for Barbell Squat')).toBe('Rack height 7');
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await person.findLayoutProblems(), `${position}, editor`).toEqual([]);
+	}
+	expect(await person.isPageStillMarked()).toBe(true);
+
+	await person.holdDuo('closed');
+	await person.tapButton('Save');
+	await person.sees('Saved Workout A');
+	await person.tap('ul.workouts li button::-p-text(Workout A)');
+	await person.sees('Note: Rack height 7');
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		await person.sees('Superset with Barbell');
+		expect(await person.findLayoutProblems(), `${position}, preview`).toEqual([]);
+	}
+	await person.holdDuo('closed');
+	await person.tapButton('Close');
+});
+
 test('a message at the foot of the screen leaves every control in reach', async () => {
 	await person.holdDuo('closed');
 	await person.open('/exercises');

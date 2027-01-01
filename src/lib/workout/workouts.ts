@@ -1,8 +1,10 @@
 // What the Workouts page shows: every workout in the setup, and a preview of each.
 
-import type { Setup } from '#lib/setup/index.ts';
+import { findSupersetPlaces } from '#lib/setup/edit/index.ts';
+import type { ExerciseInDay, Setup } from '#lib/setup/index.ts';
 import { fieldNumber } from '#lib/weight.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
+import { formatCountdown } from './components/countdown.ts';
 import { localDate } from './rotation.ts';
 import type { WorkoutStorage } from './storage.ts';
 import { equipmentFor, historyForTargets, targetFor } from './targets.ts';
@@ -33,6 +35,45 @@ export interface ExercisePreview {
 	mainMuscles: readonly string[];
 	/** In the person's unit. Null if a starting weight is needed. */
 	target: { weight: number; reps: number } | null;
+	note?: string;
+	restSeconds?: ExerciseInDay['restSeconds'];
+	superset: SupersetPlace | null;
+}
+
+/** Where an exercise is in its superset. */
+export interface SupersetPlace {
+	/** The other exercises in it, in order. */
+	partnerNames: string[];
+	isFirst: boolean;
+	isLast: boolean;
+}
+
+export function findSupersetPlace(
+	exercises: readonly Pick<ExerciseInDay, 'superset'>[],
+	index: number,
+	nameOf: (index: number) => string
+): SupersetPlace | null {
+	const places = findSupersetPlaces(exercises, index);
+	if (!places) return null;
+	return {
+		partnerNames: places.filter((place) => place !== index).map(nameOf),
+		isFirst: places[0] === index,
+		isLast: places.at(-1) === index
+	};
+}
+
+const listNames = new Intl.ListFormat('en-GB');
+
+/** Such as "Superset with Dip and Push-Up". */
+export const labelSuperset = ({ partnerNames }: SupersetPlace) =>
+	`Superset with ${listNames.format(partnerNames)}`;
+
+/** Such as "Rest 1:30". */
+export function describeRestTime(restSeconds: NonNullable<ExerciseInDay['restSeconds']>): string {
+	if (Array.isArray(restSeconds)) {
+		return `Rest by set: ${restSeconds.map(formatCountdown).join(', ')}`;
+	}
+	return restSeconds === 0 ? 'No rest' : `Rest ${formatCountdown(restSeconds)}`;
 }
 
 /** Works out the cards. It picks the setup and the next day just as Today does. */
@@ -80,19 +121,30 @@ export function previewWorkout(
 	dayKey: string
 ): ExercisePreview[] {
 	const history = historyForTargets(data, storage.readSessions());
-	return setup.programme.days[dayKey].exercises.map((exercise, index) => {
+	const { exercises } = setup.programme.days[dayKey];
+	const findExercise = (exerciseId: string) => data.exercises.find(({ id }) => id === exerciseId);
+	const nameOf = (exerciseId: string) => findExercise(exerciseId)?.name ?? 'Unknown exercise';
+	/** Numbers an exercise that's in the workout more than once, to tell which one is meant. */
+	const nameInWorkout = (index: number) => {
+		const { exercise } = exercises[index];
+		const isRepeated = exercises.filter((other) => other.exercise === exercise).length > 1;
+		return isRepeated ? `${nameOf(exercise)} (number ${index + 1})` : nameOf(exercise);
+	};
+	return exercises.map((exercise, index) => {
 		const equipment = equipmentFor(exercise.exercise, data, history);
 		const target = targetFor(exercise, index + 1, setup.progression, equipment, history);
-		const known = data.exercises.find(({ id }) => id === exercise.exercise);
 		return {
-			name: known?.name ?? 'Unknown exercise',
+			name: nameOf(exercise.exercise),
 			sets: exercise.sets,
 			repRange: exercise.repRange,
-			mainMuscles: known?.mainMuscles ?? [],
+			mainMuscles: findExercise(exercise.exercise)?.mainMuscles ?? [],
 			target: target && {
 				weight: fieldNumber(target.weightKg, data.weightUnit),
 				reps: target.aimReps
-			}
+			},
+			note: exercise.note,
+			restSeconds: exercise.restSeconds,
+			superset: findSupersetPlace(exercises, index, nameInWorkout)
 		};
 	});
 }

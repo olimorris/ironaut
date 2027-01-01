@@ -16,10 +16,33 @@ In **Workouts**, press a card, then **Edit**. You can:
 - **Add exercise**, from the built-in ones and your own
 - Move an exercise up or down, or remove it
 - Set each exercise's sets, fewest and most reps, and **Go to failure**
+- Give an exercise a [note, rest times or a superset](#notes-rest-times-and-supersets)
 
 Press **Save** to use the changes from your next workout. Until then nothing changes, and leaving the editor asks first. A workout needs a name and at least one exercise.
 
-An exercise you add starts with the sets, rep range, failure setting and rules for adding weight that your setup uses most, and no warm-up. The rules for adding weight, warm-ups, messages and the workout screen's layout can't be edited by hand. Ask an AI app you've connected to change those.
+An exercise you add starts with the sets, rep range, failure setting and rules for adding weight that your setup uses most, and no warm-up, note, rest time or superset. The rules for adding weight, warm-ups, messages and the workout screen's layout can't be edited by hand. Ask an AI app you've connected to change those.
+
+### Notes, rest times and supersets
+
+Press **Note, rest and superset** on an exercise. A workout's preview shows what you've set.
+
+**Note** is for things to remember each time, such as a seat height. To remove it, clear it. Notes are in the file when you [export your setup](#export-and-import).
+
+**Rest in seconds** is how long to rest after each set. Type whole seconds, such as 90, and the editor also shows it as 1:30. 0 means no rest. For times that differ, tick **A different rest time for each set**, then fill in all of them or none. If you add sets, each new one starts with the last set's time.
+
+An empty rest time saves nothing for the exercise, so the length of your setup's rest timer applies. The editor shows that length, or says that your setup has no rest timer.
+
+A superset is two or more neighbouring exercises done in turn: one set of each, then round again. A bar and the word **Superset** show which belong together.
+
+- **Superset with next** groups an exercise with the one below it. If either is already in a superset, everything in both becomes one superset
+- **Take out of superset** leaves the others together. An exercise from the middle moves to just after them
+- Moving within a superset only changes the order
+- Moving the first exercise up, or the last one down, takes it out of the superset. It stays where it is until you move it again
+- Moving past a superset goes past all of it. Moving never adds an exercise to a superset
+
+A superset left with one exercise is no longer a superset.
+
+The workout screen doesn't show or use notes, rest times or supersets yet.
 
 Also in **Workouts**:
 

@@ -1,4 +1,5 @@
-// Changes that a person makes to a setup by hand. Each takes a setup and returns a changed copy.
+// Changes that a person makes to a setup by hand. Each takes a setup and returns a changed copy,
+// except those in `supersets.ts`, which change a list of exercises.
 // They run in the browser and on the server. The setup has to be a plain object, because
 // `structuredClone` can't copy a Svelte `$state` proxy.
 //
@@ -11,6 +12,16 @@ export {
 	arrangeExercises,
 	changeExercise,
 	moveExercise,
-	removeExercise
+	removeExercise,
+	setSupersets
 } from './exercises';
+export {
+	canMoveOnePlace,
+	findSupersetPlaces,
+	groupWithNext,
+	moveOnePlace,
+	takeOutOfSuperset,
+	tidyList,
+	type Step
+} from './supersets';
 export { addWorkout, moveInRotation, removeWorkout, renameWorkout } from './workouts';

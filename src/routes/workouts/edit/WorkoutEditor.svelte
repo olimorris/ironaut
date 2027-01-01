@@ -1,7 +1,16 @@
 <!-- Edits one workout, or makes a new one. Nothing changes until Save. -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import type { Exercise } from '#lib/exercises/index.ts';
+	import { describeSuperset } from '#lib/setup/describe-exercise.ts';
+	import {
+		canMoveOnePlace,
+		groupWithNext,
+		moveOnePlace,
+		takeOutOfSuperset,
+		tidyList,
+		type Step
+	} from '#lib/setup/edit/index.ts';
 	import type { SetupToEdit } from '#lib/server/setups/index.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ExercisePicker, { type PickableExercise } from '#lib/ui/ExercisePicker.svelte';
@@ -10,6 +19,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import Stepper from '#lib/ui/Stepper.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
+	import { findSupersetPlace, labelSuperset } from '#lib/workout/workouts.ts';
 	import {
 		buildSetup,
 		findDraftProblems,
@@ -17,6 +27,7 @@
 		openDraft,
 		type DraftExercise
 	} from './draft.ts';
+	import ExerciseExtras from './ExerciseExtras.svelte';
 	import { askBeforeLeaving } from './leaving.ts';
 	import ReorderList from './ReorderList.svelte';
 	import SaveBar from './SaveBar.svelte';
@@ -39,6 +50,11 @@
 	const { setup: opened, revision, usedWorkoutKeys } = untrack(() => editing);
 	const key = untrack(() => workoutKey);
 	const isMissing = key !== null && !Object.hasOwn(opened.programme.days, key);
+	const restTimer = opened.screens.workout
+		.filter((part) => part.component === 'timer')
+		.find(({ kind }) => (kind ?? 'rest') === 'rest');
+	/** In seconds. Null if the setup has no rest timer. */
+	const restTimerLength = restTimer ? (restTimer.seconds ?? 120) : null;
 
 	const draft = $state(openDraft(opened, isMissing ? null : key));
 	const openedJson = JSON.stringify(draft);
@@ -50,7 +66,9 @@
 	let isSending = $state(false);
 	let isSaved = false;
 	let refusal = $state<string | null>(null);
-	let removed = $state('');
+	/** What screen readers are told about a change other than a move. */
+	let announcement = $state('');
+	let fields = $state<HTMLDivElement>();
 	let exercisesHeading = $state<HTMLHeadingElement>();
 
 	const nameOfExercise = (exerciseId: string) =>
@@ -68,9 +86,44 @@
 
 	askBeforeLeaving(() => isDirty && !isSaved);
 
-	function move(from: number, to: number) {
-		const [exercise] = draft.exercises.splice(from, 1);
-		draft.exercises.splice(to, 0, exercise);
+	const supersetOf = (index: number) =>
+		findSupersetPlace(draft.exercises, index, (other) => nameInList(draft.exercises[other], other));
+
+	/** Such as "2 of 5". */
+	const describePlace = (index: number) => `${index + 1} of ${draft.exercises.length}`;
+
+	const findIndex = (id: number) => draft.exercises.findIndex((exercise) => exercise.id === id);
+
+	function move(from: number, to: number): string {
+		const { id, superset } = draft.exercises[from];
+		moveOnePlace(draft.exercises, from, (to - from) as Step);
+		const index = findIndex(id);
+		const exercise = draft.exercises[index];
+		const name = nameInList(exercise, index);
+		if (superset !== undefined && exercise.superset === undefined) {
+			return `${name} is out of its superset, at ${describePlace(index)}`;
+		}
+		const within = exercise.superset === undefined ? '' : ' in its superset';
+		return `${name} moved to ${describePlace(index)}${within}`;
+	}
+
+	/** Groups or takes out, then says what happened and puts the focus back on the exercise. */
+	async function regroup(id: number, change: typeof groupWithNext) {
+		change(draft.exercises, findIndex(id));
+		const index = findIndex(id);
+		const name = nameInList(draft.exercises[index], index);
+		const superset = supersetOf(index);
+		const where = superset ? describeSuperset(superset.partnerNames) : 'out of its superset';
+		// Emptied first, so that the same words are announced again.
+		announcement = '';
+		await tick();
+		announcement = `${name} is ${where}, at ${describePlace(index)}`;
+
+		// The button that was pressed has gone, or its exercise has moved.
+		const control =
+			fields?.querySelector<HTMLElement>(`[data-superset-control="${id}"]`) ??
+			fields?.querySelector<HTMLElement>(`[data-extras="${id}"]`);
+		control?.focus();
 	}
 
 	function add(exerciseId: string) {
@@ -79,8 +132,9 @@
 	}
 
 	function remove(index: number) {
-		removed = `Removed ${nameInList(draft.exercises[index], index)}`;
+		announcement = `Removed ${nameInList(draft.exercises[index], index)}`;
 		draft.exercises.splice(index, 1);
+		tidyList(draft.exercises);
 		// The button that was pressed has gone.
 		exercisesHeading?.focus();
 	}
@@ -119,7 +173,7 @@
 	<p>That workout isn't in your setup any more.</p>
 {:else}
 	<!-- Anything changed while it's sending wouldn't be saved. -->
-	<div class="fields" inert={isSending}>
+	<div class="fields" inert={isSending} bind:this={fields}>
 		<TextField variant="form" label="Name" autocomplete="off" bind:value={draft.name} />
 		<p class="quiet">
 			An AI app you connect can change the rules for adding weight, warm-ups, messages and the
@@ -130,10 +184,20 @@
 		{#if draft.exercises.length === 0}
 			<p class="quiet">None yet. A workout needs at least one.</p>
 		{/if}
-		<ReorderList items={draft.exercises} nameOf={nameInList} onmove={move}>
+		<ReorderList
+			items={draft.exercises}
+			nameOf={nameInList}
+			onmove={move}
+			canMove={(from, to) => canMoveOnePlace(draft.exercises, from, (to - from) as Step)}
+			groupOf={supersetOf}
+		>
 			{#snippet row(exercise, index)}
 				{const name = $derived(nameInList(exercise, index))}
+				{const superset = $derived(supersetOf(index))}
 				<h3>{nameOfExercise(exercise.exerciseId)}</h3>
+				{#if superset}
+					<p class="superset">{labelSuperset(superset)}</p>
+				{/if}
 				<div class="field" role="group" aria-label="Sets of {name}">
 					<span aria-hidden="true">Sets</span>
 					<Stepper whole label="Sets of {name}" bind:value={exercise.sets} />
@@ -154,6 +218,14 @@
 					/>
 					Go to failure
 				</label>
+				<ExerciseExtras
+					{exercise}
+					{name}
+					{restTimerLength}
+					canGroup={index < draft.exercises.length - 1 && (!superset || superset.isLast)}
+					ongroup={() => regroup(exercise.id, groupWithNext)}
+					ontakeout={() => regroup(exercise.id, takeOutOfSuperset)}
+				/>
 			{/snippet}
 			{#snippet actions(exercise, index)}
 				<Button
@@ -165,7 +237,7 @@
 				</Button>
 			{/snippet}
 		</ReorderList>
-		<p class="visually-hidden" role="status">{removed}</p>
+		<p class="visually-hidden" role="status">{announcement}</p>
 		<Button variant="soft" size="large" onclick={() => (isPicking = true)}>Add exercise</Button>
 	</div>
 
@@ -204,6 +276,13 @@
 		margin: 0 0 var(--space-2);
 		font-size: var(--text-body);
 		overflow-wrap: anywhere;
+	}
+
+	.superset {
+		margin-bottom: var(--space-2);
+		color: var(--color-main);
+		font-size: var(--text-second);
+		font-weight: 700;
 	}
 
 	.field {

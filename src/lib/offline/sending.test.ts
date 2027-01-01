@@ -78,7 +78,8 @@ test('a set corrected after its answer was lost ends up corrected on the server'
 	await press('main a[href^="/history/"]');
 	await pressNamed('Edit set 1 of Barbell Bench Press');
 	const reps = await page.waitForSelector('dialog[open] input[name="fullReps"]');
-	await reps!.click({ count: 3 });
+	// A triple-click can miss while the panel slides in, and typing 9 then gives 96.
+	await reps!.evaluate((input) => (input as HTMLInputElement).select());
 	await reps!.type('9');
 	await press('dialog[open] form[action="?/correct"] button[type="submit"]');
 	await see('Set saved');

@@ -1,10 +1,10 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
 import { build, type Rolldown } from 'vite';
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /** Only a real browser opens a dialog, and sends its close event some time after it's closed. */
 const CHROME = [
@@ -13,11 +13,24 @@ const CHROME = [
 	'/usr/bin/google-chrome'
 ].find((path) => path && existsSync(path));
 
-/** A page with a panel, and the button that opens it. */
+/** A page with two panels, one of them with an exercise search, and the buttons that open them. */
 const HOST = `
 <script>
 	import Panel from ${JSON.stringify(resolve('src/lib/ui/Panel.svelte'))};
+	import ExercisePicker from ${JSON.stringify(resolve('src/lib/ui/ExercisePicker.svelte'))};
+
+	const exercises = Array.from({ length: 40 }, (_, i) => ({
+		id: String(i),
+		name: i < 2 ? 'Carry ' + i : 'Press ' + i,
+		equipment: 'barbell',
+		mainMuscles: ['abs'],
+		secondaryMuscles: [],
+		isCustom: false,
+		isHidden: false
+	}));
+
 	let open = $state(false);
+	let isPicking = $state(false);
 	let closes = $state(0);
 </script>
 
@@ -26,6 +39,12 @@ const HOST = `
 <Panel bind:open title="Rest" onclose={() => closes++}>
 	<input />
 	<button id="done" onclick={() => (open = false)}>Done</button>
+</Panel>
+
+<button id="picker-opener" onclick={() => (isPicking = true)}>Pick</button>
+<Panel bind:open={isPicking} title="Add exercise">
+	<button>Add as a new exercise</button>
+	<ExercisePicker {exercises} />
 </Panel>
 `;
 
@@ -79,6 +98,8 @@ beforeEach(async () => {
 	// Without motion, the panel is in place as soon as it opens.
 	await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
 	await page.setContent('<!doctype html><body></body>');
+	// The panel's size and spacing come from the shared tokens.
+	await page.addStyleTag({ content: readFileSync('src/app.css', 'utf8') });
 	await page.addScriptTag({ content: script });
 	return () => page.close();
 });
@@ -140,4 +161,66 @@ test.each([
 	// What was typed goes with it.
 	await openPanel();
 	expect(await page.$eval('input', (input) => input.value)).toBe('');
+});
+
+const SEARCH = 'input[type="search"]';
+
+/** Where the top of the panel and of the search box are, and how tall the panel is. */
+const places = () =>
+	page.evaluate((search) => {
+		const panel = document.querySelector('dialog[open] .panel')!.getBoundingClientRect();
+		const box = document.querySelector(search)?.getBoundingClientRect();
+		return { panel: panel.top, search: box?.top, height: panel.height };
+	}, SEARCH);
+
+/** Replaces what's in the search box, and waits for that many results. */
+async function search(query: string, results: number) {
+	await page.$eval(SEARCH, (input) => (input as HTMLInputElement).select());
+	await page.keyboard.press('Backspace');
+	await page.type(SEARCH, query);
+	await page.waitForFunction(
+		(count) => document.querySelectorAll('dialog[open] li').length === count,
+		{},
+		results
+	);
+}
+
+describe.each([
+	['a phone', { width: 390, height: 844 }],
+	['a desktop', { width: 1280, height: 800 }]
+])('on %s', (_, viewport) => {
+	beforeEach(() => page.setViewport(viewport));
+
+	test.each([
+		['at the top', () => 0],
+		['scrolled down a little', () => 60],
+		['scrolled until the search box is at the top', (toSearch: number) => toSearch]
+	])('the search box stays put as the results change, %s', async (_, scrollTo) => {
+		await page.click('#picker-opener');
+		await page.click(SEARCH);
+		const opened = await places();
+		const top = scrollTo(opened.search! - opened.panel);
+		await page.$eval('dialog[open] .panel', (panel, top) => (panel.scrollTop = top), top);
+		const before = await places();
+
+		for (const [query, results] of [
+			['carry', 2],
+			['nothing like it', 0],
+			['', 40]
+		] as const) {
+			await search(query, results);
+			expect(await places(), query).toEqual(before);
+		}
+
+		// Nor does it move when the focus leaves the search, as it does when a button is pressed.
+		await search('nothing like it', 0);
+		await page.$eval(SEARCH, (input) => (input as HTMLInputElement).blur());
+		expect(await places()).toEqual(before);
+	});
+
+	test('a panel without an exercise search is only as tall as what is in it', async () => {
+		await openPanel();
+
+		expect((await places()).height).toBeLessThan(viewport.height / 2);
+	});
 });

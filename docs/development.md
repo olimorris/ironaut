@@ -57,9 +57,10 @@ CI also tests the Docker install:
 
 ```sh
 bash docker/smoke-test.sh
+bash docker/restore-test.sh   # restoring a backup and undoing an upgrade, as the guide says to
 ```
 
-That needs Docker with Compose and port 4766 free. It ignores `.env` and uses volumes of its own, which it deletes when it ends.
+Both need Docker with Compose and port 4766 free, so run one at a time. They ignore `.env` and use volumes of their own, which they delete when they end.
 
 ## Where code goes
 

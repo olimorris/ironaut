@@ -127,7 +127,7 @@ This replaces everything in the database with what's in the backup. Anything rec
 6. Open Ironaut and check your data is there. If you picked the wrong backup, start again from step 1 with another, or [put the original database back](#put-the-original-database-back). Once you're happy, delete the copy from step 3:
 
    ```sh
-   docker compose exec app rm -r /data/before-restore
+   docker compose exec app rm -rf /data/before-restore
    ```
 
 ### Put the original database back

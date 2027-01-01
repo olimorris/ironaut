@@ -1,4 +1,7 @@
-<!-- A list whose items can be moved up and down, by touch or keyboard. -->
+<!--
+	A list whose items can be moved up and down, by touch or keyboard. Neighbouring items can be shown
+	as a group.
+-->
 <script lang="ts" generics="Item extends { id: number }">
 	import { tick, type Snippet } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -9,13 +12,26 @@
 		items: Item[];
 		/** What an item is called. Items that look alike need names that tell them apart. */
 		nameOf: (item: Item, index: number) => string;
-		onmove: (from: number, to: number) => void;
+		/** `to` is a place up or down. Returns what to announce, if moving there isn't what happened. */
+		onmove: (from: number, to: number) => string | void;
+		/** Whether an item can be moved to `to`. Left out, it can be if the list has that place. */
+		canMove?: (from: number, to: number) => boolean;
+		/** Where an item is in its group, if it's in one. */
+		groupOf?: (index: number) => { isFirst: boolean; isLast: boolean } | null;
 		row: Snippet<[Item, number]>;
 		/** Buttons to show beside the ones that move an item. */
 		actions?: Snippet<[Item, number]>;
 	}
 
-	let { items, nameOf, onmove, row, actions }: Props = $props();
+	let {
+		items,
+		nameOf,
+		onmove,
+		canMove = (_, to) => to >= 0 && to < items.length,
+		groupOf,
+		row,
+		actions
+	}: Props = $props();
 
 	let list: HTMLOListElement;
 	let announcement = $state('');
@@ -24,8 +40,7 @@
 		const item = items[from];
 		const name = nameOf(item, from);
 		const direction = to < from ? 'up' : 'down';
-		onmove(from, to);
-		announcement = `${name} moved to ${to + 1} of ${items.length}`;
+		announcement = onmove(from, to) ?? `${name} moved to ${to + 1} of ${items.length}`;
 
 		// Moving the elements drops the focus. At an end, the button pressed can't be used again.
 		await tick();
@@ -37,7 +52,8 @@
 
 <ol bind:this={list}>
 	{#each items as item, index (item.id)}
-		<li>
+		{const group = $derived(groupOf?.(index))}
+		<li class={{ grouped: group, first: group?.isFirst, last: group?.isLast }}>
 			<Card>
 				{@render row(item, index)}
 				<div class="buttons">
@@ -46,7 +62,7 @@
 						label="Move {nameOf(item, index)} up"
 						data-item={item.id}
 						data-direction="up"
-						disabled={index === 0}
+						disabled={!canMove(index, index - 1)}
 						onclick={() => move(index, index - 1)}
 					>
 						<Icon name="up" />
@@ -56,7 +72,7 @@
 						label="Move {nameOf(item, index)} down"
 						data-item={item.id}
 						data-direction="down"
-						disabled={index === items.length - 1}
+						disabled={!canMove(index, index + 1)}
 						onclick={() => move(index, index + 1)}
 					>
 						<Icon name="down" />
@@ -77,6 +93,31 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	/* A bar joins the items of one group, and stops short between two groups. */
+	.grouped {
+		position: relative;
+		padding-left: var(--space-3);
+	}
+
+	.grouped::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: calc(-1 * var(--gap-cards));
+		left: 0;
+		width: 6px;
+		background: var(--color-main);
+	}
+
+	.grouped.first::before {
+		border-radius: 3px 3px 0 0;
+	}
+
+	.grouped.last::before {
+		bottom: 0;
+		border-radius: 0 0 3px 3px;
 	}
 
 	.buttons {

@@ -8,12 +8,18 @@ import {
 	addExercise,
 	addWorkout,
 	arrangeExercises,
+	canMoveOnePlace,
 	changeExercise,
+	groupWithNext,
+	moveOnePlace,
 	moveExercise,
 	moveInRotation,
 	removeExercise,
 	removeWorkout,
-	renameWorkout
+	renameWorkout,
+	setSupersets,
+	takeOutOfSuperset,
+	type Step
 } from './index';
 
 const noHistory: ReadonlySet<string> = new Set();
@@ -318,5 +324,99 @@ describe('supersets after an edit', () => {
 			const original = setup.programme.days.a.exercises.find(({ note }) => note === exercise.note)!;
 			expect({ ...exercise, superset: null }).toEqual({ ...original, superset: null });
 		}
+	});
+});
+
+/** Exercises named by their place at the start, with these superset labels, where `-` has none. */
+function listOf(labels: string) {
+	return labels
+		.split(' ')
+		.map((label, id) => ({ id, ...(label === '-' ? {} : { superset: label }) }));
+}
+
+/** Such as "0:a 1:a 2". */
+const show = (list: { id: number; superset?: string }[]) =>
+	list.map(({ id, superset }) => (superset ? `${id}:${superset}` : `${id}`)).join(' ');
+
+describe('grouping and moving a list of exercises', () => {
+	test.each([
+		['two with none', '- - -', 0, '0:1 1:1 2'],
+		['one before a superset', '- a a', 0, '0:a 1:a 2:a'],
+		['one after a superset', 'a a -', 1, '0:a 1:a 2:a'],
+		['two supersets', 'a a b b', 1, '0:a 1:a 2:a 3:a'],
+		['beside another superset', '1 1 - -', 2, '0:1 1:1 2:2 3:2']
+	])('grouping %s with the next', (_, labels, index, result) => {
+		const list = listOf(labels);
+
+		groupWithNext(list, index);
+
+		expect(show(list)).toBe(result);
+	});
+
+	test.each([
+		['the first stays where it is', 'a a a', 0, '0 1:a 2:a'],
+		['the last stays where it is', 'a a a', 2, '0:a 1:a 2'],
+		['one from the middle moves after the rest', 'a a a a -', 1, '0:a 2:a 3:a 1 4'],
+		['one of a pair leaves no superset', 'a a', 0, '0 1']
+	])('taking out of a superset: %s', (_, labels, index, result) => {
+		const list = listOf(labels);
+
+		takeOutOfSuperset(list, index);
+
+		expect(show(list)).toBe(result);
+	});
+
+	test.each<[string, string, number, Step, string]>([
+		['within a superset only reorders', 'a a a', 1, -1, '1:a 0:a 2:a'],
+		['the first up takes it out', '- a a a', 1, -1, '0 1 2:a 3:a'],
+		['the last down takes it out', 'a a a -', 2, 1, '0:a 1:a 2 3'],
+		['out at the top of the list', 'a a a', 0, -1, '0 1:a 2:a'],
+		['out at the foot of the list', 'a a a', 2, 1, '0:a 1:a 2'],
+		['out of a pair ends it', 'a a', 1, 1, '0 1'],
+		['up past a superset', 'a a a -', 3, -1, '3 0:a 1:a 2:a'],
+		['down past a superset', '- a a -', 0, 1, '1:a 2:a 0 3'],
+		['out beside a superset does not join it', 'a a b b b', 2, -1, '0:a 1:a 2 3:b 4:b'],
+		['past one of two neighbouring supersets', 'a a - b b', 2, 1, '0:a 1:a 3:b 4:b 2'],
+		['past a plain exercise', '- - a a', 0, 1, '1 0 2:a 3:a']
+	])('moving %s', (_, labels, index, step, result) => {
+		const list = listOf(labels);
+
+		expect(canMoveOnePlace(list, index, step)).toBe(true);
+		moveOnePlace(list, index, step);
+
+		expect(show(list)).toBe(result);
+	});
+
+	test('a plain exercise cannot move past an end', () => {
+		const list = listOf('- a a -');
+
+		expect(canMoveOnePlace(list, 0, -1)).toBe(false);
+		expect(canMoveOnePlace(list, 3, 1)).toBe(false);
+	});
+});
+
+describe('notes, rests and superset labels', () => {
+	test('a note and rest time given as undefined are removed', () => {
+		const setup = supersetSetup();
+
+		const changed = edit(setup, (opened) =>
+			changeExercise(opened, 'a', 0, { note: undefined, restSeconds: undefined })
+		);
+
+		const [squat] = changed.programme.days.a.exercises;
+		expect(Object.keys(squat)).not.toContain('note');
+		expect(Object.keys(squat)).not.toContain('restSeconds');
+		expect(squat.superset).toBe('a');
+	});
+
+	test('setting labels changes them all at once, and leaves no superset of one', () => {
+		const setup = withLabels('a a - - -');
+
+		const changed = edit(setup, (opened) =>
+			setSupersets(opened, 'a', [undefined, 'a', 'b', 'b', undefined])
+		);
+
+		expect(labelsIn(changed)).toBe('- - b b -');
+		expect(changed.programme.days.a.exercises[0].note).toBe('Number 0');
 	});
 });

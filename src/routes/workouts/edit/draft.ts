@@ -5,9 +5,10 @@ import {
 	addWorkout,
 	arrangeExercises,
 	changeExercise,
-	renameWorkout
+	renameWorkout,
+	setSupersets
 } from '#lib/setup/edit/index.ts';
-import type { Setup } from '#lib/setup/index.ts';
+import type { ExerciseInDay, Setup } from '#lib/setup/index.ts';
 
 export interface DraftExercise {
 	/** Tells the rows apart, because a workout can have the same exercise twice. */
@@ -20,6 +21,19 @@ export interface DraftExercise {
 	minReps: number | null;
 	maxReps: number | null;
 	toFailure: boolean;
+	/** Blank for no note. */
+	note: string;
+	/** Whether each set has a rest time of its own. */
+	restsEachSet: boolean;
+	/** The rest time for every set, as typed. Blank for none. */
+	rest: string;
+	/**
+	 * The rest time after each set, as typed. It can be longer or shorter than `sets`, so that
+	 * retyping the number of sets doesn't lose any. `readSetRests` gives one for each set.
+	 */
+	setRests: string[];
+	/** Left out for an exercise that isn't in a superset. */
+	superset?: string;
 }
 
 export interface Draft {
@@ -33,14 +47,17 @@ export function openDraft(opened: Setup, workoutKey: string | null): Draft {
 	const { name, exercises } = opened.programme.days[workoutKey];
 	return {
 		name,
-		exercises: exercises.map(({ exercise, sets, repRange, toFailure }, index) => ({
+		exercises: exercises.map((exercise, index) => ({
 			id: index,
 			openedIndex: index,
-			exerciseId: exercise,
-			sets,
-			minReps: repRange[0],
-			maxReps: repRange[1],
-			toFailure: toFailure ?? false
+			exerciseId: exercise.exercise,
+			sets: exercise.sets,
+			minReps: exercise.repRange[0],
+			maxReps: exercise.repRange[1],
+			toFailure: exercise.toFailure ?? false,
+			note: exercise.note ?? '',
+			...openRests(exercise.restSeconds),
+			...(exercise.superset === undefined ? {} : { superset: exercise.superset })
 		}))
 	};
 }
@@ -58,12 +75,72 @@ export function newDraftExercise(opened: Setup, exerciseId: string, id: number):
 		sets,
 		minReps: repRange[0],
 		maxReps: repRange[1],
-		toFailure: toFailure ?? false
+		toFailure: toFailure ?? false,
+		note: '',
+		...openRests(undefined)
 	};
 }
 
+function openRests(
+	restSeconds: ExerciseInDay['restSeconds']
+): Pick<DraftExercise, 'restsEachSet' | 'rest' | 'setRests'> {
+	const setRests = restSeconds === undefined ? [] : [restSeconds].flat().map(String);
+	return { restsEachSet: Array.isArray(restSeconds), rest: setRests[0] ?? '', setRests };
+}
+
+/** A workout with more sets than this gets no more fields, and the rest copy the last one shown. */
+export const MOST_REST_FIELDS = 100;
+
 const isWholeFromOne = (value: number | null) =>
 	value !== null && Number.isSafeInteger(value) && value >= 1;
+
+/**
+ * The rest time typed for each set. An added set has the last one's. While the number of sets can't
+ * be read, these are all the ones that have been typed.
+ */
+export function readSetRests({ sets, setRests }: DraftExercise): string[] {
+	const count = isWholeFromOne(sets) ? sets! : setRests.length;
+	return Array.from({ length: count }, (_, index) => setRests[index] ?? setRests.at(-1) ?? '');
+}
+
+/** Changes between one rest time for all sets and one for each, carrying over what's typed. */
+export function setRestsEachSet(exercise: DraftExercise, restsEachSet: boolean) {
+	if (restsEachSet) {
+		// The list is kept if the single time is still the one it gave.
+		if (exercise.rest !== (exercise.setRests[0] ?? '')) exercise.setRests = [exercise.rest];
+	} else {
+		exercise.rest = exercise.setRests[0] ?? '';
+	}
+	exercise.restsEachSet = restsEachSet;
+}
+
+export function changeSetRest(exercise: DraftExercise, setIndex: number, typed: string) {
+	const setRests = readSetRests(exercise);
+	setRests[setIndex] = typed;
+	exercise.setRests = setRests;
+}
+
+const isBlank = (typed: string) => typed.trim() === '';
+
+/** Whether it's blank or a number of seconds that the format allows. */
+const isRestTime = (typed: string) =>
+	isBlank(typed) || (/^\d+$/.test(typed.trim()) && Number.isSafeInteger(Number(typed)));
+
+/** The typed rest times as the setup has them. They must have no problems. */
+function readRestSeconds(exercise: DraftExercise): ExerciseInDay['restSeconds'] {
+	if (!exercise.restsEachSet) return isBlank(exercise.rest) ? undefined : Number(exercise.rest);
+	const setRests = readSetRests(exercise);
+	return setRests.every(isBlank) ? undefined : setRests.map(Number);
+}
+
+function findRestProblem(exercise: DraftExercise): string | null {
+	const typed = exercise.restsEachSet ? readSetRests(exercise) : [exercise.rest];
+	if (!typed.every(isRestTime)) return 'rest times must be whole numbers of seconds, 0 or more.';
+	if (typed.some(isBlank) && !typed.every(isBlank)) {
+		return 'give a rest time for every set, or leave them all empty.';
+	}
+	return null;
+}
 
 /** What has to be fixed before the draft can be saved, as whole sentences. */
 export function findDraftProblems(
@@ -73,7 +150,8 @@ export function findDraftProblems(
 	const problems: string[] = [];
 	if (name.trim() === '') problems.push('Give the workout a name.');
 	if (exercises.length === 0) problems.push('Add at least one exercise.');
-	for (const { exerciseId, sets, minReps, maxReps } of exercises) {
+	for (const drafted of exercises) {
+		const { exerciseId, sets, minReps, maxReps } = drafted;
 		const exercise = nameOfExercise(exerciseId);
 		if (!isWholeFromOne(sets)) {
 			problems.push(`${exercise}: sets must be a whole number of 1 or more.`);
@@ -83,6 +161,8 @@ export function findDraftProblems(
 		} else if (minReps! > maxReps!) {
 			problems.push(`${exercise}: the fewest reps can't be more than the most reps.`);
 		}
+		const restProblem = findRestProblem(drafted);
+		if (restProblem) problems.push(`${exercise}: ${restProblem}`);
 	}
 	return problems;
 }
@@ -123,7 +203,18 @@ export function buildSetup(
 			changes.repRange = [minReps, maxReps];
 		}
 		if (exercise.toFailure !== (current.toFailure ?? false)) changes.toFailure = exercise.toFailure;
+		// Compared with what was opened, so that a note an app wrote is left alone unless it's edited.
+		if (exercise.note !== (current.note ?? '')) changes.note = exercise.note.trim() || undefined;
+		const restSeconds = readRestSeconds(exercise);
+		if (JSON.stringify(restSeconds) !== JSON.stringify(current.restSeconds)) {
+			changes.restSeconds = restSeconds;
+		}
 		if (Object.keys(changes).length > 0) setup = changeExercise(setup, key, index, changes);
 	});
-	return setup;
+
+	const labels = exercises.map(({ superset }) => superset);
+	const isRegrouped = setup.programme.days[key].exercises.some(
+		({ superset }, index) => superset !== labels[index]
+	);
+	return isRegrouped ? setSupersets(setup, key, labels) : setup;
 }

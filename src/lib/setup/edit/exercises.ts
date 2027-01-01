@@ -71,21 +71,47 @@ export function removeExercise(setup: Setup, workoutKey: string, index: number):
 	});
 }
 
-/** If `sets` changes, a list of rests is cut short or has its last rest repeated to match. */
+/**
+ * A `note` or `restSeconds` given as undefined is removed. If `sets` changes, a list of rests is cut
+ * short or has its last rest repeated to match.
+ */
 export function changeExercise(
 	setup: Setup,
 	workoutKey: string,
 	index: number,
-	changes: Partial<Pick<ExerciseInDay, 'sets' | 'repRange' | 'toFailure'>>
+	changes: Partial<Pick<ExerciseInDay, 'sets' | 'repRange' | 'toFailure' | 'note' | 'restSeconds'>>
 ): Setup {
 	return changedCopy(setup, (copy) => {
 		const { exercises } = findWorkout(copy, workoutKey);
 		checkIndex(exercises, index);
 		const exercise = exercises[index];
 		Object.assign(exercise, structuredClone(changes));
+		for (const field of ['note', 'restSeconds'] as const) {
+			if (exercise[field] === undefined) delete exercise[field];
+		}
 		if (Array.isArray(exercise.restSeconds)) {
 			exercise.restSeconds = resizeRests(exercise.restSeconds, exercise.sets);
 		}
+	});
+}
+
+/**
+ * Gives each exercise in the workout this superset label, in order, where undefined is none. They're
+ * set all at once, and then tidied, so that no superset is lost part of the way through.
+ */
+export function setSupersets(
+	setup: Setup,
+	workoutKey: string,
+	labels: readonly (string | undefined)[]
+): Setup {
+	return changedCopy(setup, (copy) => {
+		const { exercises } = findWorkout(copy, workoutKey);
+		exercises.forEach((exercise, index) => {
+			const label = labels[index];
+			if (label === undefined) delete exercise.superset;
+			else exercise.superset = label;
+		});
+		tidySupersets(exercises);
 	});
 }
 

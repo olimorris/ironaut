@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { findExercise } from '#lib/exercises/index.ts';
 import { defaultSetup } from '#lib/setup/built-in/default.ts';
 import type { SetupExport } from '#lib/setup/index.ts';
 import { Person } from './person.ts';
@@ -170,6 +171,106 @@ test('workouts and exercises can be reordered with the keyboard', async () => {
 	const [first, second] = defaultSetup.programme.days.push.exercises;
 	const saved = (await person.readCurrentSetup()).setup.programme.days.push.exercises;
 	expect(saved.slice(0, 2)).toEqual([second, first]);
+});
+
+const openExtras = (name: string) => person.tapButton(`Note, rest and superset: ${name}`);
+
+test('a note, rest times and a superset show in the preview, offline too, and undo', async () => {
+	await edit('Push');
+	await openExtras('Barbell Bench Press');
+	await person.sees("Left empty, your setup's rest timer is used");
+	await person.retype('Note for Barbell Bench Press', 'Seat height 5');
+	await person.retype('Rest in seconds: Barbell Bench Press', '90');
+	await person.sees('1:30');
+	await person.tapButton('Superset with next: Barbell Bench Press');
+	await person.sees('Superset with Barbell Bench Press');
+	// Closing it leaves a summary.
+	await openExtras('Barbell Bench Press');
+	await person.sees('Rest 1:30');
+	await person.sees('Note: Seat height 5');
+	expect((await person.readCurrentSetup()).revision).toBe(1);
+	await tapSave();
+	await person.sees('Saved Push');
+
+	const saved = await person.readCurrentSetup();
+	const [first, second] = saved.setup.programme.days.push.exercises;
+	expect(saved.revision).toBe(2);
+	expect(first).toMatchObject({ note: 'Seat height 5', restSeconds: 90 });
+	expect(first.superset).toBeDefined();
+	expect(second.superset).toBe(first.superset);
+
+	const seesAllThree = async () => {
+		await person.sees('Superset with Barbell Bench Press');
+		await person.sees('Rest 1:30');
+		await person.sees('Note: Seat height 5');
+	};
+	await openWorkouts();
+	await preview('Push');
+	await seesAllThree();
+
+	await person.canWorkOffline();
+	server.connection.goDown();
+	await person.open('/workouts');
+	await person.tap('ul.workouts li button::-p-text(Push)');
+	await seesAllThree();
+
+	// An open preview stops the page opening again once the connection is back.
+	await person.tapButton('Close');
+	await person.waitForReopening(() => server.connection.comeBack());
+	await person.open('/setups');
+	await person.tap('form[action="?/restore"] button');
+	await person.sees('Restored.');
+	expect((await person.readCurrentSetup()).setup).toEqual(defaultSetup);
+});
+
+test('a rest time for each set is typed with a number keypad, and a wrong one stops the save', async () => {
+	await edit('Push');
+	await openExtras('Barbell Bench Press');
+	await person.tap('input[aria-label="A different rest time for each set: Barbell Bench Press"]');
+	await person.retype('Rest in seconds after set 1: Barbell Bench Press', '1:30');
+	await tapSave();
+	await person.sees('Barbell Bench Press: rest times must be whole numbers of seconds');
+	expect(await person.readNamedField('Rest in seconds after set 1: Barbell Bench Press')).toBe(
+		'1:30'
+	);
+	expect((await person.readCurrentSetup()).revision).toBe(1);
+});
+
+test('exercises can be grouped and moved with the keyboard', async () => {
+	const names = defaultSetup.programme.days.push.exercises.map(
+		({ exercise }) => findExercise(exercise)!.name
+	);
+	const [first, second, third] = names;
+	const count = names.length;
+	const press = async (button: string) => {
+		await person.focusButton(button);
+		await person.pressKey('Enter');
+	};
+	const focused = () => expect.poll(() => person.readFocusedName());
+
+	await edit('Push');
+	await press(`Note, rest and superset: ${first}`);
+	await press(`Superset with next: ${first}`);
+	await focused().toBe(`Take out of superset: ${first}`);
+	await person.sees(`${first} is in a superset with ${second}, at 1 of ${count}`);
+
+	// Past the whole superset in one press.
+	await press(`Move ${third} up`);
+	await person.sees(`${third} moved to 1 of ${count}`);
+	await focused().toBe(`Move ${third} down`);
+
+	// Within it, only the order changes.
+	await press(`Move ${second} up`);
+	await person.sees(`${second} moved to 2 of ${count} in its superset`);
+
+	// Out of the top of it takes it out, where it is.
+	await press(`Move ${second} up`);
+	await person.sees(`${second} is out of its superset, at 2 of ${count}`);
+
+	await press(`Superset with next: ${first}`);
+	await press(`Take out of superset: ${first}`);
+	await person.sees(`${first} is out of its superset, at 3 of ${count}`);
+	await focused().toBe(`Superset with next: ${first}`);
 });
 
 test('removing asks first, can be undone, and the last workout stays', async () => {

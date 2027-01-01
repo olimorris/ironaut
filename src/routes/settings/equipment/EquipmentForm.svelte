@@ -1,15 +1,16 @@
 <!-- Adds a piece of equipment, or changes and removes one. It starts afresh each time it's made. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import type { Equipment } from '#lib/equipment/index.ts';
 	import { EQUIPMENT_TYPES } from '#lib/exercises/index.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import ChoiceChips from '#lib/ui/ChoiceChips.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import type { WeightUnit } from '#lib/weight.ts';
-	import ChoiceChips from '../../exercises/ChoiceChips.svelte';
 	import {
 		describeEvery,
 		fieldsFor,
@@ -90,6 +91,11 @@
 				if (result.type === 'failure') {
 					problems = result.data?.problems ?? {};
 					formProblem = result.data?.message ?? '';
+					// The piece was removed elsewhere, so the list here is out of date.
+					if (result.status === 404) {
+						isConfirmingRemoval = false;
+						await refreshAll();
+					}
 					return;
 				}
 				if (result.type === 'error') {

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { fail } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
 import {
@@ -13,11 +12,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
 	const exercises = listUserExercises(getDb(), locals.user!.id);
-	return {
-		exercises: exercises.sort((a, b) => a.name.localeCompare(b.name)),
-		// Sent with the add form, so that sending it twice adds one exercise.
-		newRequestId: randomUUID()
-	};
+	return { exercises: exercises.sort((a, b) => a.name.localeCompare(b.name)) };
 };
 
 /** What's wrong with each field, by its name. */

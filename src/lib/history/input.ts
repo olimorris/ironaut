@@ -8,12 +8,12 @@ import type { WorkoutSession, WorkoutSet } from './index';
 
 // Values are stored and compared exactly as sent. Accepting a second way to write the same ID or
 // time would let a repeat look new, or change what the device reads back.
-const uuid = z
+export const uuid = z
 	.string()
 	.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, {
 		error: 'Use a UUID in lowercase.'
 	});
-const time = z.iso.datetime({
+export const time = z.iso.datetime({
 	precision: 3,
 	error: 'Use a UTC time with milliseconds, such as 2026-12-31T18:30:00.000Z.'
 });
@@ -84,7 +84,7 @@ function check<T>(schema: z.ZodType<T>, input: unknown): Checked<T> {
 	return { problem: describeProblem(result.error.issues[0], input) };
 }
 
-function describeProblem(issue: z.core.$ZodIssue, input: unknown): InputProblem {
+export function describeProblem(issue: z.core.$ZodIssue, input: unknown): InputProblem {
 	if (issue.code === 'unrecognized_keys') {
 		const [field] = issue.keys;
 		return { field, message: `There's no field called ${field}.` };

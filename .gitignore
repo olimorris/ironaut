@@ -22,3 +22,6 @@ Thumbs.db
 *.db-shm
 *.db-wal
 *.db-journal
+
+# Backups of the database, when run from source
+/backups/

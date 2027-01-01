@@ -78,11 +78,12 @@ By default backups are on their own Docker volume. To put them in a folder on th
 
 This replaces everything in the database with what's in the backup. Anything recorded since then is lost.
 
-**An older backup also undoes security changes made since it.** Old passwords work again, signed-out devices and removed people come back, two-factor sign-in goes back to how it was, used recovery codes work again, and so do cancelled or used invite links that haven't expired. Once you've restored:
+**An older backup also undoes security changes made since it.** Old passwords work again, signed-out devices and removed people come back, two-factor sign-in goes back to how it was, used recovery codes work again, and so do cancelled or used invite links that haven't expired. Disconnected apps, removed added apps and revoked keys can come back too. Once you've restored:
 
 - [Remove](people.md#remove-someone) anyone you'd removed, again
 - On the People page, cancel any invite links you don't want used
 - For anyone who'd changed their password, or had a device that shouldn't get back in, [set a new password](locked-out.md#forgotten-password), which signs them out everywhere
+- Ask each person to open **Connections** in **Settings** and end any apps and keys they don't want, with **Disconnect**, **Remove** or **Revoke**. You can only do this for your own. [Setting a new password](locked-out.md#forgotten-password) for someone ends all of theirs, including ones they want to keep
 
 1. Stop the app:
 

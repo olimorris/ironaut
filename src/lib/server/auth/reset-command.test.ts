@@ -1,19 +1,33 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+	copyFileSync,
+	cpSync,
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { openDatabase, type Db } from '../db/index.ts';
 import { connections, keys, sessions } from '../db/schema.ts';
 import { createKey } from '../keys/keys.ts';
 import { startConnection } from '../oauth/connections.ts';
+import { findUser } from './accounts.ts';
+import { verifyPassword } from './passwords.ts';
 import { checkPassword } from './sign-in.ts';
 import { addAccount, Device, everyRow, PASSWORD, signedInDevice } from './testing.ts';
 
 // Each test starts Node again, which can be slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
 
-const SCRIPT = join(import.meta.dirname, '../../../../scripts/reset-password.ts');
+const SCRIPTS = join(import.meta.dirname, '../../../../scripts');
+const RESET_PASSWORD = join(SCRIPTS, 'reset-password.ts');
+const TURN_OFF_2FA = join(SCRIPTS, 'turn-off-2fa.ts');
 const NEW_PASSWORD = 'a new password, with spaces ';
 
 let dir: string;
@@ -42,7 +56,40 @@ function run(program: string, args: string[], input: string | undefined, databas
 }
 
 const reset = (login: string, password: string, databasePath?: string) =>
-	run(process.execPath, [SCRIPT, login], `${password}\n`, databasePath);
+	run(process.execPath, [RESET_PASSWORD, login], `${password}\n`, databasePath);
+
+/** Runs the command in a new terminal and types each answer once it's asked for. */
+const TYPE_IN_TERMINAL = `
+import os, pty, sys
+node, script, *answers = sys.argv[1:]
+pid, terminal = pty.fork()
+if pid == 0:
+    os.execv(node, [node, script, 'ann'])
+shown = b''
+def read_until(text):
+    global shown
+    while text is None or text not in shown:
+        try:
+            chunk = os.read(terminal, 1024)
+        except OSError:
+            return
+        if not chunk:
+            return
+        shown += chunk
+for question, answer in zip([b'characters): ', b'again: '], answers):
+    read_until(question)
+    os.write(terminal, answer.encode() + b'\\r')
+read_until(None)
+sys.stdout.buffer.write(shown)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
+`;
+const resetInTerminal = (first: string, second: string, databasePath?: string) =>
+	run(
+		'python3',
+		['-c', TYPE_IN_TERMINAL, process.execPath, RESET_PASSWORD, first, second],
+		undefined,
+		databasePath
+	);
 
 const check = (device: Device, login: string, password: string) =>
 	checkPassword(db, device.event('/sign-in'), login, password);
@@ -113,7 +160,7 @@ test('a password given as an argument is refused', async () => {
 	await signInThenGuess();
 	const before = everyRow(db);
 
-	const { status, stderr } = run(process.execPath, [SCRIPT, 'ann', NEW_PASSWORD], '');
+	const { status, stderr } = run(process.execPath, [RESET_PASSWORD, 'ann', NEW_PASSWORD], '');
 
 	expect(status).toBe(1);
 	expect(stderr).toContain('Usage: node scripts/reset-password.ts <email or username>');
@@ -130,35 +177,33 @@ test("a database path that doesn't exist gives an error and creates nothing", ()
 	expect(existsSync(missing)).toBe(false);
 });
 
-describe('in a terminal', () => {
-	/** Runs the command in a new terminal and types each answer once it's asked for. */
-	const TYPE_IN_TERMINAL = `
-import os, pty, sys
-node, script, *answers = sys.argv[1:]
-pid, terminal = pty.fork()
-if pid == 0:
-    os.execv(node, [node, script, 'ann'])
-shown = b''
-def read_until(text):
-    global shown
-    while text is None or text not in shown:
-        try:
-            chunk = os.read(terminal, 1024)
-        except OSError:
-            return
-        if not chunk:
-            return
-        shown += chunk
-for question, answer in zip([b'characters): ', b'again: '], answers):
-    read_until(question)
-    os.write(terminal, answer.encode() + b'\\r')
-read_until(None)
-sys.stdout.buffer.write(shown)
-sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
-`;
-	const resetInTerminal = (first: string, second: string) =>
-		run('python3', ['-c', TYPE_IN_TERMINAL, process.execPath, SCRIPT, first, second], undefined);
+test('a missing DATABASE_PATH gives an error', () => {
+	const { status, stderr } = reset('ann', NEW_PASSWORD, '');
 
+	expect(status).toBe(1);
+	expect(stderr).toContain('DATABASE_PATH is not set.');
+});
+
+test('works on a database whose app was killed during a write', async () => {
+	await addAccount(db, 'Ann');
+	const killedPath = join(dir, 'killed.db');
+	const { $client } = db;
+	// With so small a cache, SQLite writes to the file before the transaction ends.
+	$client.pragma('cache_size = 1');
+	$client.exec('BEGIN; CREATE TABLE unfinished (text)');
+	const insert = $client.prepare('INSERT INTO unfinished VALUES (?)');
+	for (let i = 0; i < 2000; i++) insert.run('x'.repeat(500));
+	copyFileSync(path, killedPath);
+	copyFileSync(`${path}-journal`, `${killedPath}-journal`);
+	$client.exec('ROLLBACK');
+	expect(() =>
+		new Database(killedPath, { readonly: true }).prepare('SELECT * FROM users').all()
+	).toThrow('readonly');
+
+	expect(reset('ann', NEW_PASSWORD, killedPath)).toMatchObject({ status: 0, stderr: '' });
+});
+
+describe('in a terminal', () => {
 	test("asks twice and doesn't show what's typed", async () => {
 		await addAccount(db, 'Ann');
 
@@ -180,5 +225,138 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 		expect(status).toBe(1);
 		expect(stdout).toContain("Those don't match.");
 		expect(everyRow(db)).toEqual(before);
+	});
+});
+
+describe('on a database from an older version', () => {
+	let oldPath: string;
+	let backups: string;
+
+	beforeEach(() => {
+		oldPath = join(dir, 'old.db');
+		backups = join(dir, 'backups');
+	});
+
+	/** Makes a database that has had only the migrations from before the named one. */
+	function createOldDatabase(firstPendingMigration: string) {
+		const migrations = join(dir, 'migrations');
+		cpSync('drizzle', migrations, { recursive: true });
+		const journalPath = join(migrations, 'meta/_journal.json');
+		const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] };
+		const position = journal.entries.findIndex(({ tag }) => tag === firstPendingMigration);
+		expect(position).toBeGreaterThan(0);
+		const entries = journal.entries.slice(0, position);
+		writeFileSync(journalPath, JSON.stringify({ ...journal, entries }));
+		return openDatabase(oldPath, migrations).$client;
+	}
+
+	function createDatabaseWithoutWeightUnit() {
+		const client = createOldDatabase('0006_weight_unit');
+		client.exec(`INSERT INTO users (username, username_key, email, role, password_hash, created_at)
+			VALUES ('Ann', 'ann', 'ann@example.com', 'admin', 'made-up', 0)`);
+		client.close();
+	}
+
+	/** Every table and index as SQL, and the rows of every table. */
+	function contentsOf(databasePath: string) {
+		const client = new Database(databasePath, { readonly: true });
+		const schema = client
+			.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name')
+			.all() as {
+			type: string;
+			name: string;
+		}[];
+		const rows = schema
+			.filter(({ type }) => type === 'table')
+			.map(({ name }) => client.prepare(`SELECT * FROM "${name}"`).all());
+		client.close();
+		return { schema, rows };
+	}
+
+	/** Checks that a command is refused with the message, and doesn't touch the old database. */
+	function expectRefusal(runCommand: () => ReturnType<typeof run>, message: string) {
+		const before = readFileSync(oldPath);
+
+		const { status, stdout, stderr } = runCommand();
+
+		expect(status).toBe(1);
+		// A terminal shows both together.
+		expect(stdout + stderr).toContain(message);
+		expect(readFileSync(oldPath).equals(before)).toBe(true);
+		expect(existsSync(backups)).toBe(false);
+	}
+
+	const commands = [
+		['reset-password.ts', RESET_PASSWORD],
+		['turn-off-2fa.ts', TURN_OFF_2FA]
+	];
+	const runOnOldDatabase = (script: string, login: string) =>
+		run(process.execPath, [script, login], `${NEW_PASSWORD}\n`, oldPath);
+
+	test.each(commands)('%s refuses an unknown account and upgrades nothing', (_, script) => {
+		createDatabaseWithoutWeightUnit();
+
+		expectRefusal(
+			() => runOnOldDatabase(script, 'nobody'),
+			`There's no account with the email or username "nobody".`
+		);
+	});
+
+	test.each(commands)('%s finds no account from before there were any', (_, script) => {
+		createOldDatabase('0001_accounts').close();
+
+		expectRefusal(
+			() => runOnOldDatabase(script, 'ann'),
+			`There's no account with the email or username "ann".`
+		);
+	});
+
+	test.each([
+		['too short', 'too short\n', 'Use at least 15 characters.'],
+		['too long', `${'a'.repeat(1001)}\n`, 'Use at most 1000 characters.'],
+		['missing', '', 'No password was given.']
+	])('a password that is %s is refused and upgrades nothing', (_, input, message) => {
+		createDatabaseWithoutWeightUnit();
+
+		const resetWithInput = () => run(process.execPath, [RESET_PASSWORD, 'ann'], input, oldPath);
+
+		expectRefusal(resetWithInput, message);
+		expectRefusal(resetWithInput, "The password hasn't changed.");
+	});
+
+	test("two passwords that don't match in a terminal upgrade nothing", () => {
+		createDatabaseWithoutWeightUnit();
+
+		expectRefusal(
+			() => resetInTerminal(NEW_PASSWORD, `${NEW_PASSWORD}x`, oldPath),
+			"Those don't match. The password hasn't changed."
+		);
+	});
+
+	describe.each(['ANN', 'Ann@Example.com'])('given %s', (login) => {
+		test.each(commands)('%s backs up and upgrades the database', async (_, script) => {
+			createDatabaseWithoutWeightUnit();
+			const before = contentsOf(oldPath);
+
+			const { status, stdout, stderr } = runOnOldDatabase(script, login);
+
+			expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+			const isReset = script === RESET_PASSWORD;
+			expect(stdout).toContain(isReset ? 'Ann has a new password' : '2FA was already off for Ann.');
+
+			const saved = readdirSync(backups);
+			expect(saved).toEqual([expect.stringMatching(/^pre-upgrade-.*\.db$/)]);
+			expect(contentsOf(join(backups, saved[0]))).toEqual(before);
+			expect(contentsOf(oldPath).schema).toEqual(contentsOf(path).schema);
+
+			const upgraded = openDatabase(oldPath);
+			const passwordHash = findUser(upgraded, 'ann')?.passwordHash;
+			upgraded.$client.close();
+			if (isReset) {
+				expect(await verifyPassword(NEW_PASSWORD, passwordHash)).toBe(true);
+			} else {
+				expect(passwordHash).toBe('made-up');
+			}
+		});
 	});
 });

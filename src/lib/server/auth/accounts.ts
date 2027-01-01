@@ -18,15 +18,25 @@ export type AccountProblems = Partial<Record<'username' | 'email' | 'password', 
 /** The form of a username or email that's stored and looked up, so that case doesn't matter. */
 export const loginKey = (login: string) => login.trim().normalize('NFKC').toLowerCase();
 
-/** Finds an account by email or username. Only emails have an `@`. */
-export function findUser(db: Db, login: string): User | undefined {
+/** Matches an account by email or username. Only emails have an `@`. */
+function hasLogin(login: string) {
 	const key = loginKey(login);
-	return db
-		.select()
-		.from(users)
-		.where(eq(key.includes('@') ? users.email : users.usernameKey, key))
-		.get();
+	return eq(key.includes('@') ? users.email : users.usernameKey, key);
 }
+
+/** Finds an account by email or username. */
+export const findUser = (db: Db, login: string): User | undefined =>
+	db.select().from(users).where(hasLogin(login)).get();
+
+/**
+ * Finds an account as `findUser` does, in a database that may still need upgrading. It reads only
+ * columns that `users` has always had.
+ */
+export const findUserBeforeUpgrade = (
+	db: Db,
+	login: string
+): Pick<User, 'id' | 'username'> | undefined =>
+	db.select({ id: users.id, username: users.username }).from(users).where(hasLogin(login)).get();
 
 /** Every new password gets a new hash, even the same password again, so this shows if it was reset. */
 export const passwordHashOf = (db: Db, userId: number) =>

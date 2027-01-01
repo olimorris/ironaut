@@ -5,7 +5,7 @@
 import { removeTwoFactor } from '../src/lib/server/two-factor/store.ts';
 import { runOnAccount } from './account.ts';
 
-await runOnAccount('turn-off-2fa.ts', (db, user) => {
+await runOnAccount('turn-off-2fa.ts', () => (db, user) => {
 	const wasOn = removeTwoFactor(db, user.id);
 	console.log(
 		wasOn

@@ -197,13 +197,11 @@ describe('the weight unit', () => {
 
 	test('changes nothing else in the database', async () => {
 		const device = signedInDevice(db, ann);
-		const [installation, , ...others] = everyRow(db);
+		const before = everyRow(db);
 
 		await pickUnit(device, 'lb');
 
-		const [installationAfter, usersAfter, ...othersAfter] = everyRow(db);
-		expect(usersAfter).toEqual([{ ...ann, weightUnit: 'lb' }, ben]);
-		expect([installationAfter, ...othersAfter]).toEqual([installation, ...others]);
+		expect(everyRow(db)).toEqual({ ...before, users: [{ ...ann, weightUnit: 'lb' }, ben] });
 	});
 });
 

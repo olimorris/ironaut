@@ -677,6 +677,20 @@ export class Person {
 		}, WAIT);
 	}
 
+	/**
+	 * Waits until the phone has saved the workout's rest with this length, or with no rest if null.
+	 * The screen changes before the save ends, so a reload straight after a press could undo it.
+	 */
+	async hasSavedRest(lengthSeconds: number | null) {
+		await vi.waitFor(async () => {
+			const saved = await this.readDatabase('ironaut-private', 'private');
+			const workout = saved['workout-in-progress'] as
+				{ rest?: { lengthSeconds: number } } | undefined;
+			expect(workout).toBeDefined();
+			expect(workout!.rest?.lengthSeconds ?? null).toBe(lengthSeconds);
+		}, WAIT);
+	}
+
 	private async readSavedData() {
 		return (await this.readDatabase('ironaut-private', 'private'))['saved-data'];
 	}

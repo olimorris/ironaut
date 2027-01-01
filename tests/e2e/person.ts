@@ -1,10 +1,16 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import puppeteer, { type Browser, type ElementHandle, type Page } from 'puppeteer-core';
+import puppeteer, {
+	type Browser,
+	type CDPSession,
+	type ElementHandle,
+	type Page
+} from 'puppeteer-core';
 import { expect, vi } from 'vitest';
 import { findExercise } from '#lib/exercises/index.ts';
 import type { SessionWithSets } from '#lib/history/index.ts';
+import { DUO_POSITIONS, findProblems, type DuoPosition } from './duo.ts';
 import type { Server } from './server.ts';
 
 const CHROME_PATH = [
@@ -66,6 +72,9 @@ async function openPhone(profileFolder: string, downloadFolder: string) {
 
 /** Someone using Ironaut on a phone. They only do what the screens let them. */
 export class Person {
+	/** Set once the phone is an iPhone Duo, whose positions it controls. */
+	private duo?: { devtools: CDPSession; position: DuoPosition };
+
 	private constructor(
 		private browser: Browser,
 		private page: Page,
@@ -90,6 +99,114 @@ export class Person {
 		await person.tapButton('Create account');
 		await person.sees('Next workout');
 		return person;
+	}
+
+	/**
+	 * Makes the phone an iPhone Duo with Ironaut opened from its home screen icon, and closes it. Open a
+	 * page afterwards.
+	 */
+	async useDuo() {
+		await this.page.evaluateOnNewDocument(() =>
+			Object.defineProperty(navigator, 'standalone', { value: true })
+		);
+		this.duo = { devtools: await this.page.createCDPSession(), position: 'closed' };
+		await this.setDuoSize('closed');
+	}
+
+	/** Folds or turns the Duo, and waits for the page's layout to follow. */
+	async holdDuo(position: DuoPosition) {
+		await this.setDuoSize(position);
+		const { layout, side } = DUO_POSITIONS[position];
+		await this.waitForLayout(layout, side);
+	}
+
+	/** An on-screen keyboard takes the foot of the page, which leaves it this tall. */
+	async holdDuoWithKeyboard(position: DuoPosition, height: number) {
+		await this.setDuoSize(position, height);
+		await this.waitForLayout(DUO_POSITIONS[position].layout, DUO_POSITIONS[position].side);
+	}
+
+	private async setDuoSize(position: DuoPosition, height?: number) {
+		const size = DUO_POSITIONS[position];
+		this.duo!.position = position;
+		await this.duo!.devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: size.insets });
+		await this.page.setViewport({ ...PHONE, width: size.width, height: height ?? size.height });
+	}
+
+	private async waitForLayout(layout: string, side: string) {
+		await this.page.waitForFunction(
+			(layout, side) => {
+				const { dataset } = document.documentElement;
+				return (dataset.layout ?? '') === layout && (dataset.side ?? '') === side;
+			},
+			{ timeout: 5_000 },
+			layout,
+			side
+		);
+	}
+
+	/** What doesn't fit on the Duo as it's held now. */
+	async findLayoutProblems() {
+		// A panel that's sliding in isn't where it will be.
+		await this.page.waitForFunction(() =>
+			document.getAnimations().every((animation) => animation.playState !== 'running')
+		);
+		return this.page.evaluate(findProblems, DUO_POSITIONS[this.duo!.position]);
+	}
+
+	/** Taps a field and types over what's in it. */
+	async typeInto(selector: string, text: string) {
+		await this.tap(selector);
+		await this.page.keyboard.type(text);
+	}
+
+	/** Types on in the field with the focus. */
+	typeMore(text: string) {
+		return this.page.keyboard.type(text);
+	}
+
+	/** The field with the focus: what's in it, and whether all of it can be seen. */
+	readFocusedField() {
+		return this.page.evaluate(() => {
+			const field = document.activeElement as HTMLInputElement;
+			const { left, top, width, height, bottom } = field.getBoundingClientRect();
+			return {
+				name: field.name || field.getAttribute('inputmode'),
+				value: field.value,
+				isInView:
+					top >= 0 &&
+					bottom <= innerHeight &&
+					document.elementFromPoint(left + width / 2, top + height / 2) === field
+			};
+		});
+	}
+
+	/** Leaves a mark that a reload would wipe. */
+	markPage() {
+		return this.page.evaluate(() => void Object.assign(window, { isSamePage: true }));
+	}
+
+	isPageStillMarked() {
+		return this.page.evaluate(() => 'isSamePage' in window);
+	}
+
+	/** The connection drops, and the phone notices. */
+	async loseConnection(server: Server) {
+		server.connection.goDown();
+		await this.page.evaluate(() => void window.dispatchEvent(new Event('offline')));
+		await this.sees("There's no connection.");
+	}
+
+	/** Whether the message at the top of the page can be read, with nothing drawn over it. */
+	isUncovered(text: string) {
+		return this.page.$eval(`::-p-text(${text})`, (message) => {
+			const words = document.createRange();
+			words.selectNodeContents(message);
+			const { left, top, right, height } = words.getBoundingClientRect();
+			return [left + 1, (left + right) / 2, right - 1].every((across) =>
+				message.contains(document.elementFromPoint(across, top + height / 2))
+			);
+		});
 	}
 
 	async open(path: string) {
@@ -124,7 +241,7 @@ export class Person {
 	}
 
 	/** Scrolls to the first match and taps it once it's still. Fails if something covers it. */
-	private async tap(selector: string) {
+	async tap(selector: string) {
 		const target = await this.page.waitForSelector(selector, { visible: true });
 		// Puppeteer doesn't scroll to what's behind the bottom bar, because it's in the window.
 		await target!.evaluate((element) => element.scrollIntoView({ block: 'center' }));

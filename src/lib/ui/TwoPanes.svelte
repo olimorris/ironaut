@@ -2,7 +2,8 @@
 	Two parts of a page. On a folding phone open on its side they're side by side, meet at the fold and
 	scroll separately. In every other layout they're one column, `first` then `second`.
 
-	Side by side they cover the whole page, so everything on a page that uses this goes in one of them.
+	Side by side they fill the page under anything the frame puts above it, such as a message about the
+	connection, so everything on a page that uses this goes in one of them.
 	They're the same elements in every layout, so folding loses nothing typed.
 -->
 <script lang="ts">
@@ -26,11 +27,8 @@
 	}
 
 	:global(:root[data-layout='split']) .two-panes {
-		position: fixed;
-		top: var(--room-top);
-		right: var(--room-right);
-		bottom: 0;
-		left: var(--room-left);
+		flex: 1;
+		min-height: 0;
 		display: grid;
 		/* The first pane ends at the middle of the screen, not of the space beside the strip. */
 		grid-template-columns: calc(50vw - var(--room-left)) minmax(0, 1fr);
@@ -39,7 +37,8 @@
 	}
 
 	:global(:root[data-layout='split']) .pane {
-		padding: var(--space-3) var(--space-5) calc(var(--space-7) + var(--room-bottom));
+		padding: var(--space-3) var(--space-5)
+			calc(var(--space-7) + var(--room-bottom) + var(--room-message));
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scroll-padding: var(--space-3) 0 var(--room-bottom);

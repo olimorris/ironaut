@@ -124,6 +124,11 @@
 		place-items: center;
 	}
 
+	/* On a folding phone, what's under the message can be scrolled out from under it. */
+	:global(:root[data-layout]:has([role='status'] > .message)) {
+		--room-message: 7rem;
+	}
+
 	/* Over the right-hand pane, clear of the fold. */
 	:global(:root[data-layout='split']) .place {
 		left: calc(50vw + var(--space-3));

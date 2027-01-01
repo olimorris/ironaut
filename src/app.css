@@ -118,6 +118,12 @@
 	--room-bottom: var(--safe-bottom);
 	--room-left: var(--safe-left);
 
+	/*
+	 * Room under the page for the message at its foot, so that what's behind it can be scrolled clear.
+	 * Message.svelte sets it on a folding phone while one shows.
+	 */
+	--room-message: 0px;
+
 	/* The top of a folding phone's side strip, which the clock and camera take. */
 	--strip-top: 182px;
 }

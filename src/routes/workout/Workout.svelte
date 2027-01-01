@@ -29,8 +29,10 @@
 	<PageHeader title="No workout in progress" />
 	<Button size="large" href="/">Go to Today</Button>
 {:else if workout.isFinished || !workout.currentSet}
-	<PageHeader title="Workout finished" />
-	<UnsentSets count={workout.unsentSetCount} />
+	<div>
+		<PageHeader title="Workout finished" />
+		<UnsentSets count={workout.unsentSetCount} holdsPlace />
+	</div>
 	<Button size="large" href="/">Go to Today</Button>
 {:else}
 	{const currentSet = $derived(workout.currentSet)}
@@ -42,8 +44,11 @@
 				<PageHeader title={workout.exerciseName} />
 				<p>{workout.dayName} · Set {currentSet.setNumber} of {currentSet.exercise.sets}</p>
 			</div>
-			<WorkoutControls {workout} />
-			<UnsentSets count={workout.unsentSetCount} />
+			<!-- No gap between them, so the place kept for the line adds only its own height. -->
+			<div>
+				<WorkoutControls {workout} />
+				<UnsentSets count={workout.unsentSetCount} holdsPlace />
+			</div>
 		{/snippet}
 		{#snippet second()}
 			<!-- Drawn afresh only for a new exercise or equipment. Between sets, Done keeps the focus. -->

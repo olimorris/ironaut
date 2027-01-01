@@ -1,22 +1,35 @@
 <!-- The Workouts page without a connection, from what's on the device. -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onWorkoutStorageChange, type WorkoutStorage } from '#lib/workout/storage.ts';
+	import {
+		accountToShowOffline,
+		onWorkoutStorageChange,
+		WorkoutStorage
+	} from '#lib/workout/storage.ts';
 	import { savedTodayData, tryToStartWorkout } from '#lib/workout/today.ts';
 	import Workouts from '#lib/workout/Workouts.svelte';
 	import { openWorkouts, previewWorkout } from '#lib/workout/workouts.ts';
 	import { connection } from './connection.svelte.ts';
 
-	/** Only for a device that has downloaded something. */
-	let { storage }: { storage: WorkoutStorage } = $props();
+	interface Props {
+		/** Drawn if nothing on this device can be shown, such as after signing out. */
+		otherwise: Snippet;
+	}
 
-	let shown = $state.raw(untrack(readDevice));
+	let { otherwise }: Props = $props();
+
+	let device = $state.raw(readDevice());
 	let problem = $state<string | null>(null);
 
 	onMount(() => {
-		const stopListening = onWorkoutStorageChange(() => (shown = readDevice()));
+		const stopListening = onWorkoutStorageChange(() => {
+			const accountBefore = device?.storage.accountId;
+			device = readDevice();
+			// An open preview goes with the account it was for, without saying that it closed.
+			if (device?.storage.accountId !== accountBefore) holdPage(false);
+		});
 		return () => {
 			stopListening();
 			connection.keepPageOpen = false;
@@ -24,15 +37,25 @@
 	});
 
 	function readDevice() {
-		const saved = storage.readSavedData()!;
-		return { saved, view: openWorkouts(storage, savedTodayData(storage)!, new Date()) };
+		const account = accountToShowOffline();
+		if (account === null) return null;
+		const storage = new WorkoutStorage(account);
+		const saved = storage.readSavedData();
+		const todayData = savedTodayData(storage);
+		if (!saved || !todayData) return null;
+		return { storage, saved, view: openWorkouts(storage, todayData, new Date()) };
 	}
 
-	const preview = (dayKey: string) =>
-		previewWorkout(storage, shown.saved, shown.view.setupForNewWorkouts.setup, dayKey);
+	function preview(dayKey: string) {
+		if (!device) return [];
+		const { storage, saved, view } = device;
+		return previewWorkout(storage, saved, view.setupForNewWorkouts.setup, dayKey);
+	}
 
 	function start(dayKey: string) {
-		problem = tryToStartWorkout(storage, shown.view.setupForNewWorkouts, dayKey, new Date());
+		if (!device) return;
+		const { storage, view } = device;
+		problem = tryToStartWorkout(storage, view.setupForNewWorkouts, dayKey, new Date());
 		if (problem === null) goto(resolve('/workout'));
 	}
 
@@ -43,11 +66,17 @@
 	}
 </script>
 
-<Workouts
-	view={shown.view}
-	unit={shown.saved.weightUnit}
-	{preview}
-	{problem}
-	onstart={start}
-	onpreview={holdPage}
-/>
+{#if device}
+	{#key device.storage.accountId}
+		<Workouts
+			view={device.view}
+			unit={device.saved.weightUnit}
+			{preview}
+			{problem}
+			onstart={start}
+			onpreview={holdPage}
+		/>
+	{/key}
+{:else}
+	{@render otherwise()}
+{/if}

@@ -42,20 +42,10 @@
 	});
 	let isWorkoutOpen = $derived(workoutToOpen !== null && typeof workoutToOpen === 'object');
 
-	/** Where to show Workouts from. Null if nothing has been downloaded. */
-	let workoutsStorage = $derived.by(() => {
-		void timesLookedAgain;
-		if (path !== '/workouts') return null;
-		const account = accountToShowOffline();
-		if (account === null) return null;
-		const storage = new WorkoutStorage(account);
-		return storage.readSavedData() ? storage : null;
-	});
-
 	// The page can open before slow storage has been read.
 	onMount(() =>
 		onWorkoutStorageChange(() => {
-			if (!isWorkoutOpen && !workoutsStorage) timesLookedAgain++;
+			if (!isWorkoutOpen) timesLookedAgain++;
 		})
 	);
 </script>
@@ -81,8 +71,8 @@
 
 {#if path === '/'}
 	<OfflineToday />
-{:else if workoutsStorage}
-	<OfflineWorkouts storage={workoutsStorage} />
+{:else if path === '/workouts'}
+	<OfflineWorkouts otherwise={needsConnection} />
 {:else if path === '/history'}
 	<HistoryScreen>
 		<SavedHistoryList

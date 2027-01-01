@@ -4,6 +4,7 @@
 import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
+import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { WorkoutSet } from '#lib/history/index.ts';
@@ -36,7 +37,8 @@ import {
 	startWorkout,
 	type TodayData,
 	type TodayView,
-	toTodaySessions
+	toTodaySessions,
+	tryToStartWorkout
 } from '#lib/workout/today.ts';
 import { openWorkouts, previewWorkout, type WorkoutsView } from '#lib/workout/workouts.ts';
 import Workouts from '#lib/workout/Workouts.svelte';
@@ -1145,6 +1147,24 @@ const workoutsHtml = (view: WorkoutsView, isProposalWaiting = false) =>
 		context: new Map([[IS_PROPOSAL_WAITING, () => isProposalWaiting]])
 	}).body;
 
+/** An open preview of Legs. */
+const previewHtml = (props: Partial<ComponentProps<typeof WorkoutPreview>> = {}) =>
+	render(WorkoutPreview, {
+		props: {
+			open: true,
+			title: 'Legs',
+			lastDone: 'Not done yet',
+			exercises: [],
+			unit: 'kg',
+			shortRest: null,
+			isInProgress: false,
+			problem: null,
+			onstart: () => {},
+			onclose: () => {},
+			...props
+		}
+	}).body;
+
 const cardOf = (view: WorkoutsView, key: string) =>
 	view.workouts.find((workout) => workout.key === key)!;
 
@@ -1271,26 +1291,36 @@ describe('Workouts', () => {
 		storeSet(1);
 		const { view, preview } = await workoutsPage();
 
-		const html = render(WorkoutPreview, {
-			props: {
-				open: true,
-				title: 'Legs',
-				lastDone: 'Not done yet',
-				exercises: preview('legs'),
-				unit: 'kg',
-				shortRest: view.shortRest,
-				isInProgress: false,
-				problem: null,
-				onstart: () => {},
-				onclose: () => {}
-			}
-		}).body;
+		const html = previewHtml({ exercises: preview('legs'), shortRest: view.shortRest });
 
 		const advice = todayHtml(await today()).match(/You've had [^<]+/)![0];
 		expect(html).toContain(advice);
 		expect(html).toContain('Start Legs');
 		expect(html).toContain('3 sets of');
 		expect(html).toContain('Needs a starting weight');
+	});
+
+	test('the preview says why the device cannot save the workout, and can be tried again', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { view } = await workoutsPage();
+		vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+			throw new DOMException('Full', 'QuotaExceededError');
+		});
+		const { setupForNewWorkouts } = view;
+		const problem = tryToStartWorkout(storageOf(ann), setupForNewWorkouts, 'legs', new Date());
+
+		const html = previewHtml({ problem });
+
+		expect(html).toContain("This device can't save a workout.");
+		expect(html).toContain('Start Legs');
+	});
+
+	test('the preview offers to continue a workout in progress, not to start another', () => {
+		const html = previewHtml({ isInProgress: true });
+
+		expect(html).toContain('href="/workout"');
+		expect(html).toContain('Continue workout');
+		expect(html).not.toContain('Start Legs');
 	});
 
 	test.each([

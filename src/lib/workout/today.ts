@@ -3,6 +3,7 @@
 import { changeIdOf } from '#lib/offline/queue.ts';
 import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
 import type { WorkoutSession } from '#lib/history/index.ts';
+import { confirmedBeforeRead, type ReadFromServer } from './merge-history.ts';
 import { isWorkoutComplete } from './progress.ts';
 import { fullDaysBetween, localDate, nextDay } from './rotation.ts';
 import type {
@@ -13,14 +14,12 @@ import type {
 	WorkoutStorage
 } from './storage.ts';
 
-export interface TodayData {
+export interface TodayData extends ReadFromServer {
 	/** The person's setup as the server sent it, which might be broken. */
 	received: { revision: number; setup: unknown };
 	exercises: readonly { id: string; name: string }[];
 	/** Every session the server has. One with no sets left doesn't count as a workout. */
 	sessions: readonly (WorkoutSession & { hasSets: boolean })[];
-	/** See `WorkoutData`. */
-	changeIdsConfirmedBefore?: readonly string[];
 }
 
 export interface DayChoice {
@@ -229,21 +228,19 @@ function chooseSetup(
 /**
  * Finished workouts from the server and those still on the device, oldest first. The server can have
  * a session without its sets, so one on the device counts even then. `receiveTodayData` has already
- * removed those whose sets were all sent, which may since have been removed in History. One whose
- * sets were all undone doesn't count, even if the server hasn't been told.
+ * removed those that the downloaded copy takes into account too. One whose sets were all undone doesn't
+ * count, even if the server hasn't been told. Nor does one whose sets the server had all confirmed
+ * before its history was read, and which has none there: they've since been removed.
  */
-function pastSessions(
-	storage: WorkoutStorage,
-	{ sessions, changeIdsConfirmedBefore = [] }: TodayData
-): WorkoutSession[] {
+function pastSessions(storage: WorkoutStorage, { sessions, ...read }: TodayData): WorkoutSession[] {
 	const onDevice = storage.readSessions();
 	const undoneSessionIds = new Set(onDevice.filter(hasNoSetsLeft).map(({ session }) => session.id));
 	const onServer = sessions.filter(({ id, hasSets }) => hasSets && !undoneSessionIds.has(id));
 	const countedIds = new Set(onServer.map(({ id }) => id));
-	const isNewSinceDownload = (entry: DeviceSet) =>
-		!changeIdsConfirmedBefore.includes(changeIdOf(entry));
+	const isInServersHistory = confirmedBeforeRead(read);
+	const isNewSinceRead = (entry: DeviceSet) => !entry.isConfirmed || !isInServersHistory(entry);
 	const onlyOnDevice = onDevice
-		.filter(({ session, sets }) => sets.some(isNewSinceDownload) && !countedIds.has(session.id))
+		.filter(({ session, sets }) => sets.some(isNewSinceRead) && !countedIds.has(session.id))
 		.map(({ session }) => session);
 	return [...onServer, ...onlyOnDevice].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }

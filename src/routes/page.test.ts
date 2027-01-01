@@ -7,6 +7,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 const data = {
 	accountId: 1,
+	readAt: '2026-12-31T12:00:00.000Z',
 	hasWaitingProposal: false,
 	received: { revision: 1, setup: defaultSetup },
 	exercises: [],

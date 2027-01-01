@@ -8,6 +8,14 @@ export interface MergedSession extends SessionWithSets {
 	refusedSetIds: ReadonlySet<string>;
 }
 
+/** When the server's history here was read, so that it can be told whether it has what was sent since. */
+export interface ReadFromServer {
+	/** By the server's clock. Set when it's from the page's own data. */
+	readAt?: string;
+	/** Set when it's from what was downloaded earlier. See `WorkoutData`. */
+	changeIdsConfirmedBefore?: readonly string[];
+}
+
 /**
  * Whether the server's history was read after it confirmed this, so it says how things are now.
  * Undefined if that isn't known.
@@ -19,6 +27,19 @@ export const confirmedBeforeDownload =
 	(changeIds: readonly string[] | undefined): IsInServersHistory =>
 	(confirmed) =>
 		changeIds?.includes(changeIdOf(confirmed));
+
+/** For history from either the page's own data or a download. */
+export function confirmedBeforeRead({
+	readAt,
+	changeIdsConfirmedBefore
+}: ReadFromServer): IsInServersHistory {
+	if (readAt === undefined) return confirmedBeforeDownload(changeIdsConfirmedBefore);
+	return ({ confirmedAt }) => {
+		if (confirmedAt === undefined) return undefined;
+		// It's rounded down to a second.
+		return Date.parse(readAt) >= Date.parse(confirmedAt) + 1000;
+	};
+}
 
 /**
  * The server's history with what's on the device added, oldest first. A set in both counts once. It's

@@ -140,18 +140,26 @@ interface AccountWorkouts {
 	waitingSets: Map<string, UnsentSet>;
 }
 
-/** A change that's in memory, and is being saved. */
-interface PendingChange {
+/** Something to save for one account. */
+interface AccountSave {
 	account: string;
 	/** Whose device it was when the change was made. */
 	owner: Owner;
+	/** Whose device it was found to be later, if it wasn't this account's then. */
+	ownerFoundLater?: Owner;
+	save: (to: AccountSave) => Promise<SaveOutcome>;
+}
+
+/** A change that's in memory, and is being saved. */
+interface PendingChange extends AccountSave {
 	applyTo: (workouts: AccountWorkouts) => void;
-	save: (change: PendingChange) => Promise<SaveOutcome>;
+	/** Set if it's also in localStorage until it's saved. See `changeIdOf`. */
+	localChangeId?: string;
 }
 
 /**
- * `refused` means the device isn't this account's any more. `unknown` means it can't be told whose it
- * is, because the server can't be reached.
+ * `refused` means the device isn't this account's any more. `unknown` means it isn't known whose it is
+ * until the server says.
  */
 type SaveOutcome = 'saved' | 'refused' | 'unknown';
 
@@ -182,8 +190,19 @@ let owner = nobody;
 let workoutsByAccount = new Map<string, AccountWorkouts>();
 /** In the order they were made. */
 let pendingChanges: PendingChange[] = [];
-/** Reads and writes of IndexedDB run one at a time, in order. */
-let deviceWork: Promise<unknown> = Promise.resolve();
+
+/** Work that runs one at a time, in order. */
+interface WorkQueue {
+	/** Settles once everything added so far has finished. */
+	lastWork: Promise<unknown>;
+}
+
+const newQueue = (): WorkQueue => ({ lastWork: Promise.resolve() });
+
+/** Reads of IndexedDB, and changes to it. Nothing here waits for the server, or it would hold up everyone. */
+const deviceQueue = newQueue();
+/** Each account's changes, which can wait for the server. Each takes its turn in `deviceQueue` to be saved. */
+const accountQueues = new Map<string, WorkQueue>();
 let isDatabaseUsable = false;
 let isListening = false;
 
@@ -193,7 +212,7 @@ let isListening = false;
  */
 export async function loadWorkouts() {
 	pendingChanges = [];
-	await inOrder(readDevice);
+	await logFailure(addWork(deviceQueue, readDevice));
 	if (!isDatabaseUsable) return;
 	moveOutOfLocalStorage();
 	if (isListening) return;
@@ -207,11 +226,12 @@ export async function loadWorkouts() {
 
 /** Resolves once every change made so far is saved in IndexedDB, or has been refused. */
 export async function workoutsSaved() {
-	let seen;
+	const lastWorks = () => [deviceQueue, ...accountQueues.values()].map(({ lastWork }) => lastWork);
+	let seen: Promise<unknown>[];
 	do {
-		seen = deviceWork;
-		await seen;
-	} while (seen !== deviceWork);
+		seen = lastWorks();
+		await Promise.all(seen);
+	} while (lastWorks().some((lastWork, index) => lastWork !== seen[index]));
 }
 
 /**
@@ -279,15 +299,18 @@ export class WorkoutStorage {
 		{ savedData, workingSetup }: { savedData: SavedData; workingSetup: SetupRevision | null },
 		ownerBefore: Owner
 	) {
-		const saving = deviceWork.then(() =>
-			savePrivately({ account: this.#account, owner: ownerBefore }, (store) => {
-				store.put({ format: SAVED_DATA_FORMAT, data: savedData }, KEYS.savedData);
-				store.delete(OLD_WORKOUT_DATA_KEY);
-				if (workingSetup) putUnlessOlder(store, workingSetup);
-			})
-		);
-		await inOrder(() => saving);
-		if ((await saving) !== 'saved') return;
+		const download: AccountSave = {
+			account: this.#account,
+			owner: ownerBefore,
+			save: (to) =>
+				savePrivately(to, (store) => {
+					store.put({ format: SAVED_DATA_FORMAT, data: savedData }, KEYS.savedData);
+					store.delete(OLD_WORKOUT_DATA_KEY);
+					if (workingSetup) putUnlessOlder(store, workingSetup);
+				})
+		};
+		const outcome = await addWork(queueOf(this.#account), () => trySaving(download));
+		if (outcome !== 'saved') return;
 		announceDeviceChange(PAGE_ID);
 		await readDeviceAgain();
 	}
@@ -362,14 +385,14 @@ export class WorkoutStorage {
 				confirmedSets.set(id, confirmed);
 				waitingSets.delete(id);
 			},
-			save: async (change) => {
+			save: async (to) => {
 				// Kept in one place before it's removed from the other, in case the page closes between.
-				const outcome = await savePrivately(change, (store) =>
+				const outcome = await savePrivately(to, (store) =>
 					store.put(confirmed, KEYS.confirmedSet(id))
 				);
 				if (outcome === 'unknown') return outcome;
-				if (localChangeId(change.account, id) === sentChangeId) {
-					localStorage.removeItem(localSetKey(change.account, id));
+				if (localChangeId(to.account, id) === sentChangeId) {
+					localStorage.removeItem(localSetKey(to.account, id));
 				}
 				await removeSentSet(id, sentChangeId);
 				return outcome;
@@ -402,10 +425,12 @@ export class WorkoutStorage {
 		this.#changeWaiting(
 			id,
 			(waiting) => (waiting.refusal ? undefined : waiting),
-			() => discardRefused(id)
+			async () => {
+				await discardRefused(id);
+				// The set as the server last confirmed it, if it did, counts again.
+				void readDeviceAgain();
+			}
 		);
-		// The set as the server last confirmed it, if it did, counts again.
-		void readDeviceAgain();
 	}
 
 	/** Every session on the device, in any order. */
@@ -523,7 +548,7 @@ export class WorkoutStorage {
 		applyTo: (workouts: AccountWorkouts) => void,
 		write: (store: IDBObjectStore) => void
 	) {
-		const save = (change: PendingChange) => savePrivately(change, write);
+		const save = (to: AccountSave) => savePrivately(to, write);
 		makeChange({ account: this.#account, applyTo, save });
 	}
 }
@@ -556,29 +581,36 @@ function workoutsOf(account: string, all = workoutsByAccount): AccountWorkouts {
 /** A page's own objects can be Svelte's proxies, which IndexedDB can't keep. */
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-function inOrder(work: () => Promise<unknown>): Promise<void> {
-	const done = deviceWork.then(work).then(
-		() => {},
-		(error) => console.error("Couldn't use this device's storage for workouts", error)
-	);
-	deviceWork = done;
+/** Runs `work` after everything that's already in the queue, whether or not that failed. */
+function addWork<T>(queue: WorkQueue, work: () => Promise<T>): Promise<T> {
+	const done = queue.lastWork.then(work);
+	queue.lastWork = done.catch(() => {});
 	return done;
 }
+
+function queueOf(account: string): WorkQueue {
+	const queue = accountQueues.get(account) ?? newQueue();
+	accountQueues.set(account, queue);
+	return queue;
+}
+
+const logFailure = (work: Promise<unknown>): Promise<unknown> =>
+	work.catch((error) => console.error("Couldn't use this device's storage for workouts", error));
 
 /** Changes what's in memory now, and what's on the device as soon as it can. */
 function makeChange(made: Omit<PendingChange, 'owner'>) {
 	const change = { ...made, owner };
 	change.applyTo(workoutsOf(change.account));
 	pendingChanges.push(change);
-	void inOrder(() => settle(change));
+	void logFailure(addWork(queueOf(change.account), () => settle(change)));
 }
 
 async function settle(change: PendingChange) {
 	try {
-		let outcome = await change.save(change);
+		let outcome = await trySaving(change);
 		while (outcome === 'unknown') {
 			await new Promise((done) => setTimeout(done, ASK_AGAIN_AFTER_MS));
-			outcome = await change.save(change);
+			outcome = await trySaving(change);
 		}
 		if (outcome === 'saved') announceDeviceChange(PAGE_ID);
 		else void readDeviceAgain();
@@ -587,17 +619,24 @@ async function settle(change: PendingChange) {
 	}
 }
 
+/** Asks the server whose device it is if that's needed, without holding up other accounts meanwhile. */
+async function trySaving(to: AccountSave): Promise<SaveOutcome> {
+	const save = () => addWork(deviceQueue, () => to.save(to));
+	const outcome = await save();
+	if (outcome !== 'unknown') return outcome;
+
+	to.ownerFoundLater = await findOwner(to.account);
+	return to.ownerFoundLater ? save() : 'unknown';
+}
+
 /** Saves private data, if the device is still the account's. */
 async function savePrivately(
-	{ account, owner }: Pick<PendingChange, 'account' | 'owner'>,
+	{ account, owner, ownerFoundLater }: AccountSave,
 	write: (store: IDBObjectStore) => void
 ): Promise<SaveOutcome> {
-	let expected: Owner | undefined = owner;
-	if (owner.account !== account) {
-		expected = await findOwner(account);
-		if (!expected) return 'unknown';
-		if (expected.account !== account) return 'refused';
-	}
+	const expected = owner.account === account ? owner : ownerFoundLater;
+	if (!expected) return 'unknown';
+	if (expected.account !== account) return 'refused';
 	return (await writePrivateData(expected, write)) ? 'saved' : 'refused';
 }
 
@@ -644,6 +683,7 @@ function queueUnsentSet(made: UnsentSet) {
 	const { id, account } = made;
 	makeChange({
 		account,
+		localChangeId: changeIdOf(made),
 		applyTo: (workouts) => addUnsentSet(workouts, made),
 		save: async () => {
 			// It may have been changed, or sent by another tab, since this was asked for.
@@ -692,14 +732,19 @@ export const hasWaitingSets = () =>
 
 /** Someone else may have signed in, or another tab may have saved something. */
 async function readDeviceAgain() {
-	await inOrder(readDevice);
+	await logFailure(addWork(deviceQueue, readDevice));
 	tellListeners();
 }
 
 /** Replaces what's in memory with what's on the device, and any changes that aren't on it yet. */
 async function readDevice() {
 	const stored = await readPrivateData();
-	const unsentSets = [...(await readUnsentSets()), ...localUnsentSets()];
+	const queuedSets = await readUnsentSets();
+	// This page's own changes are added below. Adding a removal twice would bring back a set that was
+	// never sent, as one to remove from the server.
+	const pendingIds = new Set(pendingChanges.map(({ localChangeId }) => localChangeId));
+	const otherLocalSets = localUnsentSets().filter((unsent) => !pendingIds.has(changeIdOf(unsent)));
+	const unsentSets = [...queuedSets, ...otherLocalSets];
 	isDatabaseUsable = true;
 
 	owner = stored.owner;
@@ -805,8 +850,8 @@ function moveEarlierVersion(account: string) {
 				workouts.confirmedSets.set(confirmed.set.id, confirmed);
 			}
 		},
-		save: async (change) => {
-			const outcome = await savePrivately(change, (store) => {
+		save: async (to) => {
+			const outcome = await savePrivately(to, (store) => {
 				if (lastWorkingSetup) store.put(lastWorkingSetup, KEYS.lastWorkingSetup);
 				if (workout) store.put(workout, KEYS.workout);
 				for (const entry of sessions) store.put(entry, KEYS.session(entry.session.id));

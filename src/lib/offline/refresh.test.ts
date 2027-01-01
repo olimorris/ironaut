@@ -310,6 +310,30 @@ describe('sets logged on this device', () => {
 		expect(offlineWorkout().needsStartingWeight).toBe(true);
 	});
 
+	test.each([
+		['a second after they were confirmed', 1000, 0],
+		['less than a second after, so it may not have them yet', 999, 1]
+	])('and then removed elsewhere, in a Today read %s', async (_, laterMs, nextIndex) => {
+		const { rotation } = heavyDutyExampleSetup.programme;
+		const set = logOneSetOffline({ isSent: false });
+		const [{ session, sets }] = storage().readSessions();
+		addSession(db, ann.id, session);
+		addSet(db, ann.id, set);
+		storage().saveSession(session, { isConfirmed: true });
+		const confirmedAt = new Date().toISOString();
+		storage().confirmSent(sets[0], { set, isRemoved: false, confirmedAt });
+		const removal = { id: crypto.randomUUID(), editedAt: confirmedAt, isRemoved: true, set };
+		editSet(db, ann.id, removal);
+
+		vi.setSystemTime(Date.now() + laterMs);
+		const view = await onlineToday();
+		// It's still on the device, because the downloaded copy is from before.
+		expect(storage().readSessions()).toHaveLength(1);
+		expect(view.nextDay.key).toBe(rotation[nextIndex]);
+		if (nextIndex === 0) expect(view.shortRest).toBeNull();
+		else expect(view.shortRest).not.toBeNull();
+	});
+
 	test('are still there offline if Today loads and then the refresh fails', async () => {
 		const { rotation } = heavyDutyExampleSetup.programme;
 		logOneSetOffline({ isSent: true });

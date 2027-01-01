@@ -4,20 +4,12 @@ import type { SessionWithSets, WorkoutSession, WorkoutSet } from '#lib/history/i
 import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import type { WeightUnit } from '#lib/weight.ts';
 import {
-	confirmedBeforeDownload,
+	confirmedBeforeRead,
 	mergeHistory,
-	type IsInServersHistory,
-	type MergedSession
+	type MergedSession,
+	type ReadFromServer
 } from '#lib/workout/merge-history.ts';
 import type { DeviceSession, WorkoutStorage } from '#lib/workout/storage.ts';
-
-/** When the server's history here was read, so that it can be told whether it has what was sent since. */
-interface ReadFromServer {
-	/** By the server's clock. Set when it's from the page's own data. */
-	readAt?: string;
-	/** Set when it's from what was downloaded earlier. See `WorkoutData`. */
-	changeIdsConfirmedBefore?: readonly string[];
-}
 
 export interface HistoryListData extends ReadFromServer {
 	accountId: number;
@@ -74,7 +66,7 @@ export function listWorkouts(
 	const names = new Map(data.exercises.map(({ id, name }) => [id, name]));
 	const nameOf = (id: string) => names.get(id) ?? UNKNOWN_EXERCISE;
 	const dayNames = new Map(data.workouts.map(({ id, dayName }) => [id, dayName]));
-	const merged = mergeHistory(data.workouts, onDevice, readerOf(data)).filter(
+	const merged = mergeHistory(data.workouts, onDevice, confirmedBeforeRead(data)).filter(
 		({ sets }) => sets.length > 0
 	);
 	const doneIds = new Set([
@@ -121,7 +113,7 @@ export function openHistoryWorkout(
 
 	const fromServer = { ...session, sets: data.exercises.flatMap(({ sets }) => sets) };
 	const itsOwn = onDevice.filter((entry) => entry.session.id === session.id);
-	const [workout] = mergeHistory([fromServer], itsOwn, readerOf(data));
+	const [workout] = mergeHistory([fromServer], itsOwn, confirmedBeforeRead(data));
 	return {
 		exercises: groupByExercise(workout.sets, (id) => names.get(id) ?? UNKNOWN_EXERCISE),
 		setCount: workout.sets.length,
@@ -195,15 +187,6 @@ export function savedHistoryWorkout(
 	};
 	const { setCount } = openHistoryWorkout(data, onDevice ? [onDevice] : [], storage);
 	return setCount > 0 ? data : null;
-}
-
-function readerOf({ readAt, changeIdsConfirmedBefore }: ReadFromServer): IsInServersHistory {
-	if (readAt === undefined) return confirmedBeforeDownload(changeIdsConfirmedBefore);
-	return ({ confirmedAt }) => {
-		if (confirmedAt === undefined) return undefined;
-		// It's rounded down to a second.
-		return Date.parse(readAt) >= Date.parse(confirmedAt) + 1000;
-	};
 }
 
 /** From the setup on the device. If it doesn't have the day, its key is all there is. */

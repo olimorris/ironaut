@@ -177,7 +177,15 @@ test('Workouts opens offline as it was online, and starts a workout that is not 
 	await reopen('/workouts');
 	await see("There's no connection.");
 	expect(await heading()).toBe('Workouts');
-	expect(await readWorkouts()).toEqual(online);
+	// Editing needs a connection, so offline the previews lack its buttons and the page says why.
+	const EDITING_BUTTONS = '\nEdit\nRemove workout';
+	const [cards, ...previews] = online;
+	for (const preview of previews) expect(preview).toContain(EDITING_BUTTONS);
+	expect(await readWorkouts()).toEqual([
+		cards,
+		...previews.map((preview) => preview.replace(EDITING_BUTTONS, ''))
+	]);
+	expect(await text()).toContain('Editing your workouts needs a connection.');
 
 	// And from the navigation.
 	await press('nav a[href="/"]');

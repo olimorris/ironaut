@@ -31,6 +31,8 @@ If you leave a workout part way, **Continue workout** on Today takes you back. T
 1. Press a card to preview it. Each exercise has its number of sets, rep range, main muscles and next target, or **Needs a starting weight**
 2. Press the start button, such as **Start Legs**
 
+You can also [add, edit, reorder and remove workouts](changing-your-setup.md#edit-your-workouts) here.
+
 While a workout is in progress, you can still preview the others, but you can't start one. Press **Continue workout** instead.
 
 ## Reading targets

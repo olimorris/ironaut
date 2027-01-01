@@ -1,4 +1,17 @@
 <!-- The Workouts page: a card for each workout, and a preview of the one pressed. It only draws. -->
+<script lang="ts" module>
+	export interface WorkoutEditing {
+		/** The workouts in the setup that would be edited. */
+		workoutKeys: ReadonlySet<string>;
+		hasWaitingProposal: boolean;
+		isOffline: boolean;
+		/** Why a workout can't be removed, or null if it can. */
+		whyKept: (dayKey: string) => string | null;
+		/** Returns why the workout wasn't removed, or null once it has been. */
+		remove: (dayKey: string) => Promise<string | null>;
+	}
+</script>
+
 <script lang="ts">
 	import { getContext } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -21,9 +34,22 @@
 		onstart: (dayKey: string) => void;
 		/** Called when a preview opens or closes. */
 		onpreview?: (isOpen: boolean) => void;
+		/** Left out where nothing can be edited, such as without a connection. */
+		editing?: WorkoutEditing;
+		/** What to say when `editing` is left out. */
+		whyNotEditable?: string;
 	}
 
-	let { view, unit, preview, problem, onstart, onpreview }: Props = $props();
+	let {
+		view,
+		unit,
+		preview,
+		problem,
+		onstart,
+		onpreview,
+		editing,
+		whyNotEditable = 'Editing your workouts needs a connection.'
+	}: Props = $props();
 
 	/** How many exercise names a card has room for. */
 	const NAMES_SHOWN = 3;
@@ -93,8 +119,46 @@
 		{/each}
 	</ul>
 
+	{#if editing}
+		{#if editing.isOffline}
+			<p class="quiet">Editing your workouts needs a connection.</p>
+		{/if}
+		<div class="edits">
+			<!-- A link can't be disabled, so without a connection these are buttons. -->
+			<Button
+				variant="soft"
+				size="large"
+				href={editing.isOffline ? undefined : '/workouts/edit'}
+				query="?add"
+				disabled={editing.isOffline}
+			>
+				Add workout
+			</Button>
+			<Button
+				variant="outlined"
+				size="large"
+				href={editing.isOffline ? undefined : '/workouts/edit'}
+				query="?order"
+				disabled={editing.isOffline}
+			>
+				Change order
+			</Button>
+		</div>
+	{:else}
+		<p class="quiet">{whyNotEditable}</p>
+	{/if}
+
 	<WorkoutPreview
 		bind:open={isOpen}
+		edit={editing && opened && editing.workoutKeys.has(opened.key)
+			? {
+					query: `?workout=${encodeURIComponent(opened.key)}`,
+					isOffline: editing.isOffline,
+					hasWaitingProposal: editing.hasWaitingProposal,
+					whyKept: editing.whyKept(opened.key),
+					remove: () => editing.remove(opened.key)
+				}
+			: undefined}
 		title={opened?.name ?? ''}
 		lastDone={describeLastDone(opened?.lastDone ?? null)}
 		exercises={isOpen && opened ? preview(opened.key) : []}
@@ -120,6 +184,17 @@
 
 	h2 {
 		overflow-wrap: anywhere;
+	}
+
+	.quiet {
+		color: var(--color-quiet);
+		font-size: var(--text-second);
+	}
+
+	.edits {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
 	}
 
 	h2 + :global(a) {

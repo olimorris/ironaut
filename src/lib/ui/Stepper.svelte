@@ -14,9 +14,11 @@
 		step?: number;
 		/** The field's name, when it's part of a form that's sent. */
 		name?: string;
+		/** Only a whole number is valid. */
+		whole?: boolean;
 	}
 
-	let { label, value = $bindable(), unit, step = 1, name }: Props = $props();
+	let { label, value = $bindable(), unit, step = 1, name, whole = false }: Props = $props();
 
 	const uid = $props.id();
 
@@ -25,6 +27,7 @@
 	let typed = $state<string>();
 	/** Kept as it was typed, such as "80.", until something else changes the number. */
 	let text = $derived(typed !== undefined && read(typed) === value ? typed : editable(value));
+	let isInvalid = $derived(value === null || (whole && !Number.isInteger(value)));
 	/** What a press came to, because screen readers only say the button's name. */
 	let said = $state('');
 
@@ -50,10 +53,10 @@
 			id={uid}
 			{name}
 			type="text"
-			inputmode="decimal"
+			inputmode={whole ? 'numeric' : 'decimal'}
 			autocomplete="off"
 			size={Math.max(text.length, 1)}
-			aria-invalid={value === null ? 'true' : undefined}
+			aria-invalid={isInvalid ? 'true' : undefined}
 			value={text}
 			oninput={(event) => {
 				typed = event.currentTarget.value;

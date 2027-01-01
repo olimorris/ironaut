@@ -144,6 +144,55 @@ test('Workouts and its preview fit every position', async () => {
 	}
 });
 
+test('the workout editors fit every position, and folding keeps what is being edited', async () => {
+	await person.holdDuo('closed');
+	await person.open('/workouts');
+	await person.tap('main a::-p-text(Change order)');
+	await person.sees('Workouts come round');
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await person.findLayoutProblems(), `${position}, order`).toEqual([]);
+	}
+
+	await person.holdDuo('closed');
+	await person.tap('main a[aria-label="Back to Workouts"]');
+	await person.tap('ul.workouts li button');
+	await person.tap('dialog[open] a::-p-text(Edit)');
+	await person.sees('Edit workout');
+	await person.retype('Name', 'Heavy day');
+	// A number that's only half typed.
+	await person.retype('Sets of Barbell Squat', '1');
+	await person.markPage();
+
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await person.readFocusedField()).toMatchObject({ name: 'numeric', value: '1' });
+		expect(await person.readNamedField('Name'), position).toBe('Heavy day');
+	}
+	await person.typeMore('2');
+	expect(await person.readNamedField('Sets of Barbell Squat')).toBe('12');
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await person.findLayoutProblems(), `${position}, editor`).toEqual([]);
+	}
+
+	await person.holdDuo('closed');
+	await person.tapButton('Add exercise');
+	await person.typeInto('dialog[open] input[type="search"]', 'curl');
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await person.readFocusedField(), position).toMatchObject({ value: 'curl' });
+		expect(await person.findLayoutProblems(), `${position}, picker`).toEqual([]);
+	}
+	expect(await person.isPageStillMarked()).toBe(true);
+
+	// Leave nothing unsaved behind, or the next test couldn't open a page.
+	await person.holdDuo('closed');
+	await person.tapButton('Close');
+	await person.answerQuestions(false, () => person.goBack());
+	await person.sees('Next workout');
+});
+
 test('a message at the foot of the screen leaves every control in reach', async () => {
 	await person.holdDuo('closed');
 	await person.open('/exercises');

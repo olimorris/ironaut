@@ -1,4 +1,17 @@
 <!-- What a workout holds, with the button that starts it. -->
+<script lang="ts" module>
+	export interface PreviewEdit {
+		/** Added to `/workouts/edit` to open the editor. */
+		query: string;
+		isOffline: boolean;
+		hasWaitingProposal: boolean;
+		/** Why the workout can't be removed, or null if it can. */
+		whyKept: string | null;
+		/** Returns why the workout wasn't removed, or null once it has been. */
+		remove: () => Promise<string | null>;
+	}
+</script>
+
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -24,6 +37,8 @@
 		problem: string | null;
 		onstart: () => void;
 		onclose: () => void;
+		/** Left out where the workout can't be edited. */
+		edit?: PreviewEdit;
 	}
 
 	let {
@@ -36,8 +51,30 @@
 		isInProgress,
 		problem,
 		onstart,
-		onclose
+		onclose,
+		edit
 	}: Props = $props();
+
+	let isConfirming = $state(false);
+	let isRemoving = $state(false);
+	let removeProblem = $state<string | null>(null);
+
+	async function remove() {
+		if (!edit) return;
+		isRemoving = true;
+		removeProblem = await edit.remove();
+		isRemoving = false;
+		if (removeProblem === null) open = false;
+	}
+
+	function closed() {
+		isConfirming = false;
+		removeProblem = null;
+		onclose();
+	}
+
+	/** The button that was pressed has gone, so the focus moves to the safe choice. */
+	const takeFocus = (button: Element) => (button as HTMLElement).focus();
 
 	function describeSets({ sets, repRange: [min, max] }: ExercisePreview): string {
 		const reps = min === max ? `${min}` : `${min} to ${max}`;
@@ -55,7 +92,7 @@
 	];
 </script>
 
-<Panel bind:open {title} detail={lastDone} {onclose}>
+<Panel bind:open {title} detail={lastDone} onclose={closed}>
 	{#if shortRest}
 		<RestDayWarning {shortRest} />
 	{/if}
@@ -79,11 +116,73 @@
 		</div>
 		<Button size="large" onclick={onstart}>Start {title}</Button>
 	{/if}
+	{#if edit}
+		{#if edit.isOffline}
+			<p>Editing needs a connection.</p>
+		{/if}
+		{#if isConfirming}
+			<WarningBox title="Remove {title}?" role="alert">
+				Past workouts stay in History.
+				{#if edit.hasWaitingProposal}
+					The change that's waiting for you on Setup can't be accepted afterwards.
+				{/if}
+				{#if isInProgress}
+					The workout in progress on this device keeps the version it started with.
+				{/if}
+			</WarningBox>
+			<div role="alert">
+				{#if removeProblem}<WarningBox title={removeProblem} />{/if}
+			</div>
+			<Button
+				variant="delete"
+				size="large"
+				disabled={edit.isOffline || isRemoving}
+				onclick={remove}
+			>
+				Remove {title}
+			</Button>
+			<Button
+				variant="outlined"
+				size="large"
+				{@attach takeFocus}
+				onclick={() => (isConfirming = false)}
+			>
+				Keep it
+			</Button>
+		{:else}
+			<Button
+				variant="outlined"
+				size="large"
+				href={edit.isOffline ? undefined : '/workouts/edit'}
+				query={edit.query}
+				disabled={edit.isOffline}
+			>
+				Edit
+			</Button>
+			<Button
+				variant="delete"
+				size="large"
+				disabled={edit.isOffline || edit.whyKept !== null}
+				onclick={() => (isConfirming = true)}
+			>
+				Remove workout
+			</Button>
+			{#if edit.whyKept}
+				<p>{edit.whyKept}</p>
+			{/if}
+		{/if}
+	{/if}
 </Panel>
 
 <style>
 	/* Leaves no gap in the panel, and stays where screen readers can find it. */
 	[role='alert']:empty {
 		position: absolute;
+	}
+
+	p {
+		margin: 0;
+		color: var(--color-quiet);
+		font-size: var(--text-second);
 	}
 </style>

@@ -15,6 +15,7 @@ Open Ironaut once on each device while you're online and signed in, so that it c
 These need a connection:
 
 - **Exercises**, including adding your own
+- Adding, editing, reordering and removing workouts. If the connection drops while you're editing, what you've changed stays on screen, and you can save once it's back
 - **Setup**, including accepting, restoring, importing and exporting
 - **Settings**, including equipment and the weight unit
 - Signing in and signing out

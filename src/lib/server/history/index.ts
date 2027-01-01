@@ -1,5 +1,6 @@
-// The only code that reads and writes the history tables. Every function takes the person's ID and
-// touches only their history. Callers check what they pass in with `src/lib/history/`.
+// Only code in `src/lib/server/history/` reads or writes the history tables. Every exported function
+// here takes the person's ID and touches only their history. Callers check what they pass in, and
+// `src/lib/history/` has the checks for the API and the history screens.
 
 import { and, asc, between, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type {

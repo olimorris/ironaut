@@ -11,7 +11,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 checkout=$PWD
-# So that `docker compose exec` and `run` never wait for someone to type.
+# So that `docker compose exec` and `run` never wait for someone to type. In a terminal, `exec` then
+# needs the `-T` that the guide's commands don't have.
 exec </dev/null
 
 # What's in the shell could change what's being checked.
@@ -219,14 +220,17 @@ docker compose ps
 echo '--- Restore a backup, step 6: sign in and check the data is there'
 sign_in
 expect 'Setups and workouts on the new server' "$(rows_of setup_revisions $history_tables)" "$old_data"
-docker compose exec app rm -rf /data/before-restore
+docker compose exec -T app rm -rf /data/before-restore
 
 echo '--- Move to another server, step 10: delete the copy'
-docker compose exec app rm /backups/move.db
+docker compose exec -T app rm /backups/move.db
 
 echo '--- Stand in for an upgrade that changed the setup format'
 # An upgrade saves each person's setup as a new revision in the new format, and makes no backup.
 # `ironaut/999` will never be a real format, so this version of Ironaut can't read it.
+format=$(in_database '
+	const setup = db.prepare("select setup from setup_revisions where revision = 2").pluck().get();
+	console.log(JSON.parse(setup).schema);')
 in_database '
 	const latest = db.prepare("select * from setup_revisions order by revision desc limit 1").get();
 	const setup = { ...JSON.parse(latest.setup), schema: "ironaut/999" };
@@ -261,7 +265,7 @@ expect 'The current setup is the one from before the upgrade' "$(in_database '
 	const setupOf = db.prepare("select setup from setup_revisions where revision = ?").pluck();
 	console.log(setupOf.get(4) === setupOf.get(2));')" true
 current=$(request "$address/api/v1/setups/current")
-grep -q '"revision":4,.*"schema":"ironaut/1"' <<<"$current" ||
+grep -q '"revision":4,.*"schema":"'"$format"'"' <<<"$current" ||
 	fail "The app doesn't use the restored setup: $current"
 
 echo '--- The account still signs in, and every workout is there'

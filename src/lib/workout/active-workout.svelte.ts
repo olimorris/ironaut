@@ -12,14 +12,21 @@ import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import { parseNumber } from '#lib/ui/number.ts';
 import { fillMessage } from '#lib/voice/index.ts';
 import { workOutWarmupSets } from '#lib/warmups/index.ts';
-import { fieldNumber, formatKg, toKg, type WeightUnit } from '#lib/weight.ts';
+import { fieldNumber, type WeightUnit } from '#lib/weight.ts';
 import {
 	startingReps,
 	type PreviousSession,
 	type WorkoutChanges,
 	type WorkoutValues
 } from './components/index.ts';
-import { countSetsLeft, exercisesOf, findCurrentSet } from './progress.ts';
+import {
+	countSetsLeft,
+	dayNameOf,
+	exercisesOf,
+	findCurrentSet,
+	isWorkoutComplete
+} from './progress.ts';
+import { describeSetProblem, readTypedWeight, weightProblem } from './set-fields.ts';
 import type { EnteredSet, WorkoutInProgress, WorkoutStorage } from './storage.ts';
 import { equipmentFor, historyForTargets, targetFor } from './targets.ts';
 
@@ -200,8 +207,7 @@ export class ActiveWorkout {
 	}
 
 	get dayName(): string {
-		const { setup, session } = this.#workout;
-		return setup.programme.days[session.setupDay].name;
+		return dayNameOf(this.#workout);
 	}
 
 	get exerciseName(): string {
@@ -252,7 +258,7 @@ export class ActiveWorkout {
 		// Also false for NaN, which is what unreadable text comes to.
 		const isUsable = weightKg !== null && weightKg >= 0 && weightKg <= MAX_WEIGHT_KG;
 		if (!isUsable) {
-			this.problem = this.#weightProblem();
+			this.problem = weightProblem(this.#data.weightUnit);
 			return;
 		}
 		this.problem = null;
@@ -368,7 +374,7 @@ export class ActiveWorkout {
 			completedAt
 		});
 		if ('problem' in checked) {
-			this.problem = this.#describeProblem(checked.problem.field);
+			this.problem = describeSetProblem(checked.problem.field, this.#data.weightUnit);
 			return;
 		}
 
@@ -387,7 +393,7 @@ export class ActiveWorkout {
 	}
 
 	#endIfFinished() {
-		if (this.currentSet === null) this.#storage.endWorkout();
+		if (isWorkoutComplete(this.#workout, this.#savedSets)) this.#storage.endWorkout();
 	}
 
 	#readSavedSets() {
@@ -417,17 +423,9 @@ export class ActiveWorkout {
 		}
 	}
 
-	/**
-	 * The kg for a weight in the person's unit. A field shows a rounded number, so one that matches
-	 * the target or a weight on the equipment means exactly that weight (docs/adr/0018).
-	 */
 	#readWeight(weight: number | null): number | null {
-		if (weight === null) return null;
 		const knownKg = [this.#target?.weightKg ?? [], this.#equipment.weightsKg].flat();
-		return (
-			knownKg.find((weightKg) => this.#inUnit(weightKg) === weight) ??
-			toKg(weight, this.#data.weightUnit)
-		);
+		return readTypedWeight(weight, knownKg, this.#data.weightUnit);
 	}
 
 	#cueMessage(): string | null {
@@ -458,22 +456,4 @@ export class ActiveWorkout {
 
 	#inUnitOrNull = (weightKg: number | null | undefined) =>
 		weightKg == null ? null : this.#inUnit(weightKg);
-
-	#describeProblem(field: string): string {
-		switch (field) {
-			case 'weightKg':
-				return this.#weightProblem();
-			case 'fullReps':
-				return 'Enter your reps as a whole number, 0 or more.';
-			case 'partialReps':
-				return 'Enter your partials as a whole number, 0 or more.';
-			case 'restPauseReps':
-				return 'Enter your rest-pause reps as a whole number, 0 or more.';
-			default:
-				return "This set can't be saved. Reload the page, then try again.";
-		}
-	}
-
-	#weightProblem = () =>
-		`Enter a weight from 0 to ${formatKg(MAX_WEIGHT_KG, this.#data.weightUnit)}.`;
 }

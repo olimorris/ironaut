@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fullDaysBetween, nextDay } from './rotation.ts';
+import { fullDaysBetween, nextDay, UNPLANNED_WORKOUT_DAY } from './rotation.ts';
 
 describe('the next day', () => {
 	const rotation = ['push', 'pull', 'legs'];
@@ -27,6 +27,29 @@ describe('the next day', () => {
 
 		expect(nextDay(programme, ['b', 'a'])).toBe('a');
 		expect(nextDay(programme, ['b', 'a', 'a'])).toBe('b');
+	});
+
+	test.each([
+		{ rotation, done: [] },
+		{ rotation, done: ['push', 'pull'] },
+		{ rotation: ['a', 'b', 'a', 'c'], done: ['a', 'b', 'a'] },
+		{ rotation: ['a', 'b', 'a', 'c'], done: ['a', 'b', 'a', 'c', 'a'] }
+	])('after $done is the same with unplanned workouts among them', ({ rotation, done }) => {
+		const withUnplanned = [
+			UNPLANNED_WORKOUT_DAY,
+			...done.flatMap((day) => [day, UNPLANNED_WORKOUT_DAY, UNPLANNED_WORKOUT_DAY])
+		];
+
+		expect(nextDay({ rotation }, withUnplanned)).toBe(nextDay({ rotation }, done));
+	});
+
+	test('counts a day in the setup that has the key of an unplanned workout', () => {
+		const day = { name: 'Mine', exercises: [] };
+		const done = ['push', UNPLANNED_WORKOUT_DAY];
+
+		expect(nextDay({ rotation: ['push', UNPLANNED_WORKOUT_DAY, 'legs'] }, done)).toBe('legs');
+		// As after any day that's in the setup but not in the rotation.
+		expect(nextDay({ rotation, days: { [UNPLANNED_WORKOUT_DAY]: day } }, done)).toBe('push');
 	});
 });
 

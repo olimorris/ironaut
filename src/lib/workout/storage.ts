@@ -37,7 +37,7 @@ import {
 	type Owner
 } from '#lib/offline/store.ts';
 import type { WorkoutSession, WorkoutSet } from '#lib/history/index.ts';
-import type { Setup } from '#lib/setup/index.ts';
+import type { ExerciseInDay, Setup } from '#lib/setup/index.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
 import type { TimerKind } from './components/index.ts';
 
@@ -56,16 +56,54 @@ export interface SavedData extends WorkoutData {
 	brokenSetupRevision: number | null;
 }
 
-/** What's entered for a set that isn't saved yet. A null is a field that's blank or unreadable. */
-export interface EnteredSet {
-	/** The exercise's place in the workout, from 1. */
-	position: number;
-	/** Which of the exercise's sets it is, from 1. */
-	setNumber: number;
+/** The fields of a set that people fill in. A null is a field that's blank or unreadable. */
+export interface SetValues {
 	weightKg: number | null;
 	fullReps: number | null;
 	partialReps: number | null;
 	restPauseReps: number | null;
+}
+
+/** What's entered for a set that isn't saved yet. */
+export interface EnteredSet extends SetValues {
+	/** The exercise's place in the workout, from 1. */
+	position: number;
+	/** Which of the exercise's sets it is, from 1. */
+	setNumber: number;
+}
+
+export type SetType = 'warmup' | 'working' | 'toFailure';
+
+/** One set of a workout that can be done in any order. Whether it's done comes from the saved sets. */
+export interface PlannedSet {
+	/** The ID that its saved set has once it's done, so the two can't lose each other. */
+	id: string;
+	/** Once it's done, the saved set says what type it is. */
+	type: SetType;
+	/** Which step of the setup's warm-up it is, from 0. Its weight and reps come from that. */
+	warmupStep?: number;
+	/** Only the fields that were filled in. The others follow the target. */
+	entered?: Partial<SetValues>;
+	/** Set if it was done and then undone. The server may have its ID, and ignores a new set with it. */
+	undoneAt?: string;
+	/** The equipment that an undone set was done on, in case another has been picked since. */
+	equipmentId?: string;
+}
+
+/**
+ * One exercise of a workout that can be done in any order. Its place and exercise together are unique
+ * in the workout. After a swap, the sets already done stay in an exercise of their own, in the same place.
+ */
+export interface PlannedExercise {
+	/** Its planned place in the workout, from 1. It never changes, because the rules compare places. */
+	position: number;
+	/** The exercise ID. */
+	exercise: string;
+	/** The entry that its rep range, rules and warm-up come from. After a swap, it's the replaced one's. */
+	programmed: ExerciseInDay;
+	/** What the person picked, if they did. */
+	equipmentId?: string;
+	sets: PlannedSet[];
 }
 
 export interface WorkoutInProgress {
@@ -84,6 +122,13 @@ export interface WorkoutInProgress {
 	swappedInExerciseIds: Record<number, string>;
 	/** The equipment the person picked for an exercise, by exercise ID. */
 	pickedEquipmentIds: Record<string, string>;
+	/**
+	 * Only in a workout whose sets can be done in any order, which `OpenWorkout` reads and changes. It
+	 * doesn't use the starting weights, entered set, swaps or picked equipment above.
+	 */
+	exercises?: readonly PlannedExercise[];
+	/** The last place that's been given to one of `exercises`, even if that one was removed. */
+	highestPositionUsed?: number;
 }
 
 export interface DeviceSet {

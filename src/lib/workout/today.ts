@@ -4,8 +4,9 @@ import { changeIdOf } from '#lib/offline/queue.ts';
 import { defaultSetup, validateSetup } from '#lib/setup/index.ts';
 import type { SessionWithSets, WorkoutSession } from '#lib/history/index.ts';
 import { confirmedBeforeRead, type ReadFromServer } from './merge-history.ts';
-import { isWorkoutComplete } from './progress.ts';
-import { fullDaysBetween, localDate, nextDay } from './rotation.ts';
+import { planDay } from './planned-exercises.ts';
+import { dayNameOf, isWorkoutComplete } from './progress.ts';
+import { fullDaysBetween, localDate, nextDay, UNPLANNED_WORKOUT_DAY } from './rotation.ts';
 import type {
 	DeviceSession,
 	DeviceSet,
@@ -96,7 +97,7 @@ export function openToday(storage: WorkoutStorage, data: TodayData, now: Date): 
 	}));
 
 	return {
-		dayInProgress: workout ? workout.setup.programme.days[workout.session.setupDay].name : null,
+		dayInProgress: workout ? dayNameOf(workout) : null,
 		setupForNewWorkouts: setupInUse,
 		isReceivedSetupBroken,
 		nextDay: choices.find(({ key }) => key === next)!,
@@ -109,9 +110,44 @@ export function openToday(storage: WorkoutStorage, data: TodayData, now: Date): 
 /** Starts a workout, unless one is already in progress. Throws if the device can't save it. */
 export function startWorkout(
 	storage: WorkoutStorage,
-	{ setup, revision }: SetupRevision,
+	setupRevision: SetupRevision,
 	setupDay: string,
 	now: Date
+) {
+	saveNewWorkout(storage, setupRevision, setupDay, now);
+}
+
+/**
+ * Starts a day whose sets can be done in any order, for `OpenWorkout`. Like `startWorkout`, it does
+ * nothing if a workout is already in progress, and throws if the device can't save it.
+ */
+export function startOpenWorkout(
+	storage: WorkoutStorage,
+	setupRevision: SetupRevision,
+	setupDay: string,
+	now: Date
+) {
+	const exercises = planDay(setupRevision.setup, setupDay);
+	const plan = { exercises, highestPositionUsed: exercises.length };
+	saveNewWorkout(storage, setupRevision, setupDay, now, plan);
+}
+
+/** As `startOpenWorkout`, but with no exercises. The person adds them as they go. */
+export function startUnplannedWorkout(
+	storage: WorkoutStorage,
+	setupRevision: SetupRevision,
+	now: Date
+) {
+	const plan = { exercises: [], highestPositionUsed: 0 };
+	saveNewWorkout(storage, setupRevision, UNPLANNED_WORKOUT_DAY, now, plan);
+}
+
+function saveNewWorkout(
+	storage: WorkoutStorage,
+	{ setup, revision }: SetupRevision,
+	setupDay: string,
+	now: Date,
+	plan: Pick<WorkoutInProgress, 'exercises' | 'highestPositionUsed'> = {}
 ) {
 	// It may have been started in another tab since Today was drawn.
 	if (readUnfinishedWorkout(storage)) return;
@@ -132,7 +168,8 @@ export function startWorkout(
 		enteredSet: null,
 		timerStartPressedAt: {},
 		swappedInExerciseIds: {},
-		pickedEquipmentIds: {}
+		pickedEquipmentIds: {},
+		...plan
 	});
 }
 

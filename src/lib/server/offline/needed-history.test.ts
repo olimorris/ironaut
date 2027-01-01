@@ -3,7 +3,7 @@ import { toPastSessions, type SessionWithSets, type WorkoutSet } from '#lib/hist
 import { nextTarget } from '#lib/rules/index.ts';
 import type { ProgressionRule } from '#lib/setup/index.ts';
 import { pickEquipment } from '#lib/workout/equipment.ts';
-import { nextDay } from '#lib/workout/rotation.ts';
+import { nextDay, UNPLANNED_WORKOUT_DAY } from '#lib/workout/rotation.ts';
 import { neededHistory } from './needed-history.ts';
 
 const EXERCISES = ['bench', 'row', 'squat', 'rare'];
@@ -145,6 +145,19 @@ describe('what is kept', () => {
 	test('a rotation longer than usual is covered', () => {
 		const history = Array.from({ length: 300 }, (_, index) => changing(index));
 		expect(neededHistory(history, 50)).toHaveLength(50);
+	});
+
+	test('the next day is the same after many unplanned workouts', () => {
+		const rotation = ['push', 'pull', 'push', 'legs'];
+		const days = ['legs', 'push', 'pull', 'push', ...Array(60).fill(UNPLANNED_WORKOUT_DAY)];
+		const history = days.map((day, index) => session(index, [{ weightKg: 40 + (index % 2) }], day));
+		const daysDone = (from: readonly SessionWithSets[]) => from.map(({ setupDay }) => setupDay);
+
+		const needed = neededHistory(history, rotation.length);
+
+		expect(needed.length).toBeLessThan(history.length);
+		expect(nextDay({ rotation }, daysDone(history))).toBe('legs');
+		expect(nextDay({ rotation }, daysDone(needed))).toBe('legs');
 	});
 
 	test('sessions without sets are left out', () => {

@@ -149,7 +149,7 @@ A **session** is:
 }
 ```
 
-`date` is the day where the person was. `setupDay` is a day's key in their setup.
+`date` is the day where the person was. `setupDay` is a day's key in their setup. Two kinds of workout have a name there instead, which needn't match a day: an imported one has the name it was imported with, and one started with no exercises has `Unplanned workout`.
 
 A **set** is:
 

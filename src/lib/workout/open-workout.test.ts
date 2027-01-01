@@ -1,0 +1,1170 @@
+// Does workouts whose sets can be done in any order, with the real pages' data, routes and database.
+// Only the browser's storage and the connection are stand-ins.
+
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { weightsOf } from '#lib/equipment/index.ts';
+import type { WorkoutSet } from '#lib/history/index.ts';
+import { ACCOUNT_HEADER } from '#lib/offline/format.ts';
+import type { User } from '#lib/server/auth/accounts.ts';
+import { addAccount } from '#lib/server/auth/testing.ts';
+import type { Db } from '#lib/server/db/index.ts';
+import { setupRevisions } from '#lib/server/db/schema.ts';
+import { createTestDb } from '#lib/server/db/testing.ts';
+import { listEquipment, removeEquipment } from '#lib/server/equipment/index.ts';
+import { addSession, addSet, readHistory } from '#lib/server/history/index.ts';
+import { readOfflineDownload } from '#lib/server/offline/index.ts';
+import { setWeightUnit } from '#lib/server/weight/unit.ts';
+import { defaultSetup, heavyDutyExampleSetup, type Setup } from '#lib/setup/index.ts';
+import { workOutWarmupSets } from '#lib/warmups/index.ts';
+import { load as loadToday } from '../../routes/+page.server.ts';
+import { POST as postSession } from '../../routes/api/v1/sessions/+server.ts';
+import { POST as postSet } from '../../routes/api/v1/sets/+server.ts';
+import { POST as postSetEdit } from '../../routes/api/v1/sets/edits/+server.ts';
+import {
+	groupByExercise,
+	listWorkouts,
+	savedHistoryList,
+	savedHistoryWorkout
+} from '../../routes/history/history-view.ts';
+import { dayNameReader } from '../../routes/history/names.server.ts';
+import { load as loadWorkout } from '../../routes/workout/+page.server.ts';
+import { GET as getAccount } from '../../routes/workout/account/+server.ts';
+import { ActiveWorkout, type WorkoutData } from './active-workout.svelte.ts';
+import { OpenWorkout } from './open-workout.svelte.ts';
+import { UNPLANNED_WORKOUT_DAY } from './rotation.ts';
+import { sendWaitingSets } from './send.ts';
+import {
+	loadWorkouts,
+	ownerInMemory,
+	onWorkoutStorageChange,
+	workoutsSaved,
+	WorkoutStorage,
+	type WorkoutInProgress
+} from './storage.ts';
+import {
+	openToday,
+	receiveTodayData,
+	savedTodayData,
+	startOpenWorkout,
+	startUnplannedWorkout,
+	startWorkout,
+	toTodaySessions,
+	type TodayData
+} from './today.ts';
+import { openWorkouts } from './workouts.ts';
+
+const BENCH = 'barbell-bench-press';
+const MACHINE_PRESS = 'machine-chest-press';
+const EVERY_DATE = { from: '0000-01-01', to: '9999-12-31' };
+const MINUTE_MS = 60_000;
+
+let db: Db;
+let ann: User;
+/** What the device's localStorage holds. */
+let localEntries: Map<string, string>;
+/** Runs before the server gets a request. It can hold it up, or throw as a lost connection does. */
+let beforeRequest: (path: string) => unknown;
+let sentPaths: string[];
+let sending: Promise<void>;
+let stopListening: () => void;
+
+vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
+	...(await original()),
+	getDb: () => db
+}));
+
+beforeEach(async () => {
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 31, 12) });
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	db = createTestDb();
+	ann = await addAccount(db, 'Ann');
+	localEntries = new Map();
+	sentPaths = [];
+	beforeRequest = () => {};
+	sending = Promise.resolve();
+	stopListening = () => {};
+	vi.stubGlobal('localStorage', {
+		getItem: (key: string) => localEntries.get(key) ?? null,
+		setItem: (key: string, value: string) => void localEntries.set(key, value),
+		removeItem: (key: string) => void localEntries.delete(key),
+		key: (index: number) => [...localEntries.keys()][index] ?? null,
+		get length() {
+			return localEntries.size;
+		}
+	});
+	vi.stubGlobal('addEventListener', vi.fn());
+	vi.stubGlobal('removeEventListener', vi.fn());
+	vi.stubGlobal('indexedDB', new IDBFactory());
+	vi.stubGlobal('fetch', async () => {
+		return new Response('ok', { headers: { [ACCOUNT_HEADER]: String(ann.id) } });
+	});
+	await loadWorkouts();
+	return async () => {
+		stopListening();
+		await sending;
+		await workoutsSaved();
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	};
+});
+
+const routes: Record<string, (event: never) => unknown> = {
+	'/workout/account': getAccount,
+	'/api/v1/sessions': postSession,
+	'/api/v1/sets': postSet,
+	'/api/v1/sets/edits': postSetEdit
+};
+
+const connection = (async (path: string, init: RequestInit = {}) => {
+	await beforeRequest(path);
+	sentPaths.push(path);
+	const request = new Request(`http://localhost${path}`, init);
+	const reply = (await routes[path]({ locals: { user: ann }, request } as never)) as Response;
+	reply.headers.set(ACCOUNT_HEADER, String(ann.id));
+	return reply;
+}) as typeof fetch;
+
+function loseConnection() {
+	beforeRequest = () => {
+		throw new TypeError('Failed to fetch');
+	};
+}
+
+const reconnect = () => (beforeRequest = () => {});
+
+const storage = () => new WorkoutStorage(ann.id);
+
+const pageData = async <T>(load: (event: never) => unknown) =>
+	structuredClone(await load({ locals: { user: ann } } as never)) as T;
+
+async function reopenApp() {
+	await workoutsSaved();
+	await loadWorkouts();
+}
+
+async function today() {
+	await reopenApp();
+	const data = await pageData<TodayData>(loadToday);
+	receiveTodayData(storage(), data);
+	return openToday(storage(), data, new Date());
+}
+
+/** Opens the workout as a page does, which is also what a reload does. */
+async function openWorkout(given?: WorkoutData): Promise<OpenWorkout> {
+	await reopenApp();
+	return openWithoutReload(given ?? (await pageData<WorkoutData>(loadWorkout)));
+}
+
+function openWithoutReload(data: WorkoutData): OpenWorkout {
+	stopListening();
+	const workout = new OpenWorkout(storage(), storage().readWorkout()!, data, () => {
+		sending = sendWaitingSets(storage(), connection);
+	});
+	stopListening = onWorkoutStorageChange(() => workout.refresh());
+	return workout;
+}
+
+async function startDay(day = 'push', setup = defaultSetup) {
+	startOpenWorkout(storage(), { setup, revision: 2 }, day, new Date());
+	return openWorkout();
+}
+
+async function startUnplanned(setup = defaultSetup) {
+	startUnplannedWorkout(storage(), { setup, revision: 2 }, new Date());
+	return openWorkout();
+}
+
+/** Marks a set done a minute after the last change, without waiting for it to be sent. */
+function markDone(workout: OpenWorkout, setId: string) {
+	vi.setSystemTime(Date.now() + MINUTE_MS);
+	workout.markDone(setId);
+}
+
+function undo(workout: OpenWorkout, setId: string) {
+	vi.setSystemTime(Date.now() + MINUTE_MS);
+	workout.undo(setId);
+}
+
+const exerciseAt = (workout: OpenWorkout, position: number) =>
+	workout.exercises.find((exercise) => exercise.position === position)!;
+const setsAt = (workout: OpenWorkout, position: number) => exerciseAt(workout, position).sets;
+const warmupsAt = (workout: OpenWorkout, position: number) =>
+	setsAt(workout, position).filter(({ type }) => type === 'warmup');
+const workingAt = (workout: OpenWorkout, position: number) =>
+	setsAt(workout, position).filter(({ type }) => type !== 'warmup');
+const setWithId = (workout: OpenWorkout, id: string) =>
+	workout.exercises.flatMap(({ sets }) => sets).find((set) => set.id === id)!;
+
+const history = () => readHistory(db, ann.id, EVERY_DATE);
+const storedSets = () => history().flatMap(({ sets }) => sets);
+const annsEquipment = (type: string) =>
+	listEquipment(db, ann.id).find((piece) => piece.type === type)!;
+
+const uuid = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+
+/** Puts a past workout on the server, with these sets of the bench press. */
+function storeWorkout(
+	number: number,
+	date: string,
+	sets: Partial<WorkoutSet>[] = [{}],
+	setupDay = 'push'
+) {
+	const startedAt = `${date}T10:00:00.000Z`;
+	addSession(db, ann.id, { id: uuid(number), date, startedAt, setupDay });
+	for (const [index, change] of sets.entries()) {
+		addSet(db, ann.id, {
+			id: uuid(number * 1000 + index),
+			sessionId: uuid(number),
+			exercise: BENCH,
+			equipment: annsEquipment('barbell').id,
+			position: 1,
+			weightKg: 60,
+			fullReps: 8,
+			partialReps: 0,
+			restPauseReps: 0,
+			isWarmup: false,
+			reachedFailure: false,
+			setupRevision: 1,
+			completedAt: startedAt,
+			...change
+		});
+	}
+}
+
+/** Downloads what workouts need without a connection, as a refresh does. */
+async function download() {
+	// The server says whose device it is before anything private can be saved.
+	storage().saveLastWorkingSetup({ revision: 1, setup: defaultSetup });
+	await workoutsSaved();
+	const { currentSetup, ...data } = structuredClone(readOfflineDownload(db, ann.id));
+	await loadWorkouts();
+	await storage().saveDownload(
+		{
+			savedData: {
+				...data,
+				changeIdsConfirmedBefore: storage().readConfirmedChangeIds(),
+				brokenSetupRevision: null
+			},
+			workingSetup: currentSetup as { revision: number; setup: Setup }
+		},
+		ownerInMemory()
+	);
+	expect(storage().readSavedData()).toBeDefined();
+}
+
+function useSetup(setup: Setup, revision = 2) {
+	db.insert(setupRevisions).values({ userId: ann.id, revision, setup }).run();
+}
+
+describe('a workout that is done in order', () => {
+	test('opens at the right set, and ends after its last one', async () => {
+		startWorkout(storage(), { setup: defaultSetup, revision: 1 }, 'push', new Date());
+		expect(storage().readWorkout()).not.toHaveProperty('exercises');
+		const { exercises } = defaultSetup.programme.days.push;
+		const setCount = exercises.reduce((sum, { sets }) => sum + sets, 0);
+		const data = await pageData<WorkoutData>(loadWorkout);
+
+		for (let done = 0; done < setCount; done++) {
+			await reopenApp();
+			const workout = new ActiveWorkout(storage(), storage().readWorkout()!, data, () => {});
+			expect(workout.loggedSetCount).toBe(done);
+			expect(workout.currentSet).toMatchObject({
+				position: Math.floor(done / 3) + 1,
+				setNumber: (done % 3) + 1
+			});
+			if (workout.needsStartingWeight) {
+				workout.typedStartingWeight = '40';
+				workout.giveStartingWeight();
+			}
+			vi.setSystemTime(Date.now() + MINUTE_MS);
+			workout.changes.onDone();
+			expect(workout.isFinished).toBe(done === setCount - 1);
+		}
+
+		expect(storage().readWorkout()).toBeUndefined();
+	});
+});
+
+describe('the exercises and sets', () => {
+	test('are all there at once, with warm-ups before working sets', async () => {
+		const workout = await startDay();
+
+		const programmed = defaultSetup.programme.days.push.exercises;
+		expect(workout.exercises.map(({ exerciseId }) => exerciseId)).toEqual(
+			programmed.map(({ exercise }) => exercise)
+		);
+		expect(workout.exercises.map(({ position }) => position)).toEqual([1, 2, 3, 4, 5]);
+		for (const [index, { warmup, sets }] of programmed.entries()) {
+			const warmupCount = warmup ? defaultSetup.warmups[warmup].length : 0;
+			expect(workout.exercises[index].sets.map(({ type }) => type)).toEqual([
+				...Array(warmupCount).fill('warmup'),
+				...Array(sets).fill('working')
+			]);
+			expect(workout.exercises[index].workingSetCount).toBe(sets);
+		}
+	});
+
+	test('start as to failure if the exercise is', async () => {
+		const workout = await startDay('push', heavyDutyExampleSetup);
+
+		expect(workingAt(workout, 1).map(({ type }) => type)).toEqual(['toFailure']);
+	});
+
+	test('start from the same target as the current screen', async () => {
+		storeWorkout(1, '2026-12-29', Array(3).fill({ weightKg: 60, fullReps: 7 }));
+		startWorkout(storage(), { setup: defaultSetup, revision: 1 }, 'push', new Date());
+		const data = await pageData<WorkoutData>(loadWorkout);
+		const inOrder = new ActiveWorkout(storage(), storage().readWorkout()!, data, () => {});
+		const { targetWeight, aimReps, warmupSets } = inOrder.values;
+		inOrder.finishEarly();
+
+		const workout = await startDay();
+
+		expect(exerciseAt(workout, 1).target).toEqual({ weight: targetWeight, reps: aimReps });
+		for (const set of workingAt(workout, 1)) {
+			expect(set).toMatchObject({ weight: targetWeight, fullReps: aimReps, partialReps: 0 });
+		}
+		expect(
+			warmupsAt(workout, 1).map(({ weight, fullReps }) => ({ weight, reps: fullReps }))
+		).toEqual(warmupSets);
+		expect(warmupSets.length).toBeGreaterThan(0);
+	});
+
+	test('without a target, warm-ups follow the weight of the first working set', async () => {
+		const workout = await startDay();
+		const [first, second] = workingAt(workout, 1);
+		expect(exerciseAt(workout, 1).target).toBeNull();
+		expect([first, second]).toMatchObject(Array(2).fill({ weight: null, fullReps: 6 }));
+		const steps = defaultSetup.warmups.barbell;
+		expect(warmupsAt(workout, 1)).toMatchObject(
+			steps.map(({ reps }) => ({ weight: null, fullReps: reps }))
+		);
+
+		workout.enter(first.id, { weight: 60 });
+
+		const expected = workOutWarmupSets(
+			defaultSetup.programme.days.push.exercises[0],
+			defaultSetup.warmups,
+			60,
+			weightsOf(annsEquipment('barbell'))
+		);
+		expect(warmupsAt(workout, 1).map(({ weight }) => weight)).toEqual(
+			expected.map(({ weight }) => weight)
+		);
+		expect(setWithId(workout, second.id).weight).toBeNull();
+	});
+
+	test('a warm-up is listed with no weight when there is no equipment to work it out from', async () => {
+		for (const { id } of listEquipment(db, ann.id)) removeEquipment(db, ann.id, id);
+		const workout = await startDay();
+		workout.enter(workingAt(workout, 1)[0].id, { weight: 60 });
+
+		expect(exerciseAt(workout, 1).equipmentName).toBeNull();
+		expect(warmupsAt(workout, 1)).toMatchObject(
+			defaultSetup.warmups.barbell.map(({ reps }) => ({ weight: null, fullReps: reps }))
+		);
+	});
+
+	test("keep what's entered for each, after a reload, without changing another", async () => {
+		const workout = await startDay();
+		const [first, second, third] = workingAt(workout, 1);
+		const [warmup] = warmupsAt(workout, 1);
+		const values = { weight: 61.3, fullReps: 9, partialReps: 2, restPauseReps: 1 };
+		workout.enter(second.id, values);
+		workout.enter(warmup.id, { fullReps: 4 });
+		workout.enter(third.id, { weight: null, fullReps: 3 });
+
+		for (const page of [workout, await openWorkout()]) {
+			expect(setWithId(page, second.id)).toMatchObject({ ...values, isDone: false });
+			expect(setWithId(page, warmup.id)).toMatchObject({ weight: null, fullReps: 4 });
+			expect(setWithId(page, third.id)).toMatchObject({ weight: null, fullReps: 3 });
+			expect(setWithId(page, first.id)).toMatchObject({ weight: null, fullReps: 6 });
+		}
+	});
+
+	test('a changed weight carries over to later sets once its set is done', async () => {
+		storeWorkout(1, '2026-12-29');
+		const workout = await startDay();
+		const [first, second, third] = workingAt(workout, 1);
+		workout.enter(third.id, { weight: 50 });
+		workout.enter(second.id, { weight: 65, fullReps: 5 });
+		expect(setWithId(workout, first.id).weight).toBe(60);
+
+		markDone(workout, second.id);
+
+		expect(setWithId(workout, first.id)).toMatchObject({ weight: 65, fullReps: 9 });
+		expect(setWithId(workout, third.id).weight).toBe(50);
+	});
+
+	test('a warm-up that is done does not change the weight of working sets', async () => {
+		storeWorkout(1, '2026-12-29');
+		const workout = await startDay();
+		markDone(workout, warmupsAt(workout, 1)[0].id);
+
+		expect(workingAt(workout, 1).map(({ weight }) => weight)).toEqual([60, 60, 60]);
+	});
+
+	test('in lb, keep the exact kg of the target', async () => {
+		setWeightUnit(db, ann.id, 'lb');
+		const weightKg = 135 * 0.45359237;
+		storeWorkout(1, '2026-12-29', [{ weightKg: 61.123456 }]);
+		const workout = await startDay();
+		const [first, second] = workingAt(workout, 1);
+		workout.enter(first.id, { weight: first.weight });
+		markDone(workout, first.id);
+		workout.enter(second.id, { weight: 135 });
+		markDone(workout, second.id);
+		await sending;
+
+		const [done, typed] = history().at(-1)!.sets;
+		expect(done.weightKg).toBe(61.123456);
+		expect(typed.weightKg).toBe(weightKg);
+	});
+});
+
+describe('done and undone', () => {
+	test('works in any order, and only for the set that is chosen', async () => {
+		storeWorkout(1, '2026-12-29');
+		const workout = await startDay();
+		const chosen = [
+			workingAt(workout, 3)[1],
+			workingAt(workout, 1)[2],
+			warmupsAt(workout, 1)[1]
+		].map(({ id }) => id);
+		workout.enter(chosen[0], { weight: 20 });
+		for (const id of chosen) markDone(workout, id);
+		const values = { weight: 20, fullReps: 11, partialReps: 1, restPauseReps: 2 };
+		workout.enter(chosen[0], values);
+		undo(workout, chosen[0]);
+
+		for (const page of [workout, await openWorkout()]) {
+			expect(chosen.map((id) => setWithId(page, id).isDone)).toEqual([false, true, true]);
+			expect(setWithId(page, chosen[0])).toMatchObject(values);
+			expect(page.exercises.reduce((sum, { doneSetCount }) => sum + doneSetCount, 0)).toBe(2);
+		}
+		await sending;
+		expect(
+			history()
+				.at(-1)!
+				.sets.map(({ id }) => id)
+		).toEqual(chosen.slice(1));
+	});
+
+	test('saves the set on the device before any request', async () => {
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 60 });
+		let heldAtFirstRequest: string | undefined;
+		beforeRequest = () => {
+			heldAtFirstRequest ??= [...localEntries.values()].join('\n');
+		};
+		markDone(workout, set.id);
+		await sending;
+
+		expect(heldAtFirstRequest).toContain(set.id);
+		expect(storedSets()).toMatchObject([
+			{ id: set.id, exercise: BENCH, position: 1, weightKg: 60, setupRevision: 2 }
+		]);
+	});
+
+	test('a set that is missing something is not done, and the model says what', async () => {
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		markDone(workout, set.id);
+		expect(workout.problem).toBe('Enter a weight from 0 to 2000 kg.');
+
+		workout.enter(set.id, { weight: 60, fullReps: 1.5 });
+		markDone(workout, set.id);
+		expect(workout.problem).toContain('Enter your reps');
+		expect(setWithId(workout, set.id)).toMatchObject({ isDone: false, weight: 60, fullReps: 1.5 });
+		await sending;
+		expect(sentPaths).toEqual([]);
+	});
+
+	test('a set the device cannot save is not done', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 60 });
+		const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+			throw new DOMException('Full', 'QuotaExceededError');
+		});
+		markDone(workout, set.id);
+		expect(workout.problem).toContain("couldn't save the set");
+		expect(setWithId(workout, set.id)).toMatchObject({ isDone: false, weight: 60 });
+
+		full.mockRestore();
+		markDone(workout, set.id);
+		expect(workout.problem).toBeNull();
+		vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+			throw new DOMException('Full', 'QuotaExceededError');
+		});
+		undo(workout, set.id);
+		expect(workout.problem).toContain("couldn't undo the set");
+		workout.removeExercise(exerciseAt(workout, 1).key);
+		expect(workout.problem).toContain("couldn't remove the sets");
+		expect(setWithId(workout, set.id).isDone).toBe(true);
+	});
+
+	/** Does three sets out of order, and returns the one done second. */
+	function doThreeSets(workout: OpenWorkout) {
+		const ids = [workingAt(workout, 2)[1], workingAt(workout, 1)[2], workingAt(workout, 1)[0]].map(
+			({ id }) => id
+		);
+		for (const id of ids) {
+			workout.enter(id, { weight: 50 });
+			markDone(workout, id);
+		}
+		return { ids, second: ids[1] };
+	}
+
+	function undoAndDoAgain(workout: OpenWorkout, setId: string) {
+		// The clock doesn't move, because both can happen in the same millisecond.
+		workout.undo(setId);
+		expect(setWithId(workout, setId)).toMatchObject({ isDone: false, weight: 50 });
+		workout.enter(setId, { weight: 55, fullReps: 4 });
+		workout.markDone(setId);
+		expect(setWithId(workout, setId)).toMatchObject({ isDone: true, weight: 55 });
+	}
+
+	async function expectFinalSetsOnServer(ids: string[], second: string) {
+		await sending;
+		await workoutsSaved();
+		expect(
+			storedSets()
+				.map(({ id }) => id)
+				.sort()
+		).toEqual(ids.toSorted());
+		expect(storedSets().find(({ id }) => id === second)).toMatchObject({
+			weightKg: 55,
+			fullReps: 4
+		});
+		const reopened = await openWorkout();
+		expect(reopened.unsentSetCount).toBe(0);
+		expect(ids.map((id) => setWithId(reopened, id).isDone)).toEqual([true, true, true]);
+		expect(setWithId(reopened, second)).toMatchObject({ weight: 55, fullReps: 4 });
+	}
+
+	test('a set that was never sent is on the server once when it is done again', async () => {
+		loseConnection();
+		const workout = await startDay();
+		const { ids, second } = doThreeSets(workout);
+		await sending;
+		undoAndDoAgain(workout, second);
+		await sending;
+		expect(storedSets()).toEqual([]);
+
+		reconnect();
+		await sendWaitingSets(storage(), connection);
+		await expectFinalSetsOnServer(ids, second);
+	});
+
+	test.each(['before the server has it', 'after the server has it'])(
+		'a set that is being sent is on the server once when it is done again, %s',
+		async (moment) => {
+			const workout = await startDay();
+			loseConnection();
+			const { ids, second } = doThreeSets(workout);
+			await sending;
+			let setsSent = 0;
+			let undoneDuringSend = false;
+			const redoDuringSecondSet = () => {
+				undoneDuringSend = true;
+				undoAndDoAgain(workout, second);
+			};
+			beforeRequest = (path) => {
+				if (path === '/api/v1/sets' && ++setsSent === 2 && moment.startsWith('before')) {
+					redoDuringSecondSet();
+				}
+			};
+			const answer = routes['/api/v1/sets'];
+			routes['/api/v1/sets'] = async (event) => {
+				const reply = await answer(event);
+				if (setsSent === 2 && !undoneDuringSend) redoDuringSecondSet();
+				return reply;
+			};
+
+			await sendWaitingSets(storage(), connection);
+			routes['/api/v1/sets'] = answer;
+
+			expect(undoneDuringSend).toBe(true);
+			await expectFinalSetsOnServer(ids, second);
+		}
+	);
+
+	test('a set undone just as its sending starts is still saved when it is done again', async () => {
+		const workout = await startDay();
+		loseConnection();
+		const { ids, second } = doThreeSets(workout);
+		await sending;
+		reconnect();
+		const original = WorkoutStorage.prototype.startSending;
+		let isRedone = false;
+		vi.spyOn(WorkoutStorage.prototype, 'startSending').mockImplementation(function (
+			this: WorkoutStorage,
+			id: string
+		) {
+			const starting = original.call(this, id);
+			if (id === second && !isRedone) {
+				isRedone = true;
+				undoAndDoAgain(workout, second);
+			}
+			return starting;
+		});
+
+		await sendWaitingSets(storage(), connection);
+
+		expect(isRedone).toBe(true);
+		await expectFinalSetsOnServer(ids, second);
+	});
+
+	test('a set that was confirmed is on the server once when it is done again', async () => {
+		const workout = await startDay();
+		const { ids, second } = doThreeSets(workout);
+		await sending;
+		expect(storedSets()).toHaveLength(3);
+
+		undoAndDoAgain(workout, second);
+		await expectFinalSetsOnServer(ids, second);
+	});
+
+	test('a confirmed set that was undone can be done after a reload', async () => {
+		let workout = await startDay();
+		const { ids, second } = doThreeSets(workout);
+		await sending;
+		undo(workout, second);
+		await sending;
+		expect(storedSets()).toHaveLength(2);
+
+		workout = await openWorkout();
+		workout.enter(second, { weight: 55, fullReps: 4 });
+		markDone(workout, second);
+		await expectFinalSetsOnServer(ids, second);
+	});
+});
+
+describe('changing a set', () => {
+	test.each([
+		['warmup', { isWarmup: true, reachedFailure: false }],
+		['working', { isWarmup: false, reachedFailure: false }],
+		['toFailure', { isWarmup: false, reachedFailure: true }]
+	] as const)('saves a set of the type %s', async (type, saved) => {
+		const workout = await startDay();
+		const [first, second] = workingAt(workout, 1);
+		for (const { id } of [first, second]) workout.enter(id, { weight: 60 });
+		workout.setType(first.id, type);
+		markDone(workout, first.id);
+		markDone(workout, second.id);
+		workout.setType(second.id, type);
+		await sending;
+
+		expect(storedSets()).toMatchObject([saved, saved]);
+		expect(exerciseAt(workout, 1).workingSetCount).toBe(type === 'warmup' ? 1 : 3);
+		expect(setWithId(await openWorkout(), second.id).type).toBe(type);
+	});
+
+	test('a done set is changed by an edit, and keeps the time it was done', async () => {
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 60 });
+		markDone(workout, set.id);
+		await sending;
+		const [before] = storedSets();
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+		workout.enter(set.id, { weight: 62.5, partialReps: 3 });
+		await sending;
+		workout.setType(set.id, 'toFailure');
+		await sending;
+
+		expect(storedSets()).toEqual([
+			{ ...before, weightKg: 62.5, partialReps: 3, reachedFailure: true }
+		]);
+		expect(sentPaths.filter((path) => path === '/api/v1/sets/edits')).toHaveLength(2);
+	});
+
+	test('a done set keeps its last good values until what is entered can be saved', async () => {
+		let workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 60 });
+		markDone(workout, set.id);
+		workout.enter(set.id, { weight: null });
+		await sending;
+
+		expect(workout.problem).toContain('Enter a weight');
+		expect(storedSets()).toMatchObject([{ weightKg: 60 }]);
+		workout = await openWorkout();
+		expect(setWithId(workout, set.id)).toMatchObject({ isDone: true, weight: null });
+		workout.enter(set.id, { weight: 70 });
+		await sending;
+		expect(workout.problem).toBeNull();
+		expect(storedSets()).toMatchObject([{ weightKg: 70 }]);
+	});
+});
+
+describe('changing the exercises', () => {
+	test('sets are added and removed, and removing a done one takes it out of history', async () => {
+		let workout = await startDay();
+		const { key } = exerciseAt(workout, 1);
+		workout.addSet(key);
+		const sets = workingAt(workout, 1);
+		expect(sets).toHaveLength(4);
+		for (const { id } of [sets[3], sets[0]]) {
+			workout.enter(id, { weight: 60 });
+			markDone(workout, id);
+		}
+		await sending;
+		workout.removeSet(sets[0].id);
+		workout.removeSet(sets[1].id);
+		await sending;
+
+		expect(storedSets().map(({ id }) => id)).toEqual([sets[3].id]);
+		workout = await openWorkout();
+		expect(workingAt(workout, 1).map(({ id }) => id)).toEqual([sets[2].id, sets[3].id]);
+	});
+
+	test('an added set is to failure if the exercise is', async () => {
+		const workout = await startDay('push', heavyDutyExampleSetup);
+		workout.addSet(exerciseAt(workout, 1).key);
+
+		expect(workingAt(workout, 1).map(({ type }) => type)).toEqual(['toFailure', 'toFailure']);
+	});
+
+	test('removing an exercise removes its done sets, and no place shifts or is used again', async () => {
+		let workout = await startDay();
+		for (const position of [2, 5]) {
+			const [set] = workingAt(workout, position);
+			workout.enter(set.id, { weight: 20 });
+			markDone(workout, set.id);
+		}
+		await sending;
+		expect(exerciseAt(workout, 2).doneSetCount).toBe(1);
+		expect(exerciseAt(workout, 3).doneSetCount).toBe(0);
+		workout.removeExercise(exerciseAt(workout, 2).key);
+		workout.removeExercise(exerciseAt(workout, 5).key);
+		await sending;
+		expect(storedSets()).toEqual([]);
+
+		workout = await openWorkout();
+		workout.addExercise(MACHINE_PRESS);
+		expect(workout.exercises.map(({ position }) => position)).toEqual([1, 3, 4, 6]);
+	});
+
+	test('an added exercise uses its entry in the setup, or else what the setup uses most', async () => {
+		const workout = await startDay();
+		workout.addExercise('standing-calf-raise');
+		workout.addExercise(MACHINE_PRESS);
+
+		expect(exerciseAt(workout, 6)).toMatchObject({ repRange: [10, 15], workingSetCount: 4 });
+		expect(exerciseAt(workout, 7)).toMatchObject({ workingSetCount: 3, doneSetCount: 0 });
+		expect(warmupsAt(workout, 7)).toEqual([]);
+	});
+
+	test('a swapped-in exercise takes the sets that are left, and those done stay', async () => {
+		let workout = await startDay();
+		const [first, second, third] = workingAt(workout, 1);
+		workout.enter(first.id, { weight: 60 });
+		markDone(workout, first.id);
+		workout.enter(second.id, { weight: 65, fullReps: 3 });
+		const warmupCount = warmupsAt(workout, 1).length;
+		workout.swapExercise(exerciseAt(workout, 1).key, MACHINE_PRESS);
+
+		workout = await openWorkout();
+		const [bench, machine] = workout.exercises.filter(({ position }) => position === 1);
+		expect(bench).toMatchObject({ exerciseId: BENCH, doneSetCount: 1, sets: [{ id: first.id }] });
+		expect(machine).toMatchObject({
+			exerciseId: MACHINE_PRESS,
+			repRange: bench.repRange,
+			workingSetCount: 2
+		});
+		expect(machine.sets).toHaveLength(warmupCount + 2);
+		expect(setWithId(workout, second.id)).toMatchObject({ weight: null, fullReps: 6 });
+
+		workout.enter(third.id, { weight: 30 });
+		markDone(workout, third.id);
+		await sending;
+		expect(storedSets().map(({ exercise, position }) => [exercise, position])).toEqual([
+			[BENCH, 1],
+			[MACHINE_PRESS, 1]
+		]);
+
+		// Swapping back puts the sets that are left with those already done.
+		workout.swapExercise(machine.key, BENCH);
+		expect(
+			workout.exercises
+				.filter(({ position }) => position === 1)
+				.map(({ exerciseId, workingSetCount }) => [exerciseId, workingSetCount])
+		).toEqual([
+			[BENCH, 2],
+			[MACHINE_PRESS, 1]
+		]);
+	});
+
+	test('a set that was undone can be done as the exercise swapped in', async () => {
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 60 });
+		markDone(workout, set.id);
+		await sending;
+		undo(workout, set.id);
+		workout.swapExercise(exerciseAt(workout, 1).key, MACHINE_PRESS);
+		workout.enter(set.id, { weight: 30 });
+		markDone(workout, set.id);
+		await sending;
+
+		expect(storedSets()).toMatchObject([
+			{ exercise: MACHINE_PRESS, equipment: annsEquipment('machine').id, weightKg: 30 }
+		]);
+	});
+
+	test('picked equipment gives its own target, and done sets keep theirs', async () => {
+		const [barbell, machine] = ['barbell', 'machine'].map((type) => annsEquipment(type).id);
+		storeWorkout(1, '2026-12-28', [{ equipment: machine, weightKg: 45 }]);
+		storeWorkout(2, '2026-12-29', [{ equipment: barbell, weightKg: 60 }]);
+		let workout = await startDay();
+		const [first, second, third] = workingAt(workout, 1);
+		markDone(workout, first.id);
+		markDone(workout, second.id);
+		workout.enter(third.id, { weight: 70 });
+		workout.useEquipment(exerciseAt(workout, 1).key, machine);
+
+		workout = await openWorkout();
+		expect(exerciseAt(workout, 1)).toMatchObject({ equipmentId: machine, target: { weight: 45 } });
+		expect(setWithId(workout, third.id)).toMatchObject({ weight: 45, equipmentId: machine });
+		expect(setWithId(workout, first.id)).toMatchObject({ weight: 60, equipmentId: barbell });
+
+		// It was done on the barbell, so its weight only makes sense there.
+		undo(workout, second.id);
+		expect(setWithId(workout, second.id)).toMatchObject({ weight: 60, equipmentId: barbell });
+		markDone(workout, second.id);
+		markDone(workout, third.id);
+		await sending;
+		expect(
+			history()
+				.at(-1)!
+				.sets.map(({ equipment, weightKg }) => [equipment, weightKg])
+		).toEqual([
+			[barbell, 60],
+			[barbell, 60],
+			[machine, 45]
+		]);
+	});
+
+	test("nothing changes the workout's copy of the setup", async () => {
+		const workout = await startDay();
+		workout.addSet(exerciseAt(workout, 1).key);
+		workout.removeSet(workingAt(workout, 2)[0].id);
+		workout.removeExercise(exerciseAt(workout, 3).key);
+		workout.addExercise(MACHINE_PRESS);
+		workout.swapExercise(exerciseAt(workout, 4).key, 'dumbbell-curl');
+		workout.useEquipment(exerciseAt(workout, 1).key, annsEquipment('machine').id);
+		await reopenApp();
+
+		expect(storage().readWorkout()!.setup).toEqual(defaultSetup);
+		expect(storage().readWorkout()!.revision).toBe(2);
+	});
+});
+
+describe('reloading', () => {
+	/** As if the page closed before the workout was saved, but after its sets were. */
+	async function loseChangesToWorkout(before: WorkoutInProgress) {
+		await sending;
+		storage().saveWorkout(before);
+		return openWorkout();
+	}
+
+	const savedWorkout = () => structuredClone(storage().readWorkout()!);
+
+	test('a done set is done, even if the workout was not saved after it', async () => {
+		const workout = await startDay();
+		const before = savedWorkout();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 60 });
+		markDone(workout, set.id);
+
+		const reopened = await loseChangesToWorkout(before);
+		expect(setWithId(reopened, set.id)).toMatchObject({ isDone: true, weight: 60 });
+		expect(workingAt(reopened, 1)).toHaveLength(3);
+	});
+
+	test('sets of an exercise, set or swap that was not saved are listed', async () => {
+		const workout = await startDay();
+		const before = savedWorkout();
+		workout.addSet(exerciseAt(workout, 2).key);
+		workout.addExercise('leg-press');
+		const swapped = workingAt(workout, 1)[1].id;
+		workout.swapExercise(exerciseAt(workout, 1).key, MACHINE_PRESS);
+		const ids = [workingAt(workout, 2)[3].id, workingAt(workout, 6)[0].id, swapped];
+		for (const id of ids) {
+			workout.enter(id, { weight: 20 });
+			markDone(workout, id);
+		}
+
+		const reopened = await loseChangesToWorkout(before);
+		expect(ids.map((id) => setWithId(reopened, id).isDone)).toEqual([true, true, true]);
+		expect(exerciseAt(reopened, 6)).toMatchObject({ exerciseId: 'leg-press', doneSetCount: 1 });
+		expect(
+			reopened.exercises
+				.filter(({ position }) => position === 1)
+				.map(({ exerciseId, workingSetCount }) => [exerciseId, workingSetCount])
+		).toEqual([
+			[BENCH, 2],
+			[MACHINE_PRESS, 1]
+		]);
+
+		// It can be undone like any other, and isn't lost.
+		undo(reopened, ids[1]);
+		expect(setWithId(reopened, ids[1])).toMatchObject({ isDone: false, weight: 20 });
+	});
+
+	test('a set that was undone without the workout being saved can be done again', async () => {
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 60 });
+		markDone(workout, set.id);
+		await sending;
+		const before = savedWorkout();
+		undo(workout, set.id);
+
+		const reopened = await loseChangesToWorkout(before);
+		expect(setWithId(reopened, set.id)).toMatchObject({ isDone: false, weight: 60 });
+		markDone(reopened, set.id);
+		await sending;
+		expect(storedSets()).toMatchObject([{ id: set.id, weightKg: 60 }]);
+	});
+
+	test('a change made in another tab shows after a refresh', async () => {
+		const tab = await startDay();
+		stopListening();
+		const other = openWithoutReload(await pageData<WorkoutData>(loadWorkout));
+		const [set, next] = workingAt(other, 1);
+		other.enter(set.id, { weight: 60 });
+		markDone(other, set.id);
+		other.enter(next.id, { fullReps: 12 });
+		other.addExercise(MACHINE_PRESS);
+		tab.refresh();
+
+		expect(tab.exercises).toEqual(other.exercises);
+		other.finish();
+		tab.refresh();
+		expect(tab.isFinished).toBe(true);
+	});
+});
+
+describe('ending', () => {
+	test('only finishing ends it, and leaves out what was not done', async () => {
+		let workout = await startDay();
+		const allIds = workout.exercises.flatMap(({ sets }) => sets.map(({ id }) => id));
+		for (const id of allIds) {
+			workout.enter(id, { weight: 20 });
+			markDone(workout, id);
+		}
+		await sending;
+		expect(workout.isFinished).toBe(false);
+
+		expect((await today()).dayInProgress).toBe('Push');
+		const data = await pageData<WorkoutData>(loadWorkout);
+		const todayData = {
+			...(await pageData<TodayData>(loadToday)),
+			sessions: toTodaySessions(data.history)
+		};
+		expect(openWorkouts(storage(), todayData, new Date()).dayInProgress).toBe('Push');
+		workout = await openWorkout();
+		expect(workout.isFinished).toBe(false);
+
+		undo(workout, allIds[0]);
+		workout.finish();
+		await sending;
+		expect(workout.isFinished).toBe(true);
+		expect(
+			storedSets()
+				.map(({ id }) => id)
+				.sort()
+		).toEqual(allIds.slice(1).sort());
+		expect(await today()).toMatchObject({ dayInProgress: null, nextDay: { key: 'pull' } });
+	});
+
+	test('a finished workout cannot be changed', async () => {
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.finish();
+		workout.enter(set.id, { weight: 60 });
+		markDone(workout, set.id);
+		workout.addExercise(MACHINE_PRESS);
+		await sending;
+
+		expect(storage().readWorkout()).toBeUndefined();
+		expect(storedSets()).toEqual([]);
+	});
+
+	test('the screen for a workout in order does not end it', async () => {
+		await startUnplanned();
+		const data = await pageData<WorkoutData>(loadWorkout);
+		new ActiveWorkout(storage(), storage().readWorkout()!, data, () => {});
+
+		expect(storage().readWorkout()).toBeDefined();
+	});
+});
+
+describe('with no connection', () => {
+	test('a day is started, done, reloaded and finished, then sent', async () => {
+		storeWorkout(1, '2026-12-29');
+		await download();
+		loseConnection();
+		startOpenWorkout(storage(), storage().readLastWorkingSetup()!, 'push', new Date());
+		let workout = await openWorkout(storage().readSavedData());
+		const first = workingAt(workout, 1)[2].id;
+		expect(setWithId(workout, first).weight).toBe(60);
+		markDone(workout, first);
+		await sending;
+		workout = await openWorkout(storage().readSavedData());
+		const second = workingAt(workout, 1)[0].id;
+		markDone(workout, second);
+		workout.finish();
+		await sending;
+		await reopenApp();
+		expect(storedSets()).toHaveLength(1);
+
+		reconnect();
+		await sendWaitingSets(storage(), connection);
+		expect(
+			history()
+				.at(-1)!
+				.sets.map(({ id }) => id)
+		).toEqual([first, second]);
+	});
+
+	test('an unplanned workout is started and done, and History has it under its name', async () => {
+		await download();
+		loseConnection();
+		startUnplannedWorkout(storage(), storage().readLastWorkingSetup()!, new Date());
+		const workout = await openWorkout(storage().readSavedData());
+		workout.addExercise(BENCH);
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 60 });
+		markDone(workout, set.id);
+		await sending;
+		expect(openToday(storage(), savedTodayData(storage())!, new Date()).dayInProgress).toBe(
+			'Unplanned workout'
+		);
+		workout.finish();
+		await sending;
+		await reopenApp();
+
+		const listed = savedHistoryList(storage(), null)!;
+		const { workouts } = listWorkouts(listed, storage().readSessions(), storage());
+		expect(workouts).toMatchObject([{ dayName: 'Unplanned workout' }]);
+		expect(savedHistoryWorkout(storage(), workouts[0].id)?.dayName).toBe('Unplanned workout');
+	});
+
+	test('the next day is the same as online after many unplanned workouts', async () => {
+		storeWorkout(1, '2026-10-01', [{}], 'push');
+		for (let index = 0; index < 40; index++) {
+			const date = new Date(Date.UTC(2026, 9, 2 + index)).toISOString().slice(0, 10);
+			storeWorkout(2 + index, date, [{ weightKg: 40 + (index % 2) }], UNPLANNED_WORKOUT_DAY);
+		}
+		await download();
+
+		const offline = openToday(storage(), savedTodayData(storage())!, new Date());
+		expect(offline.nextDay.key).toBe('pull');
+		expect((await today()).nextDay.key).toBe('pull');
+	});
+});
+
+describe('an unplanned workout', () => {
+	test('is stored with its key and revision, and shows by its name', async () => {
+		const workout = await startUnplanned();
+		expect(workout).toMatchObject({ dayName: 'Unplanned workout', exercises: [] });
+		expect((await today()).dayInProgress).toBe('Unplanned workout');
+		workout.addExercise('barbell-squat');
+		workout.addExercise(BENCH);
+		expect(workout.exercises.map(({ position }) => position)).toEqual([1, 2]);
+		const [set] = workingAt(workout, 2);
+		workout.enter(set.id, { weight: 60 });
+		markDone(workout, set.id);
+		workout.finish();
+		await sending;
+
+		const [session] = history();
+		expect(session).toMatchObject({
+			setupDay: 'Unplanned workout',
+			sets: [{ exercise: BENCH, position: 2, setupRevision: 2 }]
+		});
+		expect(dayNameReader(db, ann.id)(session)).toBe('Unplanned workout');
+	});
+
+	test('does not replace a workout in progress', async () => {
+		await startDay();
+		const before = storage().readWorkout();
+		startUnplannedWorkout(storage(), { setup: defaultSetup, revision: 2 }, new Date());
+		startOpenWorkout(storage(), { setup: defaultSetup, revision: 2 }, 'legs', new Date());
+
+		expect(storage().readWorkout()).toEqual(before);
+		expect(storage().readSessions()).toHaveLength(1);
+	});
+
+	test('leaves the next day as it was, but counts for rest', async () => {
+		const programme = { ...defaultSetup.programme, minRestDays: 2 };
+		useSetup({ ...defaultSetup, programme });
+		storeWorkout(1, '2026-12-20', [{}], 'push');
+		storeWorkout(2, '2026-12-30', [{}], UNPLANNED_WORKOUT_DAY);
+
+		expect(await today()).toMatchObject({
+			nextDay: { key: 'pull' },
+			shortRest: { fullDaysRested: 0, minRestDays: 2 }
+		});
+	});
+
+	test('a day of the setup with the same key is that day', async () => {
+		const { days } = defaultSetup.programme;
+		const programme = {
+			rotation: ['push', UNPLANNED_WORKOUT_DAY, 'legs'],
+			days: { ...days, [UNPLANNED_WORKOUT_DAY]: { ...days.pull, name: 'Mine' } }
+		};
+		useSetup({ ...defaultSetup, programme });
+		storeWorkout(1, '2026-12-20', [{}], UNPLANNED_WORKOUT_DAY);
+
+		expect((await today()).nextDay.key).toBe('legs');
+	});
+});
+
+test('the same sets give the same next targets in any order', async () => {
+	/** Does every set of Push in the order given, and returns what the next Push starts from. */
+	async function nextTargets(order: (ids: string[]) => string[]) {
+		db = createTestDb();
+		ann = await addAccount(db, 'Ann');
+		vi.stubGlobal('indexedDB', new IDBFactory());
+		await loadWorkouts();
+		const workout = await startDay();
+		const repsById = new Map<string, number>();
+		const inOrder = workout.exercises.flatMap(({ sets }) => sets);
+		for (const [index, { id, type }] of inOrder.entries()) {
+			const weight = type === 'warmup' ? 20 : 40;
+			workout.enter(id, { weight, fullReps: 12 + (index % 3) });
+			repsById.set(id, index);
+		}
+		for (const id of order(inOrder.map((set) => set.id))) markDone(workout, id);
+		workout.finish();
+		await sending;
+
+		const [session] = history();
+		const exercises = groupByExercise(session.sets, (id) => id);
+		expect(exercises.map(({ position }) => position)).toEqual([1, 2, 3, 4, 5]);
+		for (const { sets } of exercises) {
+			const times = sets.map(({ completedAt }) => completedAt);
+			expect(times).toEqual(times.toSorted());
+		}
+		const firstSets = exercises[0].sets.map(({ id }) => repsById.get(id));
+		const next = await startDay();
+		return { firstSets, targets: next.exercises.map(({ target }) => target) };
+	}
+
+	const inOrder = await nextTargets((ids) => ids);
+	const reversed = await nextTargets((ids) => ids.toReversed());
+
+	expect(reversed.firstSets).toEqual(inOrder.firstSets.toReversed());
+	expect(reversed.targets).toEqual(inOrder.targets);
+	expect(inOrder.targets).not.toContain(null);
+});

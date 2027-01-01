@@ -29,6 +29,7 @@ import {
 } from '../setups/index.ts';
 import { saveStrongImport } from '../strong/index.ts';
 import { setWeightUnit } from '../weight/unit.ts';
+import { UNPLANNED_WORKOUT_DAY } from '../../workout/rotation.ts';
 
 /** The tools as an app calls them: over HTTP, with a connection's access token. */
 
@@ -93,14 +94,20 @@ async function call(name: string, args: object = {}, user = ann, scope = READ): 
 const uuid = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 
 /** Logs a workout on a day of December 2026. Its IDs come from `number`, which is unique per person. */
-function logWorkout(user: User, number: number, day: number, sets: Partial<WorkoutSet>[] = [{}]) {
+function logWorkout(
+	user: User,
+	number: number,
+	day: number,
+	sets: Partial<WorkoutSet>[] = [{}],
+	setupDay = 'push'
+) {
 	const date = `2026-12-${String(day).padStart(2, '0')}`;
 	const sessionId = uuid(number);
 	addSession(db, user.id, {
 		id: sessionId,
 		date,
 		startedAt: `${date}T18:00:00.000Z`,
-		setupDay: 'push'
+		setupDay
 	});
 	return sets.map((values, index) => {
 		const set: WorkoutSet = {
@@ -417,6 +424,19 @@ describe('read_history', () => {
 		const { tools } = await (await connect(ann)).listTools();
 		const { outputSchema } = tools.find(({ name }) => name === 'read_history')!;
 		expect(JSON.stringify(outputSchema)).toContain('not a day in the setup');
+	});
+
+	test('gives an unplanned workout, and says what its setupDay means', async () => {
+		logWorkout(ann, 1, 1, [{}], UNPLANNED_WORKOUT_DAY);
+
+		const { data } = await call('read_history', december);
+
+		expect(data.sessions).toMatchObject([
+			{ setupDay: 'Unplanned workout', sets: [{ exercise: 'barbell-bench-press' }] }
+		]);
+		const { tools } = await (await connect(ann)).listTools();
+		const { outputSchema } = tools.find(({ name }) => name === 'read_history')!;
+		expect(JSON.stringify(outputSchema)).toContain('means they started with no exercises');
 	});
 
 	const idsOf = ({ data }: Reply) => data.sessions.map(({ id }: { id: string }) => id);
@@ -1116,6 +1136,18 @@ describe('preview_change', () => {
 
 		expect(isError).toBe(false);
 		expect(data).toMatchObject({ outcome: 'targetsDiffer', sessionCount: 2 });
+	});
+
+	test('replays history that includes an unplanned workout', async () => {
+		const threeSets = [{}, {}, {}].map(() => ({ weightKg: 32, fullReps: 6 }));
+		logWorkout(ann, 1, 1, threeSets);
+		logWorkout(ann, 2, 3, threeSets, UNPLANNED_WORKOUT_DAY);
+		const { proposalId } = (await propose(fasterSetup())).data;
+
+		const { isError, data } = await call('preview_change', { proposalId }, ann);
+
+		expect(isError).toBe(false);
+		expect(data.sessionCount).toBe(2);
 	});
 
 	/** Two workouts, the first with every set at the bottom of the rep range. */

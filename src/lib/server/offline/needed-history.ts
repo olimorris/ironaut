@@ -3,6 +3,7 @@
 
 import type { SessionWithSets, WorkoutSet } from '../../history/index.ts';
 import { toPastSessions } from '../../history/index.ts';
+import { UNPLANNED_WORKOUT_DAY } from '../../workout/rotation.ts';
 import {
 	countDeclines,
 	countSessionsAtLatestWeight,
@@ -31,7 +32,12 @@ export function neededHistory(
 	rotationLength: number
 ): SessionWithSets[] {
 	const trained = history.filter(({ sets }) => sets.length > 0);
-	const needed = new Set(trained.slice(-Math.max(LATEST_SESSIONS, rotationLength)));
+	const latestCount = Math.max(LATEST_SESSIONS, rotationLength);
+	const needed = new Set(trained.slice(-latestCount));
+
+	// The next day skips unplanned workouts, so any number of them can come after the days it needs.
+	const planned = trained.filter(({ setupDay }) => setupDay !== UNPLANNED_WORKOUT_DAY);
+	for (const session of planned.slice(-latestCount)) needed.add(session);
 
 	for (const session of latestSessionOfEachExercise(trained)) needed.add(session);
 	for (const session of latestSessionOfEachDay(trained)) needed.add(session);

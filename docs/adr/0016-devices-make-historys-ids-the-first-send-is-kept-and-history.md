@@ -2,7 +2,7 @@
 date: 2026-12-31
 topics: ["database", "api", "history"]
 paths: ["src/lib/history/**", "src/lib/server/history/**", "src/routes/api/v1/sessions/**", "src/routes/api/v1/sets/**"]
-amended_by: [17, 32, 36]
+amended_by: [17, 32, 36, T103]
 ---
 
 # Devices make history's IDs, the first send is kept, and history has no links to the setup

@@ -9,10 +9,27 @@
 	import UnsentSets from '../UnsentSets.svelte';
 	import ExerciseSets from './ExerciseSets.svelte';
 	import Panels from './Panels.svelte';
+	import RestTimer from './RestTimer.svelte';
 
 	let { workout }: { workout: OnePageWorkout } = $props();
 
+	const uid = $props.id();
+
 	let screen: HTMLElement;
+	/** The height of what stays at the foot of the screen, in pixels. */
+	let footHeight = $state(0);
+
+	/** Scrolls the set whose field has the focus out from under the foot, if it's there. */
+	function keepFocusedSetClear() {
+		const focused = document.activeElement;
+		if (!focused?.matches('input') || !screen.contains(focused)) return;
+		focused.closest('li')?.scrollIntoView({ block: 'nearest' });
+	}
+
+	$effect(() => {
+		// The foot grows when a rest starts, and can then cover the set.
+		if (footHeight) keepFocusedSetClear();
+	});
 
 	$effect(() => {
 		const request = workout.focusRequest;
@@ -25,6 +42,9 @@
 	});
 </script>
 
+<!-- An on-screen keyboard can make the page shorter. -->
+<svelte:window onresize={keepFocusedSetClear} />
+
 <TwoPanes>
 	{#snippet first()}
 		<PageHeader title={workout.dayName} />
@@ -34,13 +54,27 @@
 		</div>
 	{/snippet}
 	{#snippet second()}
-		<div class="sets" bind:this={screen}>
+		<div
+			class="sets"
+			bind:this={screen}
+			onfocusin={keepFocusedSetClear}
+			style:--foot-height="{footHeight}px"
+		>
 			<!-- Always here, because screen readers only announce changes to an alert they know. -->
 			<div class="problem" role="alert">
 				{#if workout.problem}<WarningBox title={workout.problem} />{/if}
 			</div>
-			{#each workout.exercises as exercise (exercise.key)}
-				<ExerciseSets {workout} {exercise} />
+			{#each workout.groups as group (group.key)}
+				{#if group.isSuperset}
+					<div class="superset" role="group" aria-labelledby="{uid}-{group.key}">
+						<p id="{uid}-{group.key}">Superset</p>
+						{#each group.exercises as exercise (exercise.key)}
+							<ExerciseSets {workout} {exercise} />
+						{/each}
+					</div>
+				{:else}
+					<ExerciseSets {workout} exercise={group.exercises[0]} />
+				{/if}
 			{/each}
 			<Button
 				variant="soft"
@@ -50,9 +84,24 @@
 			>
 				Add exercise
 			</Button>
-			<!-- Nothing that removes is on the page itself, so nothing like that is ever beside this. -->
-			<div class="finish">
-				<Button size="large" onclick={() => workout.finish()}>Finish workout</Button>
+			<!-- Nothing that removes is on the page itself, so nothing like that is ever beside Finish. -->
+			<div class="foot" bind:offsetHeight={footHeight}>
+				<RestTimer {workout} />
+				<div class="actions">
+					{#if !workout.restTimeLeft}
+						<Button
+							variant="outlined"
+							size="large"
+							data-focus={FOCUS.startRest}
+							onclick={() => workout.startRest()}
+						>
+							Start rest
+						</Button>
+					{/if}
+					<Button size="large" class="finish" onclick={() => workout.finish()}>
+						Finish workout
+					</Button>
+				</div>
 			</div>
 		</div>
 	{/snippet}
@@ -72,23 +121,54 @@
 		position: absolute;
 	}
 
-	.finish {
+	/* A line down the side holds a superset's exercises together. */
+	.superset {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding-left: var(--space-2);
+		border-left: 3px solid var(--color-main);
+	}
+
+	.superset p {
+		margin: 0;
+		font-weight: 700;
+	}
+
+	.foot {
 		position: sticky;
 		bottom: calc(var(--room-bottom) + var(--room-message));
 		z-index: 1;
 		display: flex;
 		flex-direction: column;
+		gap: var(--space-2);
 		padding: var(--space-2) 0;
 		background: var(--color-bg);
 	}
 
 	/* The pane's own padding already keeps clear of what's at the foot of the screen. */
-	:global(:root[data-layout='split']) .finish {
+	:global(:root[data-layout='split']) .foot {
 		bottom: 0;
 	}
 
-	/* A control that takes the focus doesn't stop behind Finish. */
-	.sets :global(:is(input, button)) {
-		scroll-margin-bottom: 5rem;
+	.actions {
+		display: flex;
+		gap: var(--space-2);
+	}
+
+	.actions :global(.finish) {
+		flex: 1;
+	}
+
+	/* What takes the focus doesn't stop behind the foot. */
+	.sets :global(:is(li, input, button)) {
+		scroll-margin-bottom: calc(var(--foot-height) + var(--room-message) + var(--space-2));
+	}
+
+	/* The foot is also above the pane's padding. */
+	:global(:root[data-layout='split']) .sets :global(:is(li, input, button)) {
+		scroll-margin-bottom: calc(
+			var(--foot-height) + var(--space-7) + var(--room-message) + var(--space-2)
+		);
 	}
 </style>

@@ -1,6 +1,6 @@
 # Workout screen
 
-These components apply only to the screen that shows one set at a time. The [screen with the whole workout on one page](../guide/working-out.md#the-whole-workout-on-one-page) doesn't use them.
+These components apply only to the screen that shows one set at a time. The [screen with the whole workout on one page](../guide/working-out.md#the-whole-workout-on-one-page) doesn't use them, except for the length of the `rest` [`timer`](#timer).
 
 `screens.workout` in a [setup](setup-format.md) is a list of components, drawn in order. A setup can add, remove, reorder, resize and recolour them. It can't make new ones, and it never holds CSS or HTML.
 
@@ -116,6 +116,8 @@ A countdown. It makes no sound and sends no notification.
 | `autoStart` | `true`, `false`      | `false`, so it waits for **Start** |
 
 With `autoStart`, it starts when a set is saved.
+
+The one-page screen uses the `seconds` of the first `rest` timer for [an exercise with no `restSeconds`](setup-format.md#notes-rests-and-supersets), and for a rest started by hand. It doesn't use `autoStart`: there, ticking a set starts the rest.
 
 ## `cue`
 

@@ -16,7 +16,12 @@ import { listEquipment, removeEquipment } from '#lib/server/equipment/index.ts';
 import { addSession, addSet, readHistory } from '#lib/server/history/index.ts';
 import { readOfflineDownload } from '#lib/server/offline/index.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
-import { defaultSetup, heavyDutyExampleSetup, type Setup } from '#lib/setup/index.ts';
+import {
+	defaultSetup,
+	heavyDutyExampleSetup,
+	type ExerciseInDay,
+	type Setup
+} from '#lib/setup/index.ts';
 import { workOutWarmupSets } from '#lib/warmups/index.ts';
 import { load as loadToday } from '../../routes/+page.server.ts';
 import { POST as postSession } from '../../routes/api/v1/sessions/+server.ts';
@@ -1343,4 +1348,245 @@ test('the same sets give the same next targets in any order', async () => {
 	expect(reversed.firstSets).toEqual(inOrder.firstSets.toReversed());
 	expect(reversed.targets).toEqual(inOrder.targets);
 	expect(inOrder.targets).not.toContain(null);
+});
+
+describe('the rest after a set', () => {
+	const [bench, press, incline] = defaultSetup.programme.days.push.exercises;
+	const NO_TIMER = defaultSetup.screens.workout.filter(({ component }) => component !== 'timer');
+
+	/** A setup whose one day has these exercises, with no warm-ups, and this rest timer if any. */
+	function setupOf(exercises: Partial<ExerciseInDay>[], timer?: { seconds?: number }): Setup {
+		const setup = structuredClone(defaultSetup);
+		setup.screens.workout = timer ? [...NO_TIMER, { component: 'timer', ...timer }] : [...NO_TIMER];
+		setup.programme.rotation = ['push'];
+		const entries = exercises.map((change, index) => ({
+			...[bench, press, incline][index],
+			warmup: undefined,
+			...change
+		}));
+		setup.programme.days = { push: { name: 'Push', exercises: entries } };
+		return setup;
+	}
+
+	/** Starts the day with a starting weight for every exercise, so that any set can be ticked. */
+	async function startWithWeights(setup: Setup) {
+		const workout = await startDay('push', setup);
+		for (const { key } of workout.exercises) {
+			workout.typeStartingWeight(key, '40');
+			workout.giveStartingWeight(key);
+		}
+		return workout;
+	}
+
+	/** The rest that follows each working set, by exercise. */
+	const rests = (workout: OpenWorkout) =>
+		workout.exercises.map(({ sets }) =>
+			sets.filter(({ type }) => type !== 'warmup').map(({ restSeconds }) => restSeconds)
+		);
+	const setOf = (workout: OpenWorkout, exercise: number, set: number) =>
+		workout.exercises[exercise].sets[set];
+
+	test.each([
+		{ rest: 'one number', restSeconds: 90, timer: { seconds: 200 }, expected: [90, 90, 90] },
+		{
+			rest: 'a list',
+			restSeconds: [60, 70, 80],
+			timer: { seconds: 200 },
+			expected: [60, 70, 80]
+		},
+		{ rest: '0', restSeconds: 0, timer: { seconds: 200 }, expected: [null, null, null] },
+		{ rest: "the setup's timer", timer: { seconds: 200 }, expected: [200, 200, 200] },
+		{ rest: 'a timer with no length', timer: {}, expected: [120, 120, 120] },
+		{ rest: 'no rest timer', expected: [null, null, null] }
+	])('is $rest, and starts when the set is ticked', async ({ restSeconds, timer, expected }) => {
+		const workout = await startWithWeights(setupOf([{ sets: 3, restSeconds }], timer));
+
+		expect(rests(workout)).toEqual([expected]);
+		for (const [index, seconds] of expected.entries()) {
+			const { id } = setOf(workout, 0, index);
+			markDone(workout, id);
+			expect(workout.rest).toEqual(
+				seconds && { startedAt: Date.now(), lengthSeconds: seconds, afterSetId: id }
+			);
+		}
+	});
+
+	test('of a set added past the end of a list is the last in the list', async () => {
+		const workout = await startWithWeights(setupOf([{ sets: 2, restSeconds: [60, 90] }]));
+
+		workout.addSet(workout.exercises[0].key);
+
+		expect(rests(workout)).toEqual([[60, 90, 90]]);
+	});
+
+	test('never follows a warm-up, and ticking one ends the rest that is running', async () => {
+		const workout = await startWithWeights(setupOf([{ warmup: 'barbell', restSeconds: 90 }]));
+		const [warmup] = warmupsAt(workout, 1);
+		expect(warmup.restSeconds).toBeNull();
+
+		markDone(workout, workingAt(workout, 1)[0].id);
+		markDone(workout, warmup.id);
+
+		expect(workout.rest).toBeNull();
+	});
+
+	test('stops when its own tick is taken back or its set is removed, and no other', async () => {
+		const workout = await startWithWeights(setupOf([{ sets: 3, restSeconds: 90 }]));
+		const [first, second, third] = workingAt(workout, 1);
+		markDone(workout, first.id);
+		markDone(workout, second.id);
+
+		undo(workout, first.id);
+		expect(workout.rest).toMatchObject({ afterSetId: second.id });
+		undo(workout, second.id);
+		expect(workout.rest).toBeNull();
+
+		markDone(workout, third.id);
+		workout.removeSet(third.id);
+		expect(workout.rest).toBeNull();
+	});
+
+	test("can be started by hand, with the timer's length or else 120 seconds", async () => {
+		const withTimer = await startDay('push', setupOf([{}], { seconds: 200 }));
+		withTimer.startRest();
+		expect(withTimer.rest).toEqual({ startedAt: Date.now(), lengthSeconds: 200 });
+		withTimer.finish();
+
+		const without = await startDay('push', setupOf([{ restSeconds: 30 }]));
+		without.startRest();
+		expect(without.rest).toMatchObject({ lengthSeconds: 120 });
+	});
+
+	test('keeps a changed length and a skip over a reload, without changing any set', async () => {
+		const workout = await startWithWeights(setupOf([{ sets: 2, restSeconds: 90 }]));
+		markDone(workout, setOf(workout, 0, 0).id);
+
+		workout.changeRestLength(15);
+		workout.changeRestLength(15);
+		workout.changeRestLength(-15);
+
+		const reloaded = await openWorkout();
+		expect(reloaded.rest).toMatchObject({ lengthSeconds: 105 });
+		expect(rests(reloaded)).toEqual([[90, 90]]);
+		reloaded.endRest();
+		expect((await openWorkout()).rest).toBeNull();
+	});
+
+	test('is counted down from the clock on the one-page screen, and says when it is over', async () => {
+		await startWithWeights(setupOf([{ restSeconds: 90 }]));
+		const data = await pageData<WorkoutData>(loadWorkout);
+		const open = () => new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+		const page = open();
+		const [row] = page.exercises[0].rows;
+		expect(row.rest).toBe('1:30');
+		page.toggleDone(row.id);
+		expect(page.restTimeLeft).toBe('1:30');
+
+		vi.setSystemTime(Date.now() + 30_000);
+		page.readClock();
+		expect(page.restTimeLeft).toBe('1:00');
+
+		await reopenApp();
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+		const later = open();
+		expect(later.restTimeLeft).toBeNull();
+		expect(later.isRestOver).toBe(true);
+	});
+
+	test.each([
+		{
+			sets: 'equal numbers',
+			first: 2,
+			second: 2,
+			expected: [
+				[null, null],
+				[90, 90]
+			]
+		},
+		{
+			sets: 'more for the first exercise',
+			first: 3,
+			second: 1,
+			expected: [[null, 30, 30], [90]]
+		},
+		{
+			sets: 'more for the last exercise',
+			first: 1,
+			second: 3,
+			expected: [[null], [90, 90, 90]]
+		}
+	])('in a superset with $sets is only after each round', async ({ first, second, expected }) => {
+		const workout = await startWithWeights(
+			setupOf([
+				{ sets: first, restSeconds: 30, superset: 'a' },
+				{ sets: second, restSeconds: 90, superset: 'a' }
+			])
+		);
+
+		expect(rests(workout)).toEqual(expected);
+	});
+
+	const superset = () =>
+		setupOf([
+			{ sets: 2, restSeconds: 30, superset: 'a' },
+			{ sets: 2, restSeconds: 60, superset: 'a' },
+			{ sets: 2, restSeconds: 90, superset: 'a' }
+		]);
+	const places = (workout: OpenWorkout) =>
+		workout.exercises.map(({ supersetPosition }) => supersetPosition);
+
+	test('in a superset starts at the last exercise, even if an earlier set is not ticked', async () => {
+		const workout = await startWithWeights(superset());
+
+		markDone(workout, setOf(workout, 2, 0).id);
+
+		expect(workout.rest).toMatchObject({ lengthSeconds: 90 });
+		markDone(workout, setOf(workout, 0, 0).id);
+		expect(workout.rest).toBeNull();
+	});
+
+	test('stays with a superset while two exercises are left in it', async () => {
+		const workout = await startWithWeights(superset());
+
+		workout.removeExercise(workout.exercises[1].key);
+		expect(places(workout)).toEqual([1, 1]);
+		expect(rests(workout)).toEqual([
+			[null, null],
+			[90, 90]
+		]);
+
+		workout.removeExercise(workout.exercises[1].key);
+		expect(places(workout)).toEqual([null]);
+		expect(rests(workout)).toEqual([[30, 30]]);
+	});
+
+	test('keeps a swapped exercise in its place in the superset, with some sets done', async () => {
+		const workout = await startWithWeights(superset());
+		markDone(workout, setOf(workout, 2, 0).id);
+
+		workout.swapExercise(workout.exercises[2].key, MACHINE_PRESS);
+
+		expect(places(workout)).toEqual([1, 1, 1, 1]);
+		expect(rests(workout)).toEqual([[null, null], [null, null], [90], [90]]);
+	});
+
+	test('numbers the sets of a part-done swap together', async () => {
+		const workout = await startWithWeights(setupOf([{ sets: 3, restSeconds: [60, 70, 80] }]));
+		markDone(workout, setOf(workout, 0, 0).id);
+
+		workout.swapExercise(workout.exercises[0].key, MACHINE_PRESS);
+
+		expect(rests(workout)).toEqual([[60], [70, 80]]);
+	});
+
+	test('of an added exercise is its own, never part of a superset', async () => {
+		const workout = await startWithWeights(superset());
+		workout.removeExercise(workout.exercises[2].key);
+
+		// The setup has this one in the superset, and it lands next to it.
+		workout.addExercise(incline.exercise);
+
+		expect(places(workout)).toEqual([1, 1, null]);
+		expect(rests(workout)[2]).toEqual([90, 90]);
+	});
 });

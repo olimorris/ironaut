@@ -42,7 +42,7 @@ A superset is two or more neighbouring exercises done in turn: one set of each, 
 
 A superset left with one exercise is no longer a superset.
 
-During a workout, notes show only on the screen with [the whole workout on one page](working-out.md#the-whole-workout-on-one-page). Rest times and supersets don't change anything during a workout yet.
+During a workout, notes, rest times and supersets apply only on the screen with [the whole workout on one page](working-out.md#the-whole-workout-on-one-page).
 
 Also in **Workouts**:
 

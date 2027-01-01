@@ -125,7 +125,7 @@ The same exercise can be listed twice in a day.
 
 ### Notes, rests and supersets
 
-Ironaut checks and saves these, and the Setup page describes them. Notes show during a workout on the [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) only. `restSeconds` and `superset` don't change anything during a workout yet.
+Ironaut checks and saves these, and the Setup page describes them. During a workout, all three apply on the [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) only.
 
 | Field         | Values                                                                                                       | Left out                                                                 |
 | ------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -135,7 +135,7 @@ Ironaut checks and saves these, and the Setup page describes them. Notes show du
 
 A list of rests includes one for the last set.
 
-Exercises next to each other in a day with the same label are one superset. It's done in turn: one set of each exercise in order, then round again. The exercises can have different numbers of sets, and one that has finished its sets is skipped. `restSeconds` means the same in a superset: the rest after each of that exercise's sets.
+Exercises next to each other in a day with the same label are one superset. It's done in turn: one set of each exercise in order, then round again. The exercises can have different numbers of sets, and one that has finished its sets is skipped. On the one-page screen a superset rests once per round, after the set of the last exercise that has one in that round, for that exercise's `restSeconds`. The other exercises' `restSeconds` aren't used.
 
 - A label has to be on at least two exercises in the day, all next to each other
 - Two supersets in one day need different labels
@@ -222,7 +222,7 @@ Messages are plain text. HTML in them is shown as typed.
 | `workout`      | Yes      | The [components](workout-screen.md) on the screen that shows one set at a time                                                   |
 | `workoutStyle` | No       | `"one-page"` for the whole workout on one page, or `"one-set"` for one set at a time. Left out, it means the same as `"one-set"` |
 
-`workoutStyle` is read when a workout starts, and that workout keeps its screen. People can also switch it on the Workouts page. The [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) doesn't use `workout`, but `workout` and [its required components](workout-screen.md#what-every-screen-needs) are needed whichever style is chosen.
+`workoutStyle` is read when a workout starts, and that workout keeps its screen. People can also switch it on the Workouts page. The [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) doesn't use `workout`, except for the length of the `rest` [`timer`](workout-screen.md#timer). `workout` and [its required components](workout-screen.md#what-every-screen-needs) are needed whichever style is chosen.
 
 ## Exercise IDs
 

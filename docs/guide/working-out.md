@@ -87,9 +87,27 @@ Each exercise shows its target, its note if it has one, and a row for each set, 
 - The weight and reps are already filled in, from the target or the warm-up. Change them to what you did
 - The box at the end ticks the set as done. Press it again to take the tick back and change the set
 
-A superset shows as ordinary exercises, one after the other. This screen has no rest timer, and doesn't use the [layout of the workout screen](../reference/workout-screen.md) from your setup. It records full reps only, so add partials and rest-pause reps in History afterwards.
+This screen doesn't use the [layout of the workout screen](../reference/workout-screen.md) from your setup, except for the length of its [rest timer](#rest-timer). It records full reps only, so add partials and rest-pause reps in History afterwards.
 
 With no history for an exercise on its equipment, enter a **Starting weight** and press **Use this weight**.
+
+### Rest timer
+
+Ticking a working or to-failure set starts a countdown at the foot of the screen, if a rest follows that set. The set shows how long it is, such as **Rest 1:30**. The length comes from the exercise's [rest times](changing-your-setup.md#notes-rest-times-and-supersets), or else from your setup's rest timer. Warm-ups have no rest.
+
+Press **−15 s**, **+15 s** or **Skip** to change the rest that's running. When the time is up, the screen says **Rest over** until you press **Dismiss** or tick another set. It makes no sound and sends no notification.
+
+Ticking any set ends the rest that's running. Taking back the tick that started it, or removing that set, stops it. To start a rest yourself, press **Start rest**. It lasts as long as your setup's rest timer, or 2 minutes.
+
+The rest is kept on your device, so it's still right after a reload or with no connection.
+
+### Supersets
+
+Exercises in a [superset](changing-your-setup.md#notes-rest-times-and-supersets) are shown together under the word **Superset**. Do one set of each in turn. You rest once per round, after the last exercise that has a set in it, for that exercise's rest time.
+
+A swapped-in exercise keeps the old one's place in the superset and its rest times. An exercise you add is never in a superset. If you remove all but one exercise of a superset, that one rests after its own sets.
+
+### Change the workout
 
 You can change the workout as you go. This changes only this workout, not your setup:
 

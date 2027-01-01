@@ -12,6 +12,7 @@ import { startServer, type Server } from './server.ts';
 // Every screen has to fit Apple's folding iPhone Duo, and folding it mustn't lose anything typed.
 
 const WEIGHT_FIELD = '.workout-screen input[inputmode="decimal"]';
+const REPS_FIELD = '.workout-screen input[inputmode="numeric"]';
 
 let server: Server;
 let person: Person;
@@ -44,6 +45,28 @@ async function useSetup(setup: Setup) {
 	await person.importSetup(path);
 	await person.acceptProposal();
 }
+
+// This needs the default setup, so it comes before the tests that change it. In its Push workout, Reps
+// is far down the page. Once the phone is open, a pane scrolls instead of the page and starts at the
+// top, so Reps is off the screen until the layout script scrolls to it.
+test('unfolding with the keyboard up gives split, with the field still filled and in view', async () => {
+	await person.holdDuo('closed');
+	await person.startWorkout('Push', '40');
+	// The keyboard comes up once the field is tapped, and typing goes on with it there.
+	await person.typeInto(REPS_FIELD, '1');
+	await person.holdDuoWithKeyboard('closed', 380);
+	await person.typeMore('2');
+	await person.markPage();
+
+	await person.holdDuoWithKeyboard('split', 340);
+
+	await expect
+		.poll(() => person.readFocusedField())
+		.toMatchObject({ name: 'numeric', value: '12', isInView: true });
+	expect(await person.isPageStillMarked()).toBe(true);
+	await person.holdDuo('closed');
+	await person.finishEarly();
+});
 
 describe.each([
 	{ name: 'the default setup', setup: null, day: 'Push' },
@@ -86,7 +109,10 @@ describe.each([
 test('folding the phone mid-set keeps what is typed and the focus, without reloading', async () => {
 	await person.holdDuo('closed');
 	await person.startWorkout('Workout A', '40');
+	const suggestedReps = Number(await person.readReps());
 	await person.tapButton('More reps');
+	const changedReps = suggestedReps + 1;
+	expect(await person.readReps()).toBe(String(changedReps));
 	// A weight that's only half typed.
 	await person.typeInto(WEIGHT_FIELD, '42.');
 	await person.markPage();
@@ -94,30 +120,13 @@ test('folding the phone mid-set keeps what is typed and the focus, without reloa
 	for (const position of ['split', 'upright', 'leftHalf', 'rightHalf', 'closed'] as const) {
 		await person.holdDuo(position);
 		expect(await person.readFocusedField()).toMatchObject({ name: 'decimal', value: '42.' });
+		expect(await person.readReps(), position).toBe(String(changedReps));
 		expect(await person.readScreen()).toContain('Workout A · Set 1 of 5');
 	}
 
 	expect(await person.isPageStillMarked()).toBe(true);
-	const reps = await person.logSet(40, 6);
-	expect(reps).toMatchObject({ weightKg: 42, fullReps: 6 });
+	expect(await person.saveSet()).toMatchObject({ weightKg: 42, fullReps: changedReps });
 	await person.finishEarly();
-});
-
-test('unfolding with the keyboard up gives split, with the field still filled and in view', async () => {
-	await person.holdDuo('closed');
-	await person.open('/settings/password');
-	// The keyboard comes up once the field is tapped, and typing goes on with it there.
-	await person.typeInto('input[name="newPassword"]', 'half ');
-	await person.holdDuoWithKeyboard('closed', 380);
-	await person.typeMore('a sent');
-	await person.markPage();
-
-	await person.holdDuoWithKeyboard('split', 340);
-
-	await expect
-		.poll(() => person.readFocusedField())
-		.toMatchObject({ value: 'half a sent', isInView: true });
-	expect(await person.isPageStillMarked()).toBe(true);
 });
 
 test('a message at the foot of the screen leaves every control in reach', async () => {

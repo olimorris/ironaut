@@ -369,10 +369,15 @@ export class Person {
 		const repsField = await this.page.waitForSelector(REPS_FIELD);
 		await repsField!.evaluate((input) => (input as HTMLInputElement).select());
 		await repsField!.type(String(fullReps));
+		return this.saveSet();
+	}
+
+	/** Logs the set on the screen with the weight and reps that are already in it. */
+	async saveSet(): Promise<LoggedSet> {
 		const set = {
 			exercise: await this.page.$eval('main h1', (heading) => heading.textContent),
 			weightKg: Number(await this.readField(WEIGHT_FIELD)),
-			fullReps: Number(await this.readField(REPS_FIELD))
+			fullReps: Number(await this.readReps())
 		};
 
 		const placeBefore = await this.readPlaceInWorkout();
@@ -411,6 +416,10 @@ export class Person {
 
 	readWeight() {
 		return this.readField(WEIGHT_FIELD);
+	}
+
+	readReps() {
+		return this.readField(REPS_FIELD);
 	}
 
 	private async readField(selector: string) {

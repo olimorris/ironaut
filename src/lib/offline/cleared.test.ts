@@ -172,12 +172,12 @@ const correctStrongSet = (fullReps: number, editedAt: Date) =>
 const setsOnServer = () =>
 	readHistory(db, ann.id, { from: '0000-01-01', to: '9999-12-31' }).flatMap(({ sets }) => sets);
 
-/** Ann's sessions and sets in the device's databases and localStorage, and everyone's unsent sets. */
+/** Ann's sessions, sets and offers in the device's databases and localStorage, and everyone's unsent sets. */
 async function keptOnDevice() {
 	await workoutsSaved();
 	const { entries } = await readPrivateData();
 	const isPartOfWorkout = (key: string) =>
-		['workout-in-progress', 'sessions/', 'sets/'].some((start) => key.startsWith(start));
+		['workout-in-progress', 'sessions/', 'sets/', 'offers/'].some((start) => key.startsWith(start));
 	return {
 		privateKeys: [...entries.keys()].filter(isPartOfWorkout),
 		unsentIds: (await readUnsentSets()).map(({ id }) => id),
@@ -689,5 +689,65 @@ describe('a workout on the one-page screen', () => {
 		const doneIds = [0, 1, 2].map((index) => rowOf(workout, index).id);
 		const sentIds = setsOnServer().map(({ id }) => id);
 		expect(sentIds.sort()).toEqual(doneIds.sort());
+	});
+});
+
+describe('the offer to save a finished workout to the setup', () => {
+	/** Removes a set that isn't ticked, ticks another, and finishes, so there's a change to offer. */
+	function finishWithChange(workout: OnePageWorkout) {
+		const { rows } = workout.exercises[0];
+		tick(workout, rows.length - 2);
+		workout.showPanel({ kind: 'set', setId: rows.at(-1)!.id });
+		workout.remove();
+		workout.finishAnyway();
+	}
+
+	test('is dropped by a refresh, and cannot be saved again', async () => {
+		await refresh();
+		finishWithChange(startOnePageWithSets(0));
+		const [offer] = storage.readOffers();
+		expect((await keptOnDevice()).privateKeys).toContain(`offers/${offer.id}`);
+
+		clear();
+		vi.setSystemTime(at(5));
+		await refresh();
+		expect(storage.readOffers()).toEqual([]);
+		// As an open page does when a name is typed.
+		storage.saveOffer({ ...offer, typedName: 'Arms' });
+
+		expect(storage.readOffers()).toEqual([]);
+		expect(await keptOnDevice()).toEqual(NOTHING);
+	});
+
+	test('cannot be made or kept by another tab that has not noticed the clear', async () => {
+		await refresh();
+		startOnePageWithSets(0);
+		await workoutsSaved();
+		const other = await openOtherTab();
+		const stale = openOnePage(other.storage);
+		clear();
+		vi.setSystemTime(at(5));
+
+		const refreshed = refresh();
+		finishWithChange(stale);
+		expect(other.storage.readOffers()).toHaveLength(1);
+		await refreshed;
+		await other.workoutsSaved();
+
+		expect(await keptOnDevice()).toEqual(NOTHING);
+		await reopenApp();
+		expect(storage.readOffers()).toEqual([]);
+	});
+
+	test('is kept if its workout started since', async () => {
+		await refresh();
+		clear();
+		vi.setSystemTime(at(5));
+		finishWithChange(startOnePageWithSets(0));
+
+		await refresh();
+		await reopenApp();
+
+		expect(storage.readOffers()).toHaveLength(1);
 	});
 });

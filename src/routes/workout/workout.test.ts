@@ -1143,7 +1143,14 @@ async function workoutsPage() {
 
 const workoutsHtml = (view: WorkoutsView, isProposalWaiting = false) =>
 	render(Workouts, {
-		props: { view, unit: 'kg', preview: () => [], problem: null, onstart: () => {} },
+		props: {
+			view,
+			unit: 'kg',
+			preview: () => [],
+			problem: null,
+			onstart: () => {},
+			onstartempty: () => {}
+		},
 		context: new Map([[IS_PROPOSAL_WAITING, () => isProposalWaiting]])
 	}).body;
 

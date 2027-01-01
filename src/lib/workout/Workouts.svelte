@@ -23,6 +23,7 @@
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import { IS_PROPOSAL_WAITING } from '#lib/ui/NavLinks.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import BrokenSetupWarning from './BrokenSetupWarning.svelte';
 	import WorkoutPreview from './WorkoutPreview.svelte';
 	import type { WeightUnit } from '#lib/weight.ts';
@@ -36,6 +37,7 @@
 		/** Why a workout couldn't be started. */
 		problem: string | null;
 		onstart: (dayKey: string) => void;
+		onstartempty: () => void;
 		/** Called when a preview opens or closes. */
 		onpreview?: (isOpen: boolean) => void;
 		/** Left out where nothing can be edited, such as without a connection. */
@@ -52,6 +54,7 @@
 		preview,
 		problem,
 		onstart,
+		onstartempty,
 		onpreview,
 		editing,
 		whyNotEditable = 'Editing your workouts needs a connection.',
@@ -119,6 +122,31 @@
 	{#if view.isReceivedSetupBroken}
 		<BrokenSetupWarning setupName={view.setupForNewWorkouts.setup.name} />
 	{/if}
+
+	{#if view.offers.length > 0}
+		<Card as="section" rows>
+			<h2 class="label">Not saved to your setup yet</h2>
+			{#each view.offers as offer (offer.id)}
+				<ListRow
+					title={offer.title}
+					detail={offer.detail}
+					href="/workouts/offer"
+					query="?id={offer.id}"
+				/>
+			{/each}
+		</Card>
+	{/if}
+
+	<Button variant="soft" size="large" disabled={view.dayInProgress !== null} onclick={onstartempty}>
+		Start empty workout
+	</Button>
+	{#if view.dayInProgress !== null}
+		<p class="quiet">Finish the workout in progress before you start another.</p>
+	{/if}
+	<!-- Always here, because screen readers only announce changes to an alert they know about. -->
+	<div class="problem" role="alert">
+		{#if problem && !isOpen}<WarningBox title={problem} />{/if}
+	</div>
 
 	<ul class="workouts">
 		{#each view.workouts as workout (workout.key)}
@@ -233,6 +261,10 @@
 	.quiet {
 		color: var(--color-quiet);
 		font-size: var(--text-second);
+	}
+
+	.problem:empty {
+		position: absolute;
 	}
 
 	.edits {

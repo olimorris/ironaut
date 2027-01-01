@@ -8,7 +8,7 @@
 		onWorkoutStorageChange,
 		WorkoutStorage
 	} from '#lib/workout/storage.ts';
-	import { savedTodayData, tryToStartWorkout } from '#lib/workout/today.ts';
+	import { savedTodayData, tryToStartEmptyWorkout, tryToStartWorkout } from '#lib/workout/today.ts';
 	import Workouts from '#lib/workout/Workouts.svelte';
 	import { openWorkouts, previewWorkout } from '#lib/workout/workouts.ts';
 	import { connection } from './connection.svelte.ts';
@@ -59,6 +59,13 @@
 		if (problem === null) goto(resolve('/workout'));
 	}
 
+	function startEmpty() {
+		if (!device) return;
+		const { storage, view } = device;
+		problem = tryToStartEmptyWorkout(storage, view.setupForNewWorkouts, new Date());
+		if (problem === null) goto(resolve('/workout'));
+	}
+
 	/** An open preview would be lost if the page opened again because the connection returned. */
 	function holdPage(isPreviewOpen: boolean) {
 		problem = null;
@@ -74,6 +81,7 @@
 			{preview}
 			{problem}
 			onstart={start}
+			onstartempty={startEmpty}
 			onpreview={holdPage}
 			isOffline
 		/>

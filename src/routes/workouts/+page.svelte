@@ -7,7 +7,12 @@
 	import { removeWorkout, setWorkoutStyle, type WorkoutStyle } from '#lib/setup/edit/index.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
-	import { receiveTodayData, toTodaySessions, tryToStartWorkout } from '#lib/workout/today.ts';
+	import {
+		receiveTodayData,
+		toTodaySessions,
+		tryToStartEmptyWorkout,
+		tryToStartWorkout
+	} from '#lib/workout/today.ts';
 	import Workouts, { type WorkoutEditing } from '#lib/workout/Workouts.svelte';
 	import { openWorkouts, previewWorkout, type WorkoutsView } from '#lib/workout/workouts.ts';
 	import { lastChange } from './last-change.svelte.ts';
@@ -46,6 +51,11 @@
 
 	function start(dayKey: string) {
 		problem = tryToStartWorkout(storage, view!.setupForNewWorkouts, dayKey, new Date());
+		if (problem === null) goto(resolve('/workout'));
+	}
+
+	function startEmpty() {
+		problem = tryToStartEmptyWorkout(storage, view!.setupForNewWorkouts, new Date());
 		if (problem === null) goto(resolve('/workout'));
 	}
 
@@ -144,6 +154,7 @@
 	{preview}
 	{problem}
 	onstart={start}
+	onstartempty={startEmpty}
 	onpreview={() => (problem = null)}
 	editing={setupToEdit && editingFor(setupToEdit)}
 	whyNotEditable="Your setup can't be edited, because this version of Ironaut can't read its format."

@@ -124,10 +124,15 @@ export class OnePageWorkout {
 		for (const exercise of this.exercises) {
 			const { supersetPosition } = exercise;
 			const isSuperset = supersetPosition !== null;
-			const key = isSuperset ? `superset-${supersetPosition}` : exercise.key;
 			const last = groups.at(-1);
-			if (last?.key === key) last.exercises.push(exercise);
-			else groups.push({ key, isSuperset, exercises: [exercise] });
+			if (isSuperset && last?.exercises[0].supersetPosition === supersetPosition) {
+				last.exercises.push(exercise);
+				continue;
+			}
+			// Not the superset's place: part of a swapped exercise can be moved away from the others, and
+			// then two groups have the same one.
+			const key = isSuperset ? `superset-${exercise.key}` : exercise.key;
+			groups.push({ key, isSuperset, exercises: [exercise] });
 		}
 		return groups;
 	});
@@ -148,6 +153,10 @@ export class OnePageWorkout {
 
 	get isFinished(): boolean {
 		return this.#open.isFinished;
+	}
+
+	get offerId(): string | undefined {
+		return this.#open.offerId;
 	}
 
 	get unsentSetCount(): number {
@@ -309,6 +318,25 @@ export class OnePageWorkout {
 
 	closePanel() {
 		this.isPanelOpen = false;
+	}
+
+	/** The ways that the exercise the panel is about can move. */
+	get panelMoves(): { step: -1 | 1; label: string }[] {
+		const index = this.exercises.findIndex(({ key }) => key === this.panelBlock?.key);
+		const moves = [
+			{ step: -1 as const, label: 'Move up' },
+			{ step: 1 as const, label: 'Move down' }
+		];
+		return index < 0 ? [] : moves.filter(({ step }) => this.exercises[index + step]);
+	}
+
+	move(step: -1 | 1) {
+		if (this.panel.kind !== 'exercise') return;
+		const { key } = this.panel;
+		this.#problemAt = null;
+		this.#open.moveExercise(key, step);
+		this.closePanel();
+		this.#focus(FOCUS.options(key));
 	}
 
 	chooseType(type: SetType) {

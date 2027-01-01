@@ -4,7 +4,7 @@ Your setup holds your training days and their order, the exercises with their se
 
 The **Setup** page shows it. To open it, go to **Workouts** and press **Setup**. While a change is waiting, **Workouts** is marked in the navigation, and the **Setup** link says so.
 
-You can [edit your workouts by hand](#edit-your-workouts) and [choose the workout screen](#choose-the-workout-screen). Everything else, and any edit an AI app or a [file you import](#export-and-import) makes, arrives as a proposal, and nothing changes until you accept it.
+You can [edit your workouts by hand](#edit-your-workouts), [save what you did in a workout](working-out.md#save-what-you-did-to-your-setup) and [choose the workout screen](#choose-the-workout-screen). Everything else, and any edit an AI app or a [file you import](#export-and-import) makes, arrives as a proposal, and nothing changes until you accept it.
 
 Editing and the Setup page need a connection.
 
@@ -50,7 +50,7 @@ Also in **Workouts**:
 - **Change order** sets the order the workouts come round in. Move them, then press **Save**
 - **Remove workout**, in a workout's preview, asks first and then removes it straight away. Past workouts stay in History. The last workout can't be removed
 
-A save or removal puts any change that's waiting for you out of date, so you can only reject it. A workout in progress keeps the version it started with. If your setup changed elsewhere while you were editing, nothing is saved, and what you typed stays on screen.
+A save or removal, including a save from a finished workout, puts any change that's waiting for you out of date, so you can only reject it. A workout in progress keeps the version it started with. If your setup changed elsewhere while you were editing, nothing is saved, and what you typed stays on screen.
 
 To undo a save or removal, press **Undo** in the message at the foot of the screen, or [restore the earlier version](#undo-a-change) later.
 

@@ -181,8 +181,17 @@ function saveNewWorkout(
 export function tryToStartWorkout(...args: Parameters<typeof startWorkout>): string | null {
 	const [, { setup }] = args;
 	const start = setup.screens.workoutStyle === 'one-page' ? startOpenWorkout : startWorkout;
+	return trySaving(() => start(...args));
+}
+
+/** As `tryToStartWorkout`, for one with no exercises, which is always done on the one-page screen. */
+export const tryToStartEmptyWorkout = (
+	...args: Parameters<typeof startUnplannedWorkout>
+): string | null => trySaving(() => startUnplannedWorkout(...args));
+
+function trySaving(start: () => void): string | null {
 	try {
-		start(...args);
+		start();
 		return null;
 	} catch (error) {
 		console.error("Couldn't save the new workout on this device", error);

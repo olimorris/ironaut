@@ -13,6 +13,7 @@
 	import SavedHistoryList from '../../routes/history/SavedHistoryList.svelte';
 	import SavedHistoryWorkout from '../../routes/history/SavedHistoryWorkout.svelte';
 	import HistoryScreen from '../../routes/history/+layout.svelte';
+	import OfferScreen from '../../routes/workouts/offer/OfferScreen.svelte';
 	import { openAgain } from './connection.svelte.ts';
 	import { offlineMessage } from './needs-connection.ts';
 	import OfflineToday from './OfflineToday.svelte';
@@ -73,6 +74,10 @@
 	<OfflineToday />
 {:else if path === '/workouts'}
 	<OfflineWorkouts otherwise={needsConnection} />
+{:else if path === '/workouts/offer'}
+	{#key page.url.search}
+		<OfferScreen id={page.url.searchParams.get('id')} />
+	{/key}
 {:else if path === '/history'}
 	<HistoryScreen>
 		<SavedHistoryList

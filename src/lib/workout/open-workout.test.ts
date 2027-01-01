@@ -1589,4 +1589,109 @@ describe('the rest after a set', () => {
 		expect(places(workout)).toEqual([1, 1, null]);
 		expect(rests(workout)[2]).toEqual([90, 90]);
 	});
+
+	test('follows the order on screen once an exercise of a superset has moved', async () => {
+		const workout = await startWithWeights(
+			setupOf([
+				{ sets: 1, restSeconds: 30, superset: 'a' },
+				{ sets: 1, restSeconds: 60, superset: 'a' },
+				{ sets: 1, restSeconds: 90 }
+			])
+		);
+		const { key } = workout.exercises[0];
+
+		workout.moveExercise(key, 1);
+		expect(places(workout)).toEqual([2, 2, null]);
+		expect(rests(workout)).toEqual([[null], [30], [90]]);
+
+		workout.moveExercise(key, 1);
+		expect(places(workout)).toEqual([null, null, null]);
+		expect(rests(workout)).toEqual([[60], [90], [30]]);
+	});
+
+	test('gives each group its own key when part of a swapped exercise moves out of a superset', async () => {
+		const workout = await startWithWeights(
+			setupOf([{ superset: 'a' }, { superset: 'a' }, { sets: 1 }])
+		);
+		markDone(workout, setOf(workout, 0, 0).id);
+		workout.swapExercise(workout.exercises[0].key, MACHINE_PRESS);
+		const { key } = workout.exercises[1];
+		workout.moveExercise(key, 1);
+		workout.moveExercise(key, 1);
+		const data = await pageData<WorkoutData>(loadWorkout);
+
+		const page = new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+
+		const keys = page.groups.map((group) => group.key);
+		expect(keys).toHaveLength(3);
+		expect(new Set(keys).size).toBe(3);
+	});
+});
+
+describe('moving an exercise', () => {
+	const order = (workout: OpenWorkout) => workout.exercises.map(({ position }) => position);
+
+	test('keeps each place and target, through ticking, swapping and a reload', async () => {
+		storeWorkout(1, '2026-12-29', Array(3).fill({ weightKg: 60, fullReps: 7 }));
+		let workout = await startDay();
+		const { key, target } = exerciseAt(workout, 1);
+
+		workout.moveExercise(key, 1);
+		markDone(workout, workingAt(workout, 1)[0].id);
+		workout = await openWorkout();
+
+		expect(order(workout)).toEqual([2, 1, 3, 4, 5]);
+		expect(exerciseAt(workout, 1).target).toEqual(target);
+
+		workout.swapExercise(exerciseAt(workout, 1).key, MACHINE_PRESS);
+		workout.swapExercise(exerciseAt(workout, 2).key, 'barbell-curl');
+		expect(order(workout)).toEqual([2, 1, 1, 3, 4, 5]);
+		expect(workout.exercises[0].exerciseId).toBe('barbell-curl');
+	});
+
+	test('does nothing past either end', async () => {
+		const workout = await startDay();
+
+		workout.moveExercise(workout.exercises[0].key, -1);
+		workout.moveExercise(workout.exercises.at(-1)!.key, 1);
+
+		expect(order(workout)).toEqual([1, 2, 3, 4, 5]);
+	});
+});
+
+describe('the offer to save a finished workout', () => {
+	test('is kept, with the sets waiting to send, once the workout has ended', async () => {
+		loseConnection();
+		const workout = await startUnplanned();
+		workout.addExercise(BENCH);
+		workout.typeStartingWeight(workout.exercises[0].key, '60');
+		workout.giveStartingWeight(workout.exercises[0].key);
+		markDone(workout, workout.exercises[0].sets.at(-1)!.id);
+
+		workout.finish();
+		const id = workout.offerId;
+		await reopenApp();
+
+		expect(storage().readWorkout()).toBeUndefined();
+		expect(storage().countWaitingSets()).toBe(1);
+		expect(storage().readOffers()).toMatchObject([{ id, setupDay: UNPLANNED_WORKOUT_DAY }]);
+
+		// Another workout leaves it there.
+		await startDay();
+		expect(storage().readOffers()).toHaveLength(1);
+
+		storage().removeOffer(id!);
+		await reopenApp();
+		expect(storage().readOffers()).toEqual([]);
+	});
+
+	test('is not made for a workout done as planned', async () => {
+		const workout = await startDay();
+		markDone(workout, warmupsAt(workout, 1)[0].id);
+
+		workout.finish();
+
+		expect(workout.offerId).toBeUndefined();
+		expect(storage().readOffers()).toEqual([]);
+	});
 });

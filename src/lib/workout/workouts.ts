@@ -5,6 +5,7 @@ import type { ExerciseInDay, Setup } from '#lib/setup/index.ts';
 import { fieldNumber } from '#lib/weight.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
 import { formatCountdown } from './components/countdown.ts';
+import { listOffers, type OfferSummary } from './offer.ts';
 import { localDate } from './rotation.ts';
 import type { WorkoutStorage } from './storage.ts';
 import { equipmentFor, historyForTargets, targetFor } from './targets.ts';
@@ -24,6 +25,8 @@ export interface WorkoutsView extends Pick<
 	TodayView,
 	'dayInProgress' | 'setupForNewWorkouts' | 'isReceivedSetupBroken' | 'shortRest'
 > {
+	/** Finished workouts that can still be saved to the setup. */
+	offers: OfferSummary[];
 	/** Those in the rotation first, in its order. */
 	workouts: WorkoutCard[];
 }
@@ -90,6 +93,7 @@ export function openWorkouts(storage: WorkoutStorage, data: TodayData, now: Date
 	const inOrder = new Set([...programme.rotation, ...Object.keys(programme.days)]);
 
 	return {
+		offers: listOffers(storage),
 		dayInProgress: today.dayInProgress,
 		setupForNewWorkouts: today.setupForNewWorkouts,
 		isReceivedSetupBroken: today.isReceivedSetupBroken,

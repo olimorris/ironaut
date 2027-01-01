@@ -98,6 +98,11 @@
 			>
 				Swap exercise
 			</Button>
+			{#each workout.panelMoves as move (move.step)}
+				<Button variant="outlined" size="large" onclick={() => workout.move(move.step)}>
+					{move.label}
+				</Button>
+			{/each}
 		{/if}
 		{@render removal('exercise')}
 	{:else if panel.kind === 'equipment'}

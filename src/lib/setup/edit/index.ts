@@ -13,6 +13,7 @@ export {
 	changeExercise,
 	moveExercise,
 	removeExercise,
+	setExercises,
 	setSupersets
 } from './exercises';
 export {

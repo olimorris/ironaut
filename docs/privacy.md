@@ -51,6 +51,7 @@ Removing a person deletes their account and all their data from the database. Ba
   - downloaded history: your recent workouts, and older ones that your targets depend on
   - the exercises, both built-in and added by you, your equipment and your weight unit
   - the workout in progress, and the sessions and sets logged on the device
+  - finished workouts that you haven't yet saved to your setup or said no to, including any name you've typed for a new one
 - **Sets that haven't been sent to the server**, including changes and removals, and any the server refused
 
 **Signing out removes what's kept for training without a connection, and so does someone else signing in.** It's also removed if your sign-in ends some other way, once the app finds out. A device that's offline can't know, so if your sign-in ends while it is, the data stays until the app next reaches the server.

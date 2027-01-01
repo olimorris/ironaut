@@ -6,15 +6,17 @@ Open Ironaut once on each device while you're online and signed in, so that it c
 
 ## What works offline
 
-- Starting your next workout, or another day
+- Starting your next workout, another day or an empty workout
 - Looking through your workouts and previewing them in **Workouts**
 - Logging sets, with targets, warm-ups and timers, on either workout screen
 - **Undo**, **Swap**, **Equipment** and **Finish**
+- Deciding not to [save what you did to your setup](working-out.md#save-what-you-did-to-your-setup), or leaving it for later
 - Looking through recent workouts in **History**, and editing or removing their sets. The device saves at least your last 30, and older ones need a connection
 
 These need a connection:
 
 - **Exercises**, including adding your own
+- Saving a finished workout to your setup. The offer stays on the device until there's a connection
 - Adding, editing, reordering and removing workouts. If the connection drops while you're editing, what you've changed stays on screen, and you can save once it's back
 - Switching the [workout screen](working-out.md#the-whole-workout-on-one-page), which is an edit of your setup
 - **Setup**, including accepting, restoring, importing and exporting
@@ -40,7 +42,7 @@ Ironaut says how many were refused. Press **See why** to find them in History, u
 
 ## Signing out and sharing a device
 
-Sign out with **Sign out** on Today, or **Sign out of all devices** in Settings. Signing out removes the device's copy of your workouts and setup, and **any workout in progress**. So does your session ending, or someone else signing in.
+Sign out with **Sign out** on Today, or **Sign out of all devices** in Settings. Signing out removes the device's copy of your workouts and setup, **any workout in progress** and any finished workout you haven't yet saved to your setup or said no to. So does your session ending, or someone else signing in.
 
 Waiting sets stay. They're sent when you sign in on that device again, and are never shown to or logged for anyone else. Ironaut doesn't ask before you sign out with sets waiting, and **Sign out of all devices** doesn't send sets waiting on your other devices.
 

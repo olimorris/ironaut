@@ -1,6 +1,7 @@
 <!-- The navigation on a desktop. -->
 <script lang="ts">
 	import NavLinks from './NavLinks.svelte';
+	import Version from './Version.svelte';
 	import Wordmark from './Wordmark.svelte';
 
 	let { current }: { current: string | null } = $props();
@@ -9,6 +10,10 @@
 <nav class="sidebar" aria-label="Main">
 	<div class="brand"><Wordmark /></div>
 	<NavLinks {current} />
+	<!-- Anyone can open the offline page, so it doesn't say which version this is. -->
+	{#if current !== '/offline'}
+		<div class="foot"><Version /></div>
+	{/if}
 </nav>
 
 <style>
@@ -38,8 +43,16 @@
 		padding: 0 var(--space-3) var(--space-5);
 	}
 
+	/* At the bottom, or after the links if the window is too short for that. */
+	.foot {
+		flex: none;
+		margin-top: auto;
+		padding-top: var(--space-3);
+	}
+
+	/* The navigation links only, which are the direct children. */
 	.sidebar :global {
-		a {
+		> a {
 			display: flex;
 			flex: none;
 			align-items: center;
@@ -52,11 +65,11 @@
 			text-decoration: none;
 		}
 
-		a:hover {
+		> a:hover {
 			color: var(--color-text);
 		}
 
-		a[aria-current='page'] {
+		> a[aria-current='page'] {
 			background: var(--color-tint);
 			color: var(--color-main);
 			font-weight: 700;

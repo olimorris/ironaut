@@ -17,10 +17,13 @@ const places = Object.keys(PLACES) as Place[];
 
 /** Each link's name as a screen reader says it, its address, and whether it's the current page. */
 const linksIn = (body: string) =>
-	[...body.matchAll(/<a\s([^>]*)>(.*?)<\/a>/gs)].map(([, attributes, inside]) => ({
-		name: inside.replace(/<svg.*?<\/svg>|<[^>]*>/gs, '').trim(),
-		current: attributes.includes('aria-current="page"')
-	}));
+	[...body.matchAll(/<a\s([^>]*)>(.*?)<\/a>/gs)]
+		// The sidebar also links to the version and commit, which `Version.test.ts` covers.
+		.filter(([, attributes]) => !attributes.includes('href="https://github.com/'))
+		.map(([, attributes, inside]) => ({
+			name: inside.replace(/<svg.*?<\/svg>|<[^>]*>/gs, '').trim(),
+			current: attributes.includes('aria-current="page"')
+		}));
 const linksOf = (place: Place, current: string | null) =>
 	linksIn(render(PLACES[place], { props: { current } }).body);
 
@@ -46,6 +49,13 @@ test('only pages that exist are listed', () => {
 test.each(places)('only the current page is marked in the %s', (place) => {
 	expect(linksOf(place, '/').filter(({ current }) => current)).toMatchObject([{ name: 'Today' }]);
 	expect(linksOf(place, null).some(({ current }) => current)).toBe(false);
+});
+
+test('the sidebar links to GitHub, except on the offline page', () => {
+	const sidebar = (current: string) => render(Sidebar, { props: { current } }).body;
+
+	expect(sidebar('/')).toContain('aria-label="Ironaut on GitHub"');
+	expect(sidebar('/offline')).not.toContain('https://github.com/');
 });
 
 test('the side strip shows icons, and keeps the names for screen readers', () => {

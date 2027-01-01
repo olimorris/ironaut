@@ -8,6 +8,8 @@ COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 COPY package.json bun.lock ./
 
 FROM tools AS build
+# The build reads the commit from .git (docs/adr/T117). Without one, it shows no hash.
+RUN apt-get update && apt-get install -y --no-install-recommends git
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY . .
 RUN bun run build

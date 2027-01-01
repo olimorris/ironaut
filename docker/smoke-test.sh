@@ -89,6 +89,14 @@ trap clean_up EXIT
 echo '--- Build the image'
 plain build app
 
+echo "--- The image has no .git, and the app has the commit's hash"
+docker run --rm "${COMPOSE_PROJECT_NAME}-app" sh -c 'test ! -e /app/.git'
+# In a worktree or a zip download there's no commit the build can read.
+if [ -d .git ]; then
+	commit=$(git rev-parse HEAD)
+	docker run --rm "${COMPOSE_PROJECT_NAME}-app" grep -rqF "$commit" /app/build
+fi
+
 echo '--- With compose.no-caddy.yaml: it gets healthy and answers on 127.0.0.1'
 start no_caddy
 expect '/health on 127.0.0.1' "$(curl --fail --silent --show-error --max-time 10 "$address/health")" ok

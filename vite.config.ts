@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import adapter from '@sveltejs/adapter-node';
@@ -6,7 +7,13 @@ import type { Adapter } from '@sveltejs/kit';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
+const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
+
 export default defineConfig(({ command }) => ({
+	define: {
+		__VERSION__: JSON.stringify(version),
+		__COMMIT__: JSON.stringify(readCommit())
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -49,6 +56,22 @@ export default defineConfig(({ command }) => ({
 		]
 	}
 }));
+
+/**
+ * The hash of the commit that's checked out, or null if it can't be read, as in a zip download. It
+ * only looks in this folder's `.git`, never in a repository that the folder happens to be inside.
+ */
+function readCommit() {
+	try {
+		return execFileSync('git', ['--git-dir=.git', 'rev-parse', 'HEAD'], {
+			cwd: import.meta.dirname,
+			encoding: 'utf8',
+			stdio: ['ignore', 'pipe', 'ignore']
+		}).trim();
+	} catch {
+		return null;
+	}
+}
 
 /**
  * Has `/service-worker.js` served with `no-cache`. A proxy or CDN can keep `.js` files for hours

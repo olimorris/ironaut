@@ -7,6 +7,7 @@
 	import Message, { type Shown } from '#lib/ui/Message.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import Version from '#lib/ui/Version.svelte';
 	import { WEIGHT_UNITS } from '#lib/weight.ts';
 
 	let { data } = $props();
@@ -90,6 +91,8 @@
 <form class="sign-out" method="POST" action="?/signOutEverywhere">
 	<Button type="submit" variant="outlined">Sign out of all devices</Button>
 </form>
+
+<Version />
 
 <Message {message} ondismiss={() => (message = null)} />
 

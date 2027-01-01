@@ -100,6 +100,14 @@ test('the page has the units, Appearance, the links to equipment and password, a
 	}
 });
 
+test('the link to GitHub is below everything else', async () => {
+	const body = await openSettings(signedInDevice(db, ann));
+
+	expect(body.indexOf('aria-label="Ironaut on GitHub"')).toBeGreaterThan(
+		body.indexOf('action="?/signOutEverywhere"')
+	);
+});
+
 test('only the admin sees the link to People', async () => {
 	const admin = await addAccount(db, 'Cara', 'admin');
 

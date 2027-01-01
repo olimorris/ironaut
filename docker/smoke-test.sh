@@ -1,8 +1,8 @@
 #!/bin/bash
 # Checks that the Docker install works: the image builds, the app gets healthy without running as
-# root, the app can write backups, a password can be reset inside the container, the database outlives
-# a rebuilt container, and /health answers the way compose.yaml (through Caddy), compose.no-caddy.yaml
-# and compose.proxy-network.yaml promise. CI runs it.
+# root, the app can write backups, a password can be reset and 2FA turned off inside the container,
+# the database outlives a rebuilt container, and /health answers the way compose.yaml (through Caddy),
+# compose.no-caddy.yaml and compose.proxy-network.yaml promise. CI runs it.
 #
 #     bash docker/smoke-test.sh
 #
@@ -50,12 +50,21 @@ first_started() {
 		console.log(db.prepare("select created_at from installation").pluck().get());'
 }
 
-# The stored password hash of the account that the password reset is checked on.
+# The stored password hash of the account that the password reset and 2FA commands are checked on.
 password_hash() {
 	no_caddy exec -T app node -e '
 		const Database = require("better-sqlite3");
 		const db = new Database(process.env.DATABASE_PATH, { readonly: true });
 		console.log(db.prepare("select password_hash from users where username_key = ?").pluck().get("smoke"));'
+}
+
+# How many rows of 2FA data that account has: its authenticator key, then its recovery codes.
+two_factor_rows() {
+	no_caddy exec -T app node -e '
+		const Database = require("better-sqlite3");
+		const db = new Database(process.env.DATABASE_PATH, { readonly: true });
+		const rows = (table) => db.prepare(`select count(*) from ${table} join users on users.id = user_id where username_key = ?`).pluck().get("smoke");
+		console.log(rows("authenticators"), rows("recovery_codes"));'
 }
 
 expect() {
@@ -104,10 +113,26 @@ no_caddy exec -T app node -e '
 	db.prepare("insert into users (username, username_key, role, password_hash, created_at) values (?, ?, ?, ?, ?)")
 		.run("smoke", "smoke", "member", "old hash", Date.now());'
 echo 'a new password for the smoke test' | no_caddy exec -T app node scripts/reset-password.ts smoke
-if [ "$(password_hash)" = 'old hash' ]; then
+# Assigned first, because a command that fails inside `if [ ... ]` doesn't stop the script.
+hash=$(password_hash)
+if [ "$hash" = 'old hash' ]; then
 	echo "The password reset didn't change the stored hash" >&2
 	exit 1
 fi
+
+echo '--- The command that turns 2FA off deletes the key and the recovery codes'
+# Nothing reads the key or the code here, so they're placeholders.
+no_caddy exec -T app node -e '
+	const Database = require("better-sqlite3");
+	const db = new Database(process.env.DATABASE_PATH);
+	const id = db.prepare("select id from users where username_key = ?").pluck().get("smoke");
+	db.prepare("insert into authenticators (user_id, key, created_at, enabled_at) values (?, ?, ?, ?)")
+		.run(id, "a key", Date.now(), Date.now());
+	db.prepare("insert into recovery_codes (user_id, code_hash) values (?, ?)").run(id, "a code hash");'
+no_caddy exec -T app node scripts/turn-off-2fa.ts smoke
+# The command also succeeds if 2FA was already off, so look at what's left.
+rows=$(two_factor_rows)
+expect 'Rows in authenticators and recovery_codes' "$rows" '0 0'
 
 echo '--- Rebuild the image and replace the container: the database is still there'
 before=$(first_started)

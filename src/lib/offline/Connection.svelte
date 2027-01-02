@@ -23,6 +23,8 @@
 	const SEND_AGAIN_AFTER_MS = 30_000;
 	/** Longer than the service worker waits for a page, so by then this one would have gone. */
 	const LEAVE_WITHIN_MS = 15_000;
+	/** Longer than SvelteKit waits after a click on a link, which is 100 ms at most. */
+	const NAVIGATE_WITHIN_MS = 1000;
 
 	const lostConnection = () => (connection.isOffline = true);
 	let tryNow = () => {};
@@ -62,7 +64,25 @@
 	let isLeaving = $state(false);
 	let leavingTimer: ReturnType<typeof setTimeout> | undefined;
 
+	/** Set from a click on a link until SvelteKit starts the navigation. It lets the browser repaint first. */
+	let isLinkClicked = $state(false);
+	let linkClickedTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** Has to run after SvelteKit's own click handler, which is on the `<html>` element. */
+	function onWindowClick(event: MouseEvent) {
+		const isOnLink = event.target instanceof Element && event.target.closest('a') !== null;
+		// SvelteKit prevents the browser's own navigation when it's going to navigate itself.
+		if (!isOnLink || !event.defaultPrevented) return;
+		isLinkClicked = true;
+		clearTimeout(linkClickedTimer);
+		// Something else may have prevented it, and then no navigation follows.
+		linkClickedTimer = setTimeout(() => (isLinkClicked = false), NAVIGATE_WITHIN_MS);
+	}
+
 	beforeNavigate((navigation) => {
+		// From here `isLeaving` or `navigating.to` says so, unless the navigation is cancelled.
+		isLinkClicked = false;
+		clearTimeout(linkClickedTimer);
 		if (!navigation.willUnload) {
 			openChosenPageInstead(navigation);
 			return;
@@ -75,7 +95,7 @@
 
 	$effect(() => {
 		// Opening this page again would cancel a navigation to another.
-		const isNavigating = isLeaving || navigating.to !== null;
+		const isNavigating = isLinkClicked || isLeaving || navigating.to !== null;
 		if (!canReopen || !page.error?.offline || connection.keepPageOpen || isNavigating) return;
 		canReopen = false;
 		openAgain(page.url);
@@ -160,7 +180,7 @@
 	});
 </script>
 
-<svelte:window onoffline={lostConnection} ononline={() => tryNow()} />
+<svelte:window onclick={onWindowClick} onoffline={lostConnection} ononline={() => tryNow()} />
 <svelte:document onvisibilitychange={onVisibilityChange} />
 
 <!-- Always here, because screen readers only announce changes to a region they know about. -->

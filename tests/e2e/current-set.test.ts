@@ -247,4 +247,18 @@ describe('folding part way through typing', () => {
 		}
 		expect(await person.isPageStillMarked()).toBe(true);
 	});
+
+	test('keeps the focus in the weight when the page has no layout for a moment', async () => {
+		await person.useDuo();
+		await startPush();
+		await person.holdDuo('split');
+		await person.retype(weightOf('set 2'), '62.');
+		await person.holdDuo('upright');
+
+		// At this width, a page with no layout has a button in the field's place.
+		await person.loseDuoLayoutForAMoment();
+		// The whole name, because the button's has the weight after it.
+		await vi.waitFor(async () => expect(await person.readFocusedName()).toBe(weightOf('set 2')));
+		expect(await person.readNamedField(weightOf('set 2'))).toBe('62.');
+	});
 });

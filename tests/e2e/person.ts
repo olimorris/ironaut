@@ -130,6 +130,22 @@ export class Person {
 		await this.waitForLayout(DUO_POSITIONS[position].layout, DUO_POSITIONS[position].side);
 	}
 
+	/**
+	 * Takes the Duo's layout away for a moment, as can happen part way through a fold, and has the
+	 * browser act on that before it next draws the page.
+	 */
+	async loseDuoLayoutForAMoment() {
+		await this.page.evaluate(async () => {
+			const root = document.documentElement;
+			const layout = root.dataset.layout!;
+			delete root.dataset.layout;
+			// Measuring makes the browser apply the styles now.
+			root.getBoundingClientRect();
+			await new Promise((done) => setTimeout(done, 50));
+			root.dataset.layout = layout;
+		});
+	}
+
 	private async setDuoSize(position: DuoPosition, height?: number) {
 		const size = DUO_POSITIONS[position];
 		this.duo!.position = position;

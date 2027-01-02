@@ -13,15 +13,27 @@
 	 * this moves the focus to the one shown in its place, which has the same `data-focus`.
 	 */
 	function handOverFocus(control: HTMLElement) {
-		// A change of size is reported before the browser takes the focus from what's hidden.
-		const observer = new ResizeObserver(() => {
-			if (document.activeElement !== control || control.checkVisibility()) return;
+		function focusTheOneShown() {
+			if (control.checkVisibility()) return;
 			const selector = `[data-focus="${control.dataset.focus}"]`;
 			const marked = control.parentElement!.querySelectorAll<HTMLElement>(selector);
 			[...marked].find((element) => element.checkVisibility())?.focus();
+		}
+		// A change of size is usually reported while what's hidden still has the focus.
+		const observer = new ResizeObserver(() => {
+			if (document.activeElement === control) focusTheOneShown();
 		});
 		observer.observe(control);
-		return () => observer.disconnect();
+		// But when the browser applies new styles between two frames, as it can part way through a fold,
+		// it may take the focus first. The focus goes nowhere then, so there's no `relatedTarget`.
+		function onBlur(event: FocusEvent) {
+			if (!event.relatedTarget) focusTheOneShown();
+		}
+		control.addEventListener('blur', onBlur);
+		return () => {
+			observer.disconnect();
+			control.removeEventListener('blur', onBlur);
+		};
 	}
 </script>
 

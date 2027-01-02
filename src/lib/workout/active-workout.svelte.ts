@@ -35,6 +35,8 @@ export interface WorkoutData {
 	/** Hidden ones too, because the setup and history can use them. */
 	exercises: readonly PickableExercise[];
 	equipment: readonly Equipment[];
+	/** The sizes of plate they have, for all their barbells, heaviest first. */
+	platesKg: readonly number[];
 	/** From the server, oldest first: all of it, or what the targets need. */
 	history: readonly SessionWithSets[];
 	/**

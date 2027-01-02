@@ -1,7 +1,7 @@
 // Checks what's sent to add or change equipment. A screen can use it before sending, too.
 
 import { z } from 'zod';
-import { EQUIPMENT_TYPES } from '../exercises';
+import { EQUIPMENT_TYPES, type EquipmentType } from '../exercises';
 import { countSteps, MAX_WEIGHT_COUNT, type Weights } from './weights';
 
 export const MAX_NAME_LENGTH = 100;
@@ -72,14 +72,35 @@ const weights = z.unknown().transform((value, context): Weights => {
 	return z.NEVER;
 });
 
-const newEquipment = z.strictObject({
-	name,
-	type: z.enum(EQUIPMENT_TYPES, { error: `Choose one of: ${EQUIPMENT_TYPES.join(', ')}.` }),
-	weights
+const newEquipment = z
+	.strictObject({
+		name,
+		type: z.enum(EQUIPMENT_TYPES, { error: `Choose one of: ${EQUIPMENT_TYPES.join(', ')}.` }),
+		weights,
+		barKg: weight.optional()
+	})
+	.superRefine(({ type, barKg }, context) => {
+		const problem = barProblem(type, barKg);
+		if (problem) {
+			context.addIssue({ code: 'custom', path: [problem.field], message: problem.message });
+		}
+	});
+
+/** A piece keeps the type it was added with. Check `barKg` against that type with `barProblem`. */
+const equipmentChange = z.strictObject({
+	name: name.optional(),
+	weights: weights.optional(),
+	barKg: weight.optional()
 });
 
-/** A piece keeps the type it was added with. */
-const equipmentChange = z.strictObject({ name: name.optional(), weights: weights.optional() });
+/** What's wrong with giving a piece of this type a bar weight, if it's given one. */
+export function barProblem(
+	type: EquipmentType,
+	barKg: number | undefined
+): InputProblem | undefined {
+	if (barKg === undefined || type === 'barbell') return undefined;
+	return { field: 'barKg', message: 'Only a barbell has a bar weight.' };
+}
 
 export type NewEquipment = z.infer<typeof newEquipment>;
 export type EquipmentChange = z.infer<typeof equipmentChange>;

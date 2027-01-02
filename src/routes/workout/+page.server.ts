@@ -1,5 +1,6 @@
 import { getDb } from '#lib/server/db/index.ts';
 import { listEquipment } from '#lib/server/equipment/index.ts';
+import { readPlates } from '#lib/server/equipment/plates.ts';
 import { listUserExercises } from '#lib/server/exercises/index.ts';
 import { readHistory } from '#lib/server/history/index.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
@@ -18,6 +19,7 @@ export const load: PageServerLoad = ({ locals }) => {
 		accountId: userId,
 		weightUnit: weightUnit(db, userId),
 		equipment: listEquipment(db, userId),
+		platesKg: readPlates(db, userId),
 		exercises: listUserExercises(db, userId),
 		// All of it, because rules can count back through any number of sessions.
 		history: readHistory(db, userId, { from: '0000-01-01', to: '9999-12-31' })

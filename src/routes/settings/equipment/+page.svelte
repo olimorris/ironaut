@@ -8,7 +8,8 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import { toLabel } from '#lib/ui/ExercisePicker.svelte';
 	import EquipmentForm from './EquipmentForm.svelte';
-	import { summarise } from './weight-fields.ts';
+	import PlatesForm from './PlatesForm.svelte';
+	import { platesFieldFor, summarise } from './weight-fields.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -17,6 +18,7 @@
 
 	let isAdding = $state(false);
 	let isEditing = $state(false);
+	let isEditingPlates = $state(false);
 	/** Kept after the panel closes, so that it doesn't empty while closing. */
 	let edited = $state.raw<Piece>();
 	let done = $state.raw<{ text: string } | null>(null);
@@ -31,7 +33,7 @@
 	}
 
 	function finish(text: string) {
-		isAdding = isEditing = false;
+		isAdding = isEditing = isEditingPlates = false;
 		done = { text };
 	}
 </script>
@@ -84,6 +86,20 @@
 	<p>You have no equipment. Add what you can load.</p>
 {/if}
 
+<Card rows>
+	<ListRow
+		title="Plates"
+		detail="For all your barbells"
+		lines={[`${platesFieldFor(data.platesKg, data.unit)} ${data.unit}`]}
+	>
+		{#snippet end()}
+			<Button variant="outlined" aria-label="Edit plates" onclick={() => (isEditingPlates = true)}>
+				Edit
+			</Button>
+		{/snippet}
+	</ListRow>
+</Card>
+
 <Panel bind:open={isAdding} title="Add equipment">
 	<EquipmentForm unit={data.unit} ondone={finish} />
 </Panel>
@@ -92,6 +108,14 @@
 	{#if edited}
 		<EquipmentForm piece={edited} unit={data.unit} {isLastOfType} ondone={finish} />
 	{/if}
+</Panel>
+
+<Panel bind:open={isEditingPlates} title="Edit plates">
+	<PlatesForm
+		platesKg={data.platesKg}
+		unit={data.unit}
+		onsaved={() => finish('Saved your plates.')}
+	/>
 </Panel>
 
 <Notice change={done} ondismiss={() => (done = null)} />

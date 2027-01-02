@@ -2,7 +2,12 @@
 // touches only their equipment.
 
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
-import type { Equipment, EquipmentChange, NewEquipment } from '../../equipment/index.ts';
+import {
+	DEFAULT_BAR_KG,
+	type Equipment,
+	type EquipmentChange,
+	type NewEquipment
+} from '../../equipment/index.ts';
 import { EQUIPMENT_TYPES } from '../../exercises/index.ts';
 import type { Db } from '../db/index.ts';
 import { equipment } from '../db/schema.ts';
@@ -12,8 +17,15 @@ const columns = {
 	id: equipment.id,
 	name: equipment.name,
 	type: equipment.type,
-	weights: equipment.weights
+	weights: equipment.weights,
+	barKg: equipment.barKg
 };
+
+type StoredPiece = Pick<typeof equipment.$inferSelect, keyof typeof columns>;
+
+/** Fills in the default bar weight on a barbell, and leaves it off everything else. */
+const toPiece = ({ barKg, ...piece }: StoredPiece): Equipment =>
+	piece.type === 'barbell' ? { ...piece, barKg: barKg ?? DEFAULT_BAR_KG } : piece;
 
 /** The person's piece with this ID, unless they've removed it. */
 const theirs = (userId: number, id: string) =>
@@ -27,7 +39,14 @@ export function listEquipment(db: Db, userId: number): Equipment[] {
 		.from(equipment)
 		.where(and(eq(equipment.userId, userId), isNull(equipment.removedAt)))
 		.orderBy(asc(equipment.createdAt), sql`rowid`)
-		.all();
+		.all()
+		.map(toPiece);
+}
+
+/** Undefined if the person has no such piece, or has removed it. */
+export function findEquipment(db: Db, userId: number, id: string): Equipment | undefined {
+	const stored = db.select(columns).from(equipment).where(theirs(userId, id)).get();
+	return stored && toPiece(stored);
 }
 
 /** Leaves out removed pieces. Doesn't add the starting equipment, unlike `listEquipment`. */
@@ -41,14 +60,18 @@ export const countEquipment = (db: Db, userId: number): number =>
 export function addEquipment(db: Db, userId: number, piece: NewEquipment): Equipment {
 	// First, or adding a barbell would stand in for the starting one.
 	addStartingEquipment(db, userId);
-	return db
+	const stored = db
 		.insert(equipment)
 		.values({ ...piece, userId })
 		.returning(columns)
 		.get();
+	return toPiece(stored);
 }
 
-/** Returns the changed piece, or undefined if the person has no such piece. */
+/**
+ * Returns the changed piece, or undefined if the person has no such piece. Only a barbell can be given
+ * `barKg`, so check it with `barProblem` first.
+ */
 export function changeEquipment(
 	db: Db,
 	userId: number,
@@ -56,10 +79,16 @@ export function changeEquipment(
 	change: EquipmentChange
 ): Equipment | undefined {
 	// Drizzle refuses an update with nothing to set.
-	if (change.name === undefined && change.weights === undefined) {
-		return db.select(columns).from(equipment).where(theirs(userId, id)).get();
-	}
-	return db.update(equipment).set(change).where(theirs(userId, id)).returning(columns).get();
+	const isEmpty = Object.values(change).every((value) => value === undefined);
+	if (isEmpty) return findEquipment(db, userId, id);
+
+	const stored = db
+		.update(equipment)
+		.set(change)
+		.where(theirs(userId, id))
+		.returning(columns)
+		.get();
+	return stored && toPiece(stored);
 }
 
 /**

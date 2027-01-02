@@ -53,7 +53,7 @@ const bar = { name: 'Short bar', type: 'barbell', weights: { listKg: [10, 20] } 
 
 test('adds, lists, changes and removes', async () => {
 	const added = await send(POST, ann, { body: bar });
-	expect(added).toEqual({ status: 201, reply: { id: expect.any(String), ...bar } });
+	expect(added).toEqual({ status: 201, reply: { id: expect.any(String), ...bar, barKg: 20 } });
 	const { id } = added.reply;
 	expect(await list(ann)).toContainEqual(added.reply);
 
@@ -84,6 +84,28 @@ test('bad input gets a 400 that names the field', async () => {
 		status: 400,
 		reply: { field: 'body' }
 	});
+});
+
+test('a barbell has a bar weight, which can be sent', async () => {
+	const added = await send(POST, ann, { body: { ...bar, barKg: 10 } });
+	expect(added).toMatchObject({ status: 201, reply: { barKg: 10 } });
+
+	const { id } = added.reply;
+	const changed = await send(PATCH, ann, { id, body: { barKg: 7.5 } });
+	expect(changed).toEqual({ status: 200, reply: { ...added.reply, barKg: 7.5 } });
+	for (const piece of await list(ann)) expect('barKg' in piece).toBe(piece.type === 'barbell');
+});
+
+test('a bar weight is refused for other types, and when it is out of range', async () => {
+	const pieces = await list(ann);
+	const idOf = (type: string) => pieces.find((piece) => piece.type === type)!.id;
+	const refused = { status: 400, reply: { field: 'barKg', message: expect.any(String) } };
+
+	expect(await send(POST, ann, { body: { ...bar, type: 'cable', barKg: 20 } })).toEqual(refused);
+	expect(await send(POST, ann, { body: { ...bar, barKg: -1 } })).toEqual(refused);
+	expect(await send(PATCH, ann, { id: idOf('cable'), body: { barKg: 20 } })).toEqual(refused);
+	expect(await send(PATCH, ann, { id: idOf('barbell'), body: { barKg: 2001 } })).toEqual(refused);
+	expect(await list(ann)).toEqual(pieces);
 });
 
 test('a body that is not sent as JSON is refused', async () => {

@@ -1,16 +1,26 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { render } from 'svelte/server';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Weights } from '#lib/equipment/index.ts';
+import { DEFAULT_PLATES_KG, type Weights } from '#lib/equipment/index.ts';
+import { eq } from 'drizzle-orm';
 import { addAccount } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
+import { equipment, users } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { addEquipment, listEquipment } from '#lib/server/equipment/index.ts';
+import { readPlates } from '#lib/server/equipment/plates.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import type { PageData } from './$types';
 import { actions, load } from './+page.server.ts';
 import Page from './+page.svelte';
-import { describeEvery, fieldsFor, shortfall } from './weight-fields.ts';
+import EquipmentForm from './EquipmentForm.svelte';
+import {
+	barFieldFor,
+	describeEvery,
+	fieldsFor,
+	platesFieldFor,
+	shortfall
+} from './weight-fields.ts';
 
 let db: Db;
 let ann: number;
@@ -159,4 +169,134 @@ test('shows the resulting weights, and says when a range stops short', () => {
 
 	expect(describeEvery(weights, 'kg')).toBe('10, 15 kg');
 	expect(shortfall(weights, 'kg')).toBe("The steps don't land on 18 kg, so the heaviest is 15 kg.");
+});
+
+describe('bar weight', () => {
+	const weights = { listKg: [20, 40] };
+	const fields = { ...range, name: 'Bar', type: 'barbell' };
+	const storedBar = (id: string) =>
+		db.select().from(equipment).where(eq(equipment.id, id)).get()!.barKg;
+
+	test('is saved, and shown again in the form', async () => {
+		await send('add', { ...fields, bar: '15' });
+		const { id, barKg } = named('Bar')!;
+		expect(barKg).toBe(15);
+
+		await send('change', { ...fields, id, bar: '0' });
+		const piece = named('Bar')!;
+		expect(piece.barKg).toBe(0);
+		const { body } = render(EquipmentForm, { props: { piece, unit: 'kg', ondone: () => {} } });
+		expect(body).toMatch(/name="bar"[^>]*value="0"/);
+	});
+
+	test('has a field only for a barbell', () => {
+		for (const piece of listEquipment(db, ann)) {
+			const { body } = render(EquipmentForm, { props: { piece, unit: 'kg', ondone: () => {} } });
+			expect(body.includes('name="bar"')).toBe(piece.type === 'barbell');
+		}
+	});
+
+	test('of another type is ignored', async () => {
+		await send('add', { ...fields, type: 'cable', bar: 'x' });
+		expect(named('Bar')).not.toHaveProperty('barKg');
+		expect(storedBar(named('Bar')!.id)).toBeNull();
+	});
+
+	test.each(['kg', 'lb'] as const)(
+		'that was never entered stays that way when saved untouched in %s',
+		async (unit) => {
+			await send('add', { ...fields, unit, bar: barFieldFor(undefined, unit) });
+			const { id, barKg } = named('Bar')!;
+			expect([barKg, storedBar(id)]).toEqual([20, null]);
+
+			await send('change', { ...fields, unit, id, bar: barFieldFor(barKg, unit) });
+			expect(storedBar(id)).toBeNull();
+		}
+	);
+
+	test('typed in lb is saved as kg, and is left alone when untouched', async () => {
+		await send('add', { ...fields, unit: 'lb', bar: '45' });
+		expect(named('Bar')!.barKg).toBe(45 * 0.45359237);
+
+		const { id } = addEquipment(db, ann, { name: 'Odd', type: 'barbell', weights, barKg: 17.123 });
+		await send('change', {
+			...fields,
+			unit: 'lb',
+			id,
+			name: 'Odd',
+			bar: barFieldFor(17.123, 'lb')
+		});
+		expect(storedBar(id)).toBe(17.123);
+	});
+
+	test.each([
+		['', 'kg', '2000 kg'],
+		['-1', 'kg', '2000 kg'],
+		['2000.5', 'kg', '2000 kg'],
+		['heavy', 'kg', '2000 kg'],
+		['4410', 'lb', '4409 lb']
+	])('of "%s" %s is refused beside its field', async (bar, unit, most) => {
+		const before = listEquipment(db, ann);
+		expect(await send('add', { ...fields, unit, bar })).toMatchObject({
+			status: 400,
+			data: { problems: { bar: `Enter a bar weight from 0 to ${most}.` } }
+		});
+		expect(listEquipment(db, ann)).toEqual(before);
+	});
+});
+
+describe('plates', () => {
+	const stored = (userId = ann) =>
+		db.select().from(users).where(eq(users.id, userId)).get()!.platesKg;
+
+	test('are the defaults until they are changed, and then the new list', async () => {
+		expect(await openPage()).toContain('25, 20, 15, 10, 5, 2.5, 1.25 kg');
+
+		await send('plates', { unit: 'kg', plates: '5, 20 0.5\n20 10' });
+
+		expect(stored()).toEqual([20, 10, 5, 0.5]);
+		expect(await openPage()).toContain('20, 10, 5, 0.5 kg');
+		expect(readPlates(db, ben)).toEqual(DEFAULT_PLATES_KG);
+	});
+
+	test.each(['kg', 'lb'] as const)(
+		'that were never entered stay that way when saved untouched in %s',
+		async (unit) => {
+			await send('plates', { unit, plates: platesFieldFor(DEFAULT_PLATES_KG, unit) });
+			expect(stored()).toBeNull();
+		}
+	);
+
+	test('typed in lb are saved as kg, and the ones left as they were keep their kg', async () => {
+		setWeightUnit(db, ann, 'lb');
+		expect(await openPage()).toContain('55.12, 44.09, 33.07, 22.05, 11.02, 5.51, 2.76 lb');
+
+		await send('plates', { unit: 'lb', plates: '44.09 45 2.76' });
+
+		expect(stored()).toEqual([45 * 0.45359237, 20, 1.25]);
+	});
+
+	test('that look the same once rounded are both kept when saved untouched', async () => {
+		const platesKg = [20.001, 20];
+		db.update(users).set({ platesKg }).where(eq(users.id, ann)).run();
+
+		await send('plates', { unit: 'kg', plates: platesFieldFor(platesKg, 'kg') });
+
+		expect(stored()).toEqual(platesKg);
+	});
+
+	test.each([
+		[' ', 'kg', 'Enter at least one plate.'],
+		['20, 0', 'kg', `"0" isn't a plate above 0 and up to 2000 kg.`],
+		['20 -5', 'kg', `"-5" isn't a plate above 0 and up to 2000 kg.`],
+		['2001', 'kg', `"2001" isn't a plate above 0 and up to 2000 kg.`],
+		['4410', 'lb', `"4410" isn't a plate above 0 and up to 4409 lb.`],
+		['20,10', 'kg', 'Put a space after each comma']
+	])('of "%s" %s are refused beside the field', async (plates, unit, message) => {
+		expect(await send('plates', { unit, plates })).toMatchObject({
+			status: 400,
+			data: { problems: { plates: expect.stringContaining(message) } }
+		});
+		expect(stored()).toBeNull();
+	});
 });

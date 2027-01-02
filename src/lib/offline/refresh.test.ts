@@ -11,6 +11,7 @@ import type { Db } from '#lib/server/db/index.ts';
 import { setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { addEquipment, listEquipment } from '#lib/server/equipment/index.ts';
+import { savePlates } from '#lib/server/equipment/plates.ts';
 import { createCustomExercise } from '#lib/server/exercises/index.ts';
 import { addSession, addSet, editSet } from '#lib/server/history/index.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
@@ -359,6 +360,10 @@ describe('a refresh', () => {
 		[
 			'has parts missing',
 			async () => Response.json({ ...(await (await askServer()).json()), history: undefined })
+		],
+		[
+			'has no plates',
+			async () => Response.json({ ...(await (await askServer()).json()), platesKg: undefined })
 		]
 	])('that %s leaves the copy from before', async (_, answer) => {
 		storeSession();
@@ -371,6 +376,21 @@ describe('a refresh', () => {
 		expect(before?.history).toHaveLength(1);
 		expect(storage().readSavedData()).toEqual(before);
 		expect(offlineToday().nextDay.key).toBe('pull');
+	});
+
+	test('keeps the plates and bar weights', async () => {
+		const weights = { listKg: [10, 20] };
+		addEquipment(db, ann.id, { name: 'Short bar', type: 'barbell', weights, barKg: 10 });
+		savePlates(db, ann.id, [10, 2.5]);
+		await refresh();
+		await reopenApp();
+
+		const saved = storage().readSavedData()!;
+		expect(saved.platesKg).toEqual([10, 2.5]);
+		const barWeights = saved.equipment.map(({ type, barKg }) => [type, barKg]);
+		expect(barWeights).toContainEqual(['barbell', 20]);
+		expect(barWeights).toContainEqual(['barbell', 10]);
+		expect(barWeights).toContainEqual(['cable', undefined]);
 	});
 
 	test('that the device has no room for leaves the copy from before', async () => {

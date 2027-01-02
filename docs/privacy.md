@@ -19,7 +19,7 @@ It's all in one SQLite database file. With Docker it's on a volume called `data`
 - **Workouts:** each one's date, start time and day in your setup, and each set's exercise, equipment, weight, reps, whether it was a warm-up or reached failure, and when it was done. A workout [imported from Strong](guide/import-from-strong.md) that matches no day in your setup keeps the name it had in Strong. The file you import isn't kept
 - **Edits to sets:** every earlier version of an edited set is kept, and a set you remove is hidden, not deleted
 - **Your setup:** every version of it, and every proposed change, including rejected ones
-- **Equipment:** names, types and weights. Removed equipment is kept, for your history
+- **Equipment:** names, types and weights, what each barbell weighs, and the plates you have. Removed equipment is kept, for your history
 - **Added exercises:** names, equipment types and muscles
 - **Signing in:** which devices are signed in or have signed in before, and counts of wrong guesses. Devices, and the usernames and addresses that guesses are counted against, are stored as hashes
 - **Two-factor sign-in:** the key your authenticator app uses, **unencrypted**, and hashes of your unused recovery codes
@@ -60,7 +60,7 @@ Removing a person deletes their account and all their data from the database. Ba
 - **While you're signed in, what it takes to train without a connection.** It's kept from when you open the app, not only during a workout:
   - your setup
   - downloaded history: your recent workouts, and older ones that your targets depend on
-  - the exercises, both built-in and added by you, your equipment and your weight unit
+  - the exercises, both built-in and added by you, your equipment with its bar weights, your plates and your weight unit
   - the workout in progress, and the sessions and sets logged on the device
   - finished workouts that you haven't yet saved to your setup or said no to, including any name you've typed for a new one
 - **Sets that haven't been sent to the server**, including changes and removals, and any the server refused

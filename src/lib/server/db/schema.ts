@@ -64,6 +64,11 @@ export const users = sqliteTable(
 		 * Null if they never have. Only `src/lib/server/history/` reads and writes it.
 		 */
 		workoutsClearedAt: integer('workouts_cleared_at', { mode: 'timestamp_ms' }),
+		/**
+		 * The sizes of plate they have, heaviest first, for all their barbells. Null if they haven't
+		 * entered any, and the defaults apply. Only `src/lib/server/equipment/` reads and writes it.
+		 */
+		platesKg: text('plates_kg', { mode: 'json' }).$type<number[]>(),
 		createdAt: createdAt()
 	},
 	(table) => [check('users_role', sql`${table.role} in ('admin', 'member')`)]
@@ -275,6 +280,8 @@ export const equipment = sqliteTable(
 		/** No check constraint, so that a new type in the library needs no migration. */
 		type: text('type').$type<EquipmentType>().notNull(),
 		weights: text('weights', { mode: 'json' }).$type<Weights>().notNull(),
+		/** What a barbell weighs on its own. Null if it wasn't entered, or for any other type. */
+		barKg: real('bar_kg'),
 		createdAt: createdAt(),
 		/** When it was removed. The row stays, to keep its name for history. */
 		removedAt: integer('removed_at', { mode: 'timestamp_ms' })

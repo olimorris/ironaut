@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { WorkoutSet } from '#lib/history/index.ts';
+import { DEFAULT_BAR_KG, DEFAULT_PLATES_KG } from '#lib/equipment/index.ts';
 import { defaultSetup } from '#lib/setup/index.ts';
 import { startSession } from '../auth/sessions.ts';
 import { Device, everyRow } from '../auth/testing.ts';
@@ -10,6 +11,7 @@ import type { Db } from '../db/index.ts';
 import { equipment, setupRevisions, users } from '../db/schema.ts';
 import { createTestDb } from '../db/testing.ts';
 import { listEquipment } from '../equipment/index.ts';
+import { readPlates } from '../equipment/plates.ts';
 import { STARTING_EQUIPMENT } from '../equipment/starting.ts';
 import { receiveEdit } from '../history/from-device.ts';
 import { addSession, addSet, editSet, readHistory } from '../history/index.ts';
@@ -76,6 +78,9 @@ describe('clearing', () => {
 		expect(clearTrainingData(db, annsPhone.cookies, 'allTrainingData')).toEqual({ cleared: true });
 
 		const expected = expectedAfter(before, [...WORKOUT_TABLES, ...OTHER_TRAINING_TABLES]);
+		expected.users = (expected.users as (typeof users.$inferSelect)[]).map((user) =>
+			user.id === ann ? { ...user, platesKg: null } : user
+		);
 		expected.setup_revisions.push({
 			userId: ann,
 			// The highest was 2.
@@ -91,6 +96,23 @@ describe('clearing', () => {
 		expect(currentRevision(db, ann).revision).toBe(3);
 		const pieces = listEquipment(db, ann).map(({ name, weights }) => ({ name, weights }));
 		expect(pieces).toEqual(Object.values(STARTING_EQUIPMENT));
+	});
+
+	const barAndPlates = () => ({
+		barKg: listEquipment(db, ann).find(({ type }) => type === 'barbell')!.barKg,
+		platesKg: readPlates(db, ann)
+	});
+
+	test('only workouts leaves the bar weight and plates alone', () => {
+		const entered = { barKg: 15, platesKg: [20, 10, 2.5] };
+		expect(barAndPlates()).toEqual(entered);
+		clearTrainingData(db, annsPhone.cookies, 'onlyWorkouts');
+		expect(barAndPlates()).toEqual(entered);
+	});
+
+	test('all training data puts the bar weight and plates back to the defaults', () => {
+		clearTrainingData(db, annsPhone.cookies, 'allTrainingData');
+		expect(barAndPlates()).toEqual({ barKg: DEFAULT_BAR_KG, platesKg: DEFAULT_PLATES_KG });
 	});
 
 	test('all training data again goes on counting up', () => {

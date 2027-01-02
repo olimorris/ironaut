@@ -28,7 +28,7 @@ To use pounds, change **Weight unit** in Settings. Weights already saved are con
 
 ## Change or add equipment
 
-Press **Edit** beside a piece, or **Add**. Give the weights in one of two ways:
+Press **Edit** beside a piece, or **Add**. For a barbell, [enter what the bar weighs](#bar-weight-and-plates) too. Give the weights in one of two ways:
 
 - **Even steps**: **Lowest**, **Highest** and **Step**
 - **Exact list**: every weight, separated by spaces or new lines, such as `5, 7.5, 12`
@@ -38,6 +38,22 @@ Press **Edit** beside a piece, or **Add**. Give the weights in one of two ways:
 **Edit a piece rather than replacing it.** History belongs to the piece, so a new one starts with no history and asks for a starting weight again. **Remove** can't be undone. Past sets are kept.
 
 An exercise uses the piece you last used for it, or else your oldest piece of its type. If you have two, such as two cable machines, press **Equipment** during a workout to [pick the other](working-out.md#swap-an-exercise). If you have none of its type, you can still type any weight.
+
+## Bar weight and plates
+
+Ironaut assumes the usual bar and plates until you enter your own:
+
+| Setting        | Until you change it                | Applies to        |
+| -------------- | ---------------------------------- | ----------------- |
+| **Bar weight** | 20 kg                              | One barbell       |
+| **Plates**     | 25, 20, 15, 10, 5, 2.5 and 1.25 kg | All your barbells |
+
+- **Bar weight** is what the bar weighs with nothing on it. Press **Edit** beside the barbell to change it
+- **Plates** are the sizes you have, not how many of each. Press **Edit** beside **Plates**, and separate the sizes with spaces, such as `20 10 5 2.5`
+
+If you use pounds, both are shown converted, such as 44.09 lb for the bar, so enter your own.
+
+Neither changes the weights you're asked to lift. Those come from each piece's own list, so a barbell's **Lowest** weight is separate from its bar weight.
 
 ## Add your own exercise
 

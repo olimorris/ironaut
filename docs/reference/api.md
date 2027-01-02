@@ -228,6 +228,8 @@ A piece is `{ "id", "name", "type", "weights" }`. `type` is `barbell`, `dumbbell
 { "listKg": [5, 7.5, 12] }
 ```
 
+A barbell also has `barKg`, what the bar weighs on its own, from 0 to 2000. It's 20 if the person hasn't entered one. Other types don't have it.
+
 A piece has at most 1,000 weights, and a name of up to 100 characters. Reading equipment for the first time gives the person one piece of each type.
 
 ### `GET /api/v1/equipment`
@@ -236,11 +238,11 @@ A piece has at most 1,000 weights, and a name of up to 100 characters. Reading e
 
 ### `POST /api/v1/equipment`
 
-Send `name`, `type` and `weights`. **201** with the piece.
+Send `name`, `type` and `weights`, and `barKg` if you like. **201** with the piece. `barKg` for any type but `barbell` gets a 400.
 
 ### `PATCH /api/v1/equipment/{id}`
 
-Send `name`, `weights` or both. A piece keeps its type. **200** with the piece, or 404.
+Send any of `name`, `weights` and `barKg`. A piece keeps its type, and only a barbell takes `barKg`: others get a 400. **200** with the piece, or 404.
 
 ### `DELETE /api/v1/equipment/{id}`
 
@@ -270,12 +272,13 @@ Send `name`, `isHidden` or both, for the person's own exercise. **200** with `{ 
 
 Everything a device needs to run workouts without a connection, read in one go:
 
-| Field               | What it is                                                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `accountId`         | Whose it is                                                                                                          |
-| `currentSetup`      | `{ "revision", "setup" }`. Validate it before you use it                                                             |
-| `exercises`         | All of them, hidden ones too                                                                                         |
-| `equipment`         | As `GET /api/v1/equipment`                                                                                           |
-| `weightUnit`        | `kg` or `lb`                                                                                                         |
-| `history`           | Sessions with sets, oldest first: enough to work out the same next targets and day as all of it                      |
-| `workoutsClearedAt` | When the person last [deleted all their workouts](#deleted-workouts), or `null`. Delete your copies from before then |
+| Field               | What it is                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `accountId`         | Whose it is                                                                                                                     |
+| `currentSetup`      | `{ "revision", "setup" }`. Validate it before you use it                                                                        |
+| `exercises`         | All of them, hidden ones too                                                                                                    |
+| `equipment`         | As `GET /api/v1/equipment`                                                                                                      |
+| `platesKg`          | The sizes of plate the person has, heaviest first, or the defaults if they haven't entered any: 25, 20, 15, 10, 5, 2.5 and 1.25 |
+| `weightUnit`        | `kg` or `lb`                                                                                                                    |
+| `history`           | Sessions with sets, oldest first: enough to work out the same next targets and day as all of it                                 |
+| `workoutsClearedAt` | When the person last [deleted all their workouts](#deleted-workouts), or `null`. Delete your copies from before then            |

@@ -56,7 +56,7 @@ async function refreshOnce(fetch: Fetch) {
 	if (!isComplete(download)) throw new Error('The download has parts missing');
 
 	const { accountId, currentSetup, exercises, equipment, weightUnit, history } = download;
-	const { workoutsClearedAt } = download;
+	const { platesKg, workoutsClearedAt } = download;
 	const { revision } = currentSetup;
 	const exerciseIds = new Set(exercises.map(({ id }) => id));
 	const validation = validateSetup(currentSetup.setup, exerciseIds);
@@ -66,6 +66,7 @@ async function refreshOnce(fetch: Fetch) {
 			savedData: {
 				exercises,
 				equipment,
+				platesKg,
 				weightUnit,
 				history,
 				changeIdsConfirmedBefore: isSameAccount ? confirmedBefore : [],
@@ -80,13 +81,14 @@ async function refreshOnce(fetch: Fetch) {
 
 /** Something in between, such as a Wi-Fi sign-in page, can answer in place of the server. */
 function isComplete(download: unknown): download is OfflineDownload {
-	const { accountId, currentSetup, exercises, equipment, weightUnit, history, workoutsClearedAt } =
-		(download ?? {}) as Partial<OfflineDownload>;
+	const { accountId, currentSetup, weightUnit, workoutsClearedAt, ...lists } = (download ??
+		{}) as Partial<OfflineDownload>;
+	const { exercises, equipment, platesKg, history } = lists;
 	return (
 		typeof accountId === 'number' &&
 		typeof currentSetup?.revision === 'number' &&
 		(weightUnit === 'kg' || weightUnit === 'lb') &&
-		[exercises, equipment, history].every(Array.isArray) &&
+		[exercises, equipment, platesKg, history].every(Array.isArray) &&
 		(workoutsClearedAt == null || isClearTime(workoutsClearedAt))
 	);
 }

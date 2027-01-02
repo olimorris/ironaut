@@ -6,6 +6,7 @@ import type { Db } from '#lib/server/db/index.ts';
 import { setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { addEquipment } from '#lib/server/equipment/index.ts';
+import { savePlates } from '#lib/server/equipment/plates.ts';
 import { createCustomExercise } from '#lib/server/exercises/index.ts';
 import { addSession, addSet } from '#lib/server/history/index.ts';
 import { clearTrainingData } from '#lib/server/training-data/clear.ts';
@@ -93,6 +94,25 @@ test('weights are in kg whatever unit the person sees', async () => {
 	expect(weightUnit).toBe('lb');
 	expect(history[0].sets[0].weightKg).toBe(102.5);
 	expect(equipment.find(({ name }) => name === 'anns-own')?.weights).toEqual({ listKg: [102.5] });
+});
+
+test('it has the plates, and the bar weight of barbells only', async () => {
+	const before = await download(ann);
+	expect(before.platesKg).toEqual([25, 20, 15, 10, 5, 2.5, 1.25]);
+	for (const { type, barKg } of before.equipment) {
+		expect(barKg).toBe(type === 'barbell' ? 20 : undefined);
+	}
+
+	savePlates(db, ann.id, [20, 10]);
+	addEquipment(db, ann.id, {
+		name: 'Short bar',
+		type: 'barbell',
+		weights: { listKg: [10] },
+		barKg: 10
+	});
+	const { platesKg, equipment } = await download(ann);
+	expect(platesKg).toEqual([20, 10]);
+	expect(equipment.at(-1)?.barKg).toBe(10);
 });
 
 test('it says when the person last cleared their workouts', async () => {

@@ -5,7 +5,7 @@ import { listUserExercises } from '#lib/server/exercises/index.ts';
 import { readHistory } from '#lib/server/history/index.ts';
 import { restoreRevision, saveEditedSetup } from '#lib/server/setups/decide.ts';
 import { parseWholeNumber } from '#lib/server/setups/http.ts';
-import { currentRevision, readSetupToEdit } from '#lib/server/setups/index.ts';
+import { currentRevision, readRevision, readSetupToEdit } from '#lib/server/setups/index.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -58,6 +58,28 @@ export const actions: Actions = {
 		}
 		// What to restore to undo this. Each save adds one revision.
 		return { undoRevision: result.current.revision - 1 };
+	},
+
+	// The page for a finished workout's offer asks for these two, instead of having a `load`, so that it
+	// also opens without a connection.
+
+	read({ locals }) {
+		const userId = locals.user!.id;
+		return { accountId: userId, editing: readSetupToEdit(getDb(), userId) };
+	},
+
+	/** The workout with this key as one revision had it, to tell whether a save was stored. */
+	async find({ request, locals }) {
+		const form = await request.formData();
+		const revision = parseWholeNumber(String(form.get('revision')));
+		const key = String(form.get('workoutKey'));
+		const db = getDb();
+		const userId = locals.user!.id;
+		const days = revision && readRevision(db, userId, revision)?.setup.programme.days;
+		return {
+			day: days && Object.hasOwn(days, key) ? days[key] : null,
+			latestRevision: currentRevision(db, userId).revision
+		};
 	},
 
 	async restore({ request, cookies }) {

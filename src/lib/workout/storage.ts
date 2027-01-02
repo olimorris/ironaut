@@ -49,6 +49,7 @@ import type { WorkoutSession, WorkoutSet } from '#lib/history/index.ts';
 import type { ExerciseInDay, Setup } from '#lib/setup/index.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
 import type { TimerKind } from './components/index.ts';
+import type { WorkoutOffer } from './offer.ts';
 
 export interface SetupRevision {
 	revision: number;
@@ -208,6 +209,7 @@ interface AccountWorkouts {
 	sessions: Map<string, { session: WorkoutSession; isConfirmed: boolean }>;
 	confirmedSets: Map<string, ConfirmedSet>;
 	waitingSets: Map<string, UnsentSet>;
+	offers: Map<string, WorkoutOffer>;
 }
 
 /** Something to save for one account. */
@@ -243,7 +245,8 @@ const KEYS = {
 	savedData: 'saved-data',
 	workoutsClearedAt: 'workouts-cleared-at',
 	session: (id: string) => `sessions/${id}`,
-	confirmedSet: (id: string) => `sets/${id}`
+	confirmedSet: (id: string) => `sets/${id}`,
+	offer: (id: string) => `offers/${id}`
 };
 
 /** What an earlier version kept in place of `savedData`. */
@@ -352,12 +355,41 @@ export class WorkoutStorage {
 		);
 	}
 
-	/** Its session and sets stay, whether or not they've been sent. */
-	endWorkout() {
+	/**
+	 * Its session and sets stay, whether or not they've been sent. An offer to save it to the setup is
+	 * kept in the same write, so that the two can't be parted.
+	 */
+	endWorkout(made?: WorkoutOffer) {
 		if (!this.#workouts.workout) return;
+		const offer = made && copy(made);
 		this.#changePrivateData(
-			(workouts) => delete workouts.workout,
-			(store) => store.delete(KEYS.workout)
+			(workouts) => {
+				delete workouts.workout;
+				if (offer) keepOffer(workouts, offer);
+			},
+			(store) => {
+				store.delete(KEYS.workout);
+				if (offer) putOffer(store, offer);
+			}
+		);
+	}
+
+	/** Offers to save finished workouts to the setup, in any order. */
+	readOffers = (): WorkoutOffer[] => [...this.#workouts.offers.values()];
+
+	/** Does nothing if its workout has been cleared, as `saveWorkout` does. */
+	saveOffer(changed: WorkoutOffer) {
+		const offer = copy(changed);
+		this.#changePrivateData(
+			(workouts) => keepOffer(workouts, offer),
+			(store) => putOffer(store, offer)
+		);
+	}
+
+	removeOffer(id: string) {
+		this.#changePrivateData(
+			({ offers }) => offers.delete(id),
+			(store) => store.delete(KEYS.offer(id))
 		);
 	}
 
@@ -735,7 +767,8 @@ function tellListeners() {
 const noWorkouts = (): AccountWorkouts => ({
 	sessions: new Map(),
 	confirmedSets: new Map(),
-	waitingSets: new Map()
+	waitingSets: new Map(),
+	offers: new Map()
 });
 
 function workoutsOf(account: string, all = workoutsByAccount): AccountWorkouts {
@@ -827,6 +860,19 @@ function unlessCleared(
 	};
 }
 
+/** An offer holds what was done in its workout, so it's cleared with it. */
+const isOfferCleared = ({ startedAt }: WorkoutOffer, clearedAt: string | undefined) =>
+	!isAfterClear(startedAt, clearedAt);
+
+function keepOffer({ offers, workoutsClearedAt }: AccountWorkouts, offer: WorkoutOffer) {
+	if (!isOfferCleared(offer, workoutsClearedAt)) offers.set(offer.id, offer);
+}
+
+function putOffer(store: IDBObjectStore, offer: WorkoutOffer) {
+	const isCleared = (clearedAt?: string) => isOfferCleared(offer, clearedAt);
+	unlessCleared(store, isCleared, () => store.put(offer, KEYS.offer(offer.id)));
+}
+
 /** Notes the clear, and deletes the private data from before it. */
 async function clearPrivately(store: IDBObjectStore, workoutsClearedAt: string) {
 	store.put(workoutsClearedAt, KEYS.workoutsClearedAt);
@@ -840,6 +886,9 @@ async function clearPrivately(store: IDBObjectStore, workoutsClearedAt: string) 
 	}
 	for (const id of before.confirmedSets.keys()) {
 		if (!after.confirmedSets.has(id)) store.delete(KEYS.confirmedSet(id));
+	}
+	for (const id of before.offers.keys()) {
+		if (!after.offers.has(id)) store.delete(KEYS.offer(id));
 	}
 }
 
@@ -855,9 +904,12 @@ async function clearUnsent(account: string, isGone: (unsent: UnsentSet) => boole
 
 /** Takes what's from before the last clear out of these workouts. */
 function removeCleared(workouts: AccountWorkouts) {
-	const { workout, sessions, confirmedSets, waitingSets, workoutsClearedAt } = workouts;
+	const { workout, sessions, confirmedSets, waitingSets, offers, workoutsClearedAt } = workouts;
 	if (workoutsClearedAt === undefined) return;
 	if (workout && isSessionCleared(workout.session, workoutsClearedAt)) delete workouts.workout;
+	for (const [id, offer] of offers) {
+		if (isOfferCleared(offer, workoutsClearedAt)) offers.delete(id);
+	}
 
 	for (const [id, confirmed] of confirmedSets) {
 		const session = sessions.get(confirmed.set.sessionId)?.session;
@@ -1013,6 +1065,9 @@ function privateWorkouts(entries: Map<string, unknown>): AccountWorkouts {
 		} else if (key.startsWith(KEYS.confirmedSet(''))) {
 			const confirmed = value as ConfirmedSet;
 			workouts.confirmedSets.set(confirmed.set.id, confirmed);
+		} else if (key.startsWith(KEYS.offer(''))) {
+			const offer = value as WorkoutOffer;
+			workouts.offers.set(offer.id, offer);
 		}
 	}
 	return workouts;

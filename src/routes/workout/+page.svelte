@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { goto, preloadData } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { openInProgress, type WorkoutOnScreen } from '#lib/workout/in-progress.ts';
+	import { offerIdOf, openInProgress, type WorkoutOnScreen } from '#lib/workout/in-progress.ts';
 	import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
 	import Workout from './Workout.svelte';
 	import type { PageProps } from './$types';
@@ -30,7 +30,11 @@
 	}
 
 	$effect(() => {
-		if (workout?.isFinished) showToday();
+		if (!workout?.isFinished) return;
+		const offerId = offerIdOf(workout);
+		// Without a connection this opens the offline page, which shows the offer too.
+		if (offerId) void goto(resolve(`/workouts/offer?id=${offerId}`));
+		else void showToday();
 	});
 
 	/** Without a connection Today can't load, so this page stays and says that the workout is done. */

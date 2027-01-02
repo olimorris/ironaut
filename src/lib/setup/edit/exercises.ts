@@ -32,6 +32,27 @@ export function addExercise(
 	});
 }
 
+/**
+ * Gives the workout these entries, in this order. A list of rests is cut short or repeated to match
+ * its sets, and supersets that are left in pieces are tidied.
+ */
+export function setExercises(
+	setup: Setup,
+	workoutKey: string,
+	exercises: readonly ExerciseInDay[]
+): Setup {
+	return changedCopy(setup, (copy) => {
+		const workout = findWorkout(copy, workoutKey);
+		workout.exercises = structuredClone([...exercises]);
+		for (const exercise of workout.exercises) {
+			if (Array.isArray(exercise.restSeconds)) {
+				exercise.restSeconds = resizeRests(exercise.restSeconds, exercise.sets);
+			}
+		}
+		tidySupersets(workout.exercises);
+	});
+}
+
 /** Moves an exercise within its workout. To move several, use `arrangeExercises`. */
 export function moveExercise(setup: Setup, workoutKey: string, from: number, to: number): Setup {
 	return changedCopy(setup, (copy) => {

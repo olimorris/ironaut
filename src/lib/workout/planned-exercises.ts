@@ -78,7 +78,7 @@ export const savedFieldsOfType = (type: SetType) => ({
 });
 
 /**
- * The workout's exercises by place, with every saved set listed under the exercise it was done with.
+ * The workout's exercises in the order on screen, with every saved set listed under the exercise it was done with.
  * A set is saved before the change to the workout that led to it may have been, such as adding the set
  * or swapping the exercise. If the page closed in between, the workout is missing that change.
  */
@@ -116,7 +116,10 @@ export function exercisesWithSavedSets(
 	);
 }
 
-/** Adds the exercise at its place, or only its sets if that place already has the same exercise. */
+/**
+ * Adds the exercise after the others at its place, or only its sets if that place already has the same
+ * exercise. The list is in the order on screen, which the person can change, so it's never sorted.
+ */
 export function addSetsTo(
 	exercises: readonly PlannedExercise[],
 	added: PlannedExercise
@@ -128,6 +131,8 @@ export function addSetsTo(
 			isSame(exercise) ? { ...exercise, sets: [...exercise.sets, ...added.sets] } : exercise
 		);
 	}
-	// Sorting keeps the order of those that share a place, so the added one comes last there.
-	return [...exercises, added].sort((a, b) => a.position - b.position);
+	const lastAtPlace = exercises.findLastIndex(({ position }) => position === added.position);
+	if (lastAtPlace >= 0) return exercises.toSpliced(lastAtPlace + 1, 0, added);
+	const later = exercises.findIndex(({ position }) => position > added.position);
+	return exercises.toSpliced(later >= 0 ? later : exercises.length, 0, added);
 }

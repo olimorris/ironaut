@@ -12,7 +12,7 @@ const TIMEOUT_MS = 30_000;
 
 /** Sends to one of the Workouts page's actions. A problem is a whole sentence to show. */
 export async function send<Reply extends Record<string, unknown>>(
-	action: 'save' | 'restore',
+	action: 'save' | 'restore' | 'read' | 'find',
 	fields: Record<string, string>
 ): Promise<{ reply: Reply } | Refusal> {
 	const body = new FormData();

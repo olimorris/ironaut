@@ -258,7 +258,17 @@ describe('on an iPhone Duo', () => {
 			await giveStartingWeight(exercise, weight);
 			await tick(`${exercise}, set 1`);
 		}
-		await person.finishEarly();
+		// The changes are offered to the setup before Today.
+		await person.tapButton('Finish workout');
+		await person.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+		await person.sees('Update Push?');
+		for (const position of ALL_DUO_POSITIONS) {
+			await person.holdDuo(position);
+			expect(await person.findLayoutProblems(), position).toEqual([]);
+		}
+		await person.holdDuo('closed');
+		await person.tapButton("Don't update");
+		await person.sees('Next workout');
 		await person.hasNothingWaiting();
 		expect(await person.readSetsOnServer()).toMatchObject([
 			{ exercise: BENCH, weightKg: 60 },

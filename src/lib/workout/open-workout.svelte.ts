@@ -10,6 +10,7 @@ import { fieldNumber } from '#lib/weight.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
 import type { EquipmentInUse } from './equipment.ts';
 import { findLastSets } from './last-results.ts';
+import { makeOffer } from './offer.ts';
 import {
 	addSetsTo,
 	exercisesWithSavedSets,
@@ -141,7 +142,7 @@ export class OpenWorkout {
 
 	readonly #planned = $derived.by(() => exercisesWithSavedSets(this.#workout, this.#savedSets));
 
-	/** By place, each with its sets in the order planned. */
+	/** In the order on screen, each with its sets in the order planned. */
 	readonly exercises: OpenExercise[] = $derived.by(() => {
 		const rests = findRests(
 			this.#workout.setup,
@@ -200,6 +201,12 @@ export class OpenWorkout {
 	endRest() {
 		if (this.isFinished) return;
 		this.#keep({ rest: undefined });
+	}
+
+	/** Set once it's finished, if it can be saved to the setup. */
+	get offerId(): string | undefined {
+		const { id } = this.#workout.session;
+		return this.#storage.readOffers().find((offer) => offer.id === id)?.id;
 	}
 
 	/** The name of the day, or of an unplanned workout. */
@@ -424,20 +431,35 @@ export class OpenWorkout {
 		const isDone = ({ id }: PlannedSet) => this.#findSaved(id) !== undefined;
 		const doneSets = replaced.sets.filter(isDone);
 		const setsLeft = replaced.sets.filter((set) => !isDone(set));
-		const others = this.#planned.flatMap((exercise) => {
-			if (exercise !== replaced) return exercise;
-			return doneSets.length > 0 ? { ...exercise, sets: doneSets } : [];
-		});
 		const { position, programmed } = replaced;
-		this.problem = null;
-		this.#keep({
-			exercises: addSetsTo(others, {
-				position,
-				exercise: exerciseId,
-				programmed,
-				sets: setsLeft.map(withNothingEntered)
-			})
+		const swappedIn = {
+			position,
+			exercise: exerciseId,
+			programmed,
+			sets: setsLeft.map(withNothingEntered)
+		};
+		// After swapping back, its sets join those already there.
+		const isThere = this.#planned.some(
+			(other) => other.position === position && other.exercise === exerciseId
+		);
+		const exercises = this.#planned.flatMap((exercise) => {
+			if (exercise !== replaced) return exercise;
+			const done = doneSets.length > 0 ? [{ ...exercise, sets: doneSets }] : [];
+			return isThere ? done : [...done, swappedIn];
 		});
+		this.problem = null;
+		this.#keep({ exercises: isThere ? addSetsTo(exercises, swappedIn) : exercises });
+	}
+
+	/** Moves an exercise one up (-1) or down (1) on the screen. Its place, and so its target, stays. */
+	moveExercise(exerciseKey: string, step: -1 | 1) {
+		const exercise = this.#findExercise(exerciseKey);
+		if (!exercise) return;
+		const from = this.#planned.indexOf(exercise);
+		const to = from + step;
+		if (to < 0 || to >= this.#planned.length) return;
+		this.problem = null;
+		this.#keep({ exercises: this.#planned.toSpliced(from, 1).toSpliced(to, 0, exercise) });
 	}
 
 	/** Uses this equipment for the sets that are left. What was entered for other equipment is cleared. */
@@ -457,7 +479,9 @@ export class OpenWorkout {
 
 	/** Ends the workout. Every done set is kept, and the rest are left out. */
 	finish() {
-		this.#storage.endWorkout();
+		const { exercises } = this.#data;
+		const offer = makeOffer(this.#workout, this.#planned, this.#savedSets, exercises);
+		this.#storage.endWorkout(offer);
 		this.#isFinished = true;
 		this.#sendWaitingSets();
 	}

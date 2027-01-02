@@ -37,6 +37,14 @@ You can also [add, edit, reorder and remove workouts](changing-your-setup.md#edi
 
 While a workout is in progress, you can still preview the others, but you can't start one. Press **Continue workout** instead.
 
+## Start an empty workout
+
+To train something that isn't in your setup, go to **Workouts** and press **Start empty workout**. It opens with no exercises, on [the whole workout on one page](#the-whole-workout-on-one-page), whichever screen your setup uses. Press **Add exercise** for each one as you go.
+
+It goes into History as **Unplanned workout**, and doesn't change which day is next. When you finish it, you can [save it as a new workout](#save-what-you-did-to-your-setup).
+
+You can't start one while another workout is in progress. It works without a connection.
+
 ## Reading targets
 
 A target such as **60 kg x 8** means 8 full reps at 60 kg. The message with it says to finish with a rep or two still in you. Every set of the exercise has the same target, although **Weight** starts at what you used for the set before.
@@ -66,7 +74,7 @@ Once the workout has ended you can't use it, so [correct the set in History](#co
 
 Press **Swap** and pick another exercise, such as when a machine is taken. It takes over the sets that are left, with the same rep range and rules. Sets you've already done stay under the old exercise.
 
-The swap is for this workout only. To go back, swap again.
+On this screen the swap is for this workout only. To go back, swap again.
 
 To do the same exercise on different equipment, press **Equipment** and pick another piece. It's used for that exercise for the rest of the workout, and picked again next time.
 
@@ -107,17 +115,41 @@ Exercises in a [superset](changing-your-setup.md#notes-rest-times-and-supersets)
 
 A swapped-in exercise keeps the old one's place in the superset and its rest times. An exercise you add is never in a superset. If you remove all but one exercise of a superset, that one rests after its own sets.
 
+Moving an exercise within its superset changes the order you do them in. Moving it past an exercise outside the superset takes it out.
+
 ### Change the workout
 
-You can change the workout as you go. This changes only this workout, not your setup:
+You can change the workout as you go. Your setup doesn't change unless you [save the changes](#save-what-you-did-to-your-setup) at the end:
 
 - Press a set's number to make it a warm-up, working or to failure set, or to remove it
 - Press **Add set** under an exercise
-- Press **Options** to swap or remove an exercise
+- Press **Options** to move an exercise up or down, swap it or remove it. Moving it doesn't change its target
 - Press **Equipment** to use another piece for the sets that are left
 - Press **Add exercise** at the end
 
 Press **Finish workout** when you're done. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and asks first. Only ticked sets go into your history.
+
+## Save what you did to your setup
+
+After a workout on the one-page screen, Ironaut may offer to save it to your setup. Your workout is already in History, and saving, saying no or leaving the page doesn't change that. Nothing in your setup changes until you press the button to save.
+
+**After an empty workout**, give it a name and press **Save workout**. It's added last in your order, with the exercises you ticked a working set of, in the order on screen, and as many sets as you ticked. Rep ranges and the rest come from your setup. If an exercise isn't in your setup, it gets what [an exercise you add](changing-your-setup.md#edit-your-workouts) would.
+
+**After a workout from your setup**, Ironaut lists what would change, such as an exercise added or a different number of sets. Press **Update workout**, or **Don't update**. These count:
+
+- An exercise you removed or swapped, and a changed order
+- A different number of working sets, including those to failure. Making a warm-up a working set, or the reverse, changes it
+- An added exercise, a swapped-in exercise or an extra set, once you tick a working set of it
+
+Sets you left unticked don't count as removed. Changed weights, reps or equipment, and extra warm-ups, never count. A swapped-in exercise keeps the rep range, rules, warm-up, rest time and superset of the one it replaced, but not its note. If you swap back and finish on the original, it isn't a swap.
+
+A save is an edit of your setup, so you can press **Undo** on the message that shows. If a change is waiting for you on Setup, Ironaut warns you that you can't accept it after you save.
+
+Saving needs a connection. Press **Decide later**, or just leave the page, and the offer waits on this device under **Not saved to your setup yet** on Workouts, until you save it or say no. Signing out removes it.
+
+If the workout in your setup was changed or removed after you started, it can't be updated. Ironaut says so, and you can dismiss the offer.
+
+The screen that shows one set at a time makes no offer.
 
 ## Correct history
 

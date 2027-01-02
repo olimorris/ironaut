@@ -8,6 +8,7 @@ interface OfflineMessage {
 /** By the start of the address, with longer ones first. */
 const MESSAGES: [pathStart: string, title: string, message: string][] = [
 	['/workouts/edit', 'Edit workouts', 'Editing your workouts needs a connection.'],
+	['/workouts/offer', 'Save to your setup', 'Saving to your setup needs a connection.'],
 	[
 		'/workouts',
 		'Workouts',

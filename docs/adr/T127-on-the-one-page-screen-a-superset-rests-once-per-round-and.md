@@ -3,6 +3,7 @@ date: 2027-01-01
 topics: ["history", "setup", "offline"]
 paths: ["src/lib/workout/rests.ts", "src/lib/workout/open-workout.svelte.ts", "src/lib/workout/storage.ts", "src/lib/workout/one-page.svelte.ts", "src/lib/setup/schema.ts"]
 amends: [T111, T114]
+amended_by: [T128]
 ---
 
 # On the one-page screen a superset rests once per round, and the rest is kept with the workout

@@ -21,6 +21,14 @@ async function findExercisesLink() {
 	return { tap: () => page.mouse.click(x, y) };
 }
 
+/**
+ * Waits until a link tapped just before is opening its page. SvelteKit requests the page's data when the
+ * link is pressed, but can wait 100 ms after the tap before it navigates, to let the browser repaint.
+ */
+const startsOpeningTappedPage = () =>
+	// A timer in the same page, started later, so it can't end before SvelteKit's.
+	page.evaluate(() => new Promise<void>((done) => setTimeout(done, 100)));
+
 async function openHistoryOffline() {
 	await use();
 	await site.set('stopped');
@@ -94,6 +102,7 @@ test('a tapped page that is opening as the server comes back is not cancelled', 
 	await page.evaluate(async () => void (await fetch('/api/v1/offline')));
 
 	await exercisesLink.tap();
+	await startsOpeningTappedPage();
 	await exercises.answered;
 	health.release();
 	await seeGone(NO_CONNECTION);

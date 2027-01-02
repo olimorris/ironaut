@@ -20,6 +20,7 @@ Ironaut is [malleable software](https://www.inkandswitch.com/essay/malleable-sof
 - :clipboard: Starts you on a Push, Pull, Legs setup, shows it, and exports it as a file to share or imports one from another server
 - :weight_lifting: Runs and logs your workouts, with warm-ups, timers and targets worked out from your history
 - :pencil2: Lets you add, edit, reorder and remove workouts by hand, with undo
+- :seedling: Lets you start an empty workout and add exercises as you go, then save it as a new workout, or update a workout with the changes you made while doing it
 - :calendar: Shows your past workouts, where you can correct or remove sets
 - :inbox_tray: [Imports your workouts from the Strong app](docs/guide/import-from-strong.md)
 - :iphone: Installs to your phone's home screen, and lets you train without a connection once you've [opened it online](docs/guide/offline.md)

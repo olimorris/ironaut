@@ -57,8 +57,8 @@ export interface Rests {
 }
 
 /**
- * `exercises` are in the order of their places. A superset rests once per round, after the last of its
- * exercises that has a set in that round.
+ * `exercises` are in the order on screen, and neighbours there with the same label are a superset. It
+ * rests once per round, after the last of its exercises that has a set in that round.
  */
 export function findRests(
 	setup: Setup,

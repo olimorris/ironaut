@@ -13,6 +13,9 @@ const BENCH = 'Barbell Bench Press';
 const PRESS = 'Dumbbell Shoulder Press';
 const INCLINE = 'Incline Dumbbell Bench Press';
 
+/** What a phone taps for the press's second set, and what a wider layout types into. */
+const REPS_BUTTON = `button[aria-label^="Reps for ${PRESS}, set 2:"]`;
+const REPS_FIELD = `input[aria-label="Reps for ${PRESS}, set 2"]`;
 const TIMER = '[role="timer"]';
 const FINISH = 'button.finish';
 
@@ -142,9 +145,9 @@ test('when the time runs out, the focus moves only if it was on one of the rest 
 	await person.tapButton('Dismiss rest over');
 
 	await startShortRest();
-	await person.focusFieldAtFoot(`Reps for ${PRESS}, set 2`);
+	await person.focusAtFoot(REPS_BUTTON);
 	await person.sees('Rest over');
-	expect(await person.readFocusedName()).toBe(`Reps for ${PRESS}, set 2`);
+	expect(await person.readFocusedName()).toContain(`Reps for ${PRESS}, set 2:`);
 });
 
 test('a rest and its changes are kept through a reload with no connection', async () => {
@@ -187,7 +190,9 @@ test('the countdown stays in view, and covers neither the focused field nor Fini
 		expect(await person.isInView(TIMER), position).toBe(true);
 		expect(await person.isInView(FINISH), position).toBe(true);
 
-		await person.focusFieldAtFoot(`Reps for ${PRESS}, set 2`);
+		// Open on its side or upright, reps are typed into the row. Otherwise they're a button.
+		const isTyped = position === 'split' || position === 'upright';
+		await person.focusAtFoot(isTyped ? REPS_FIELD : REPS_BUTTON);
 		await vi.waitFor(async () =>
 			expect((await person.readFocusedField()).isInView, position).toBe(true)
 		);

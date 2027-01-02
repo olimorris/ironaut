@@ -17,10 +17,11 @@
 	/** The height of what stays at the foot of the screen, in pixels. */
 	let footHeight = $state(0);
 
-	/** Scrolls the set whose field has the focus out from under the foot, if it's there. */
+	/** Scrolls the set whose weight or reps has the focus out from under the foot, if it's there. */
 	function keepFocusedSetClear() {
 		const focused = document.activeElement;
-		if (!focused?.matches('input') || !screen.contains(focused)) return;
+		const isNumber = focused?.matches('input, [aria-haspopup="dialog"]');
+		if (!focused || !isNumber || !screen.contains(focused)) return;
 		focused.closest('li')?.scrollIntoView({ block: 'nearest' });
 	}
 
@@ -32,12 +33,14 @@
 	$effect(() => {
 		const request = workout.focusRequest;
 		// After the panel has closed, which puts the focus back where it was.
-		if (request) {
-			void tick().then(() =>
-				screen.querySelector<HTMLElement>(`[data-focus="${request.target}"]`)?.focus()
-			);
-		}
+		if (request) void tick().then(() => focusShown(request.target));
 	});
+
+	/** A weight or reps is marked on its field and its button, and the layout shows only one. */
+	function focusShown(target: string) {
+		const marked = screen.querySelectorAll<HTMLElement>(`[data-focus="${target}"]`);
+		[...marked].find((element) => element.checkVisibility())?.focus();
+	}
 </script>
 
 <!-- An on-screen keyboard can make the page shorter. -->

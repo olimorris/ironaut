@@ -159,7 +159,9 @@ describe('a phone with a workout on one page, offline when its owner deleted the
 		await person.hasNothingWaiting();
 		await person.loseConnection(server);
 		await tick('set 2');
-		await person.retype(`Reps for ${BENCH}, set 3`, '5');
+		await person.tap(`button[aria-label^="Reps for ${BENCH}, set 3:"]`);
+		await person.retype('Reps', '5');
+		await person.tapButton('Close');
 		await person.sees('1 set not sent yet');
 
 		clearOnAnotherDevice();

@@ -69,6 +69,30 @@ const weightOf = (row: string) => `Weight in kg for ${row}`;
 const repsOf = (row: string) => `Reps for ${row}`;
 const tick = (row: string) => person.tapButton(`${row} done`);
 
+// A phone taps a row's weight or reps, which opens a panel. Wider layouts type into a field there.
+const weightButton = (row: string) => `button[aria-label^="${weightOf(row)}:"]`;
+const repsButton = (row: string) => `button[aria-label^="${repsOf(row)}:"]`;
+/** The names of the panel's fields. */
+// Chrome puts a space before the comma, because the hidden unit has a box of its own.
+const PANEL_WEIGHT = 'Weight , kg';
+const PANEL_REPS = 'Reps';
+
+/** What the row's button shows, which its name ends with. It's kept in step in every layout. */
+async function readRow(button: string) {
+	const name = await person.readAttribute(button, 'aria-label');
+	return name?.split(': ').at(-1);
+}
+
+async function typeInPanel(button: string, field: string, text: string) {
+	await person.tap(button);
+	await person.retype(field, text);
+	await person.tapButton('Close');
+}
+
+const typeWeight = (row: string, text: string) =>
+	typeInPanel(weightButton(row), PANEL_WEIGHT, text);
+const typeReps = (row: string, text: string) => typeInPanel(repsButton(row), PANEL_REPS, text);
+
 async function giveStartingWeight(exercise: string, weight: string) {
 	await person.retype(`Starting weight for ${exercise} (kg)`, weight);
 	// The one form for this exercise.
@@ -81,23 +105,23 @@ async function giveStartingWeight(exercise: string, weight: string) {
 /** A warm-up, a changed value, a tick taken back, an added set and a reload, leaving sets unticked. */
 async function doPush(reload: () => Promise<unknown>) {
 	await giveStartingWeight(BENCH, '60');
-	expect(await person.readNamedField(weightOf(`${BENCH}, set 1`))).toBe('60');
+	expect(await readRow(weightButton(`${BENCH}, set 1`))).toBe('60');
 
 	await tick(`${BENCH}, warm-up 1`);
-	await person.retype(repsOf(`${BENCH}, set 1`), '9');
+	await typeReps(`${BENCH}, set 1`, '9');
 	await tick(`${BENCH}, set 1`);
 	await tick(`${BENCH}, set 2`);
 	// The tick comes off, and the row keeps its values.
 	await tick(`${BENCH}, set 2`);
-	expect(await person.readNamedField(repsOf(`${BENCH}, set 2`))).toBe('6');
+	expect(await readRow(repsButton(`${BENCH}, set 2`))).toBe('6');
 
 	await person.tapButton(`Add set to ${BENCH}`);
-	await person.retype(weightOf(`${BENCH}, set 4`), '55');
+	await typeWeight(`${BENCH}, set 4`, '55');
 
 	await reload();
 
-	expect(await person.readNamedField(weightOf(`${BENCH}, set 4`))).toBe('55');
-	expect(await person.readNamedField(repsOf(`${BENCH}, set 1`))).toBe('9');
+	expect(await readRow(weightButton(`${BENCH}, set 4`))).toBe('55');
+	expect(await readRow(repsButton(`${BENCH}, set 1`))).toBe('9');
 	await tick(`${BENCH}, set 4`);
 
 	await person.tapButton('Finish workout');
@@ -179,19 +203,33 @@ describe('on an iPhone Duo', () => {
 		}
 
 		await person.holdDuo('closed');
-		// A weight that's only half typed, on a row that isn't ticked.
-		await person.retype(weightOf(`${BENCH}, set 2`), '62.');
+		await person.tap(weightButton(`${BENCH}, set 2`));
+		// A weight that's only half typed.
+		await person.retype(PANEL_WEIGHT, '62.');
 		await person.markPage();
-		for (const position of ['split', 'upright', 'leftHalf', 'rightHalf', 'closed'] as const) {
+		for (const position of ALL_DUO_POSITIONS) {
 			await person.holdDuo(position);
 			expect(await person.readFocusedField(), position).toMatchObject({
 				name: 'decimal',
 				value: '62.'
 			});
+			expect(await person.findLayoutProblems(), position).toEqual([]);
 		}
+		// Open, the field in the row takes the focus back, because the button that had it has gone.
+		await person.holdDuo('split');
+		await person.tapButton('Close');
+		await vi.waitFor(async () =>
+			expect(await person.readFocusedName()).toBe(weightOf(`${BENCH}, set 2`))
+		);
+
+		// Folding shut while typing in a row keeps what's typed.
+		await person.retype(weightOf(`${BENCH}, set 3`), '57.5');
+		await person.holdDuo('closed');
+		expect(await readRow(weightButton(`${BENCH}, set 3`))).toBe('57.5');
 		expect(await person.isPageStillMarked()).toBe(true);
 		await person.open('/workout');
-		expect(await person.readNamedField(weightOf(`${BENCH}, set 2`))).toBe('62');
+		expect(await readRow(weightButton(`${BENCH}, set 2`))).toBe('62');
+		expect(await readRow(weightButton(`${BENCH}, set 3`))).toBe('57.5');
 
 		// A panel fits too.
 		await person.tapButton(`Options for ${PRESS}`);
@@ -233,8 +271,8 @@ describe('on an iPhone Duo', () => {
 				])
 			);
 			expect(await person.canPress(`Equipment for ${BENCH}: Cable machine`)).toBe(true);
-			expect(await person.readNamedField(weightOf(`${BENCH}, set 1`))).toBe('60');
-			expect(await person.readNamedField(weightOf(`${BENCH}, set 2`))).toBe('40');
+			expect(await readRow(weightButton(`${BENCH}, set 1`))).toBe('60');
+			expect(await readRow(weightButton(`${BENCH}, set 2`))).toBe('40');
 		};
 		await person.markPage();
 		for (const position of ALL_DUO_POSITIONS) {
@@ -297,6 +335,8 @@ test.each([
 
 	for (const panelButton of [
 		`Set type of ${BENCH}, set 2: Working`,
+		// At desktop size the row has a field instead, so the panel is opened on a phone and resized.
+		`Reps for ${BENCH}, set 2: 6`,
 		`Options for ${BENCH}`,
 		`Equipment for ${BENCH}: Barbell`,
 		'Finish workout'
@@ -322,7 +362,7 @@ test("an exercise shows its note, and its target's flag message", async () => {
 	await person.sees('Seat height 5');
 	expect(await person.readScreen()).not.toContain(flagMessage);
 	await giveStartingWeight(BENCH, '60');
-	await person.retype(repsOf(`${BENCH}, set 1`), '10');
+	await typeReps(`${BENCH}, set 1`, '10');
 	await tick(`${BENCH}, set 1`);
 	await person.finishEarly();
 	await person.hasNothingWaiting();
@@ -345,7 +385,7 @@ test('a barbell exercise shows its next load, offline too', async () => {
 		vi.waitFor(async () => expect(await captions()).toEqual([caption]));
 	await sees('5 each side');
 
-	await person.retype(weightOf(`${BENCH}, warm-up 1`), '100');
+	await typeWeight(`${BENCH}, warm-up 1`, '100');
 	await sees('25 + 15 each side');
 	await tick(`${BENCH}, warm-up 1`);
 	const secondWarmup = await captions();
@@ -400,4 +440,88 @@ test('the page can be used with a keyboard, and keeps the focus', async () => {
 	await vi.waitFor(async () =>
 		expect(await person.readFocusedName()).toBe(`Set type of ${BENCH}, set 3: Working`)
 	);
+});
+
+test('a phone changes weight and reps in a panel, by stepping or typing, and saves the set', async () => {
+	await switchToOnePage();
+	await startPush();
+	await giveStartingWeight(BENCH, '60');
+	await vi.waitFor(async () =>
+		expect(await person.readFocusedName()).toContain(weightOf(`${BENCH}, warm-up 1`))
+	);
+
+	const row = `${BENCH}, set 1`;
+	for (const button of [weightButton(row), repsButton(row)]) {
+		const { width, height } = await person.readSize(button);
+		expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+	}
+	await person.tap(weightButton(row));
+	expect(await person.readPanel()).toContain('No last result');
+	expect(await person.isTyping()).toBe(false);
+
+	await person.tapButton('More weight');
+	expect(await readRow(weightButton(row))).toBe('62.5');
+	await person.tapButton('Less weight');
+	await person.tapButton('Less weight');
+	expect(await readRow(weightButton(row))).toBe('57.5');
+	await person.tapButton('More reps');
+	await person.tapButton('More reps');
+	await person.tapButton('Fewer reps');
+	expect(await readRow(repsButton(row))).toBe('7');
+	// The equipment doesn't have this weight.
+	await person.retype(PANEL_WEIGHT, '61');
+
+	await person.tapButton('Close');
+	await vi.waitFor(async () => expect(await person.readFocusedName()).toBe(`${weightOf(row)}: 61`));
+	await person.open('/workout');
+	expect(await readRow(weightButton(row))).toBe('61');
+	expect(await readRow(repsButton(row))).toBe('7');
+	expect(await person.readAttribute(`button[aria-label="${row} done"]`, 'aria-pressed')).toBe(
+		'false'
+	);
+
+	await person.tap(repsButton(row));
+	await person.tapButton('Done, save set');
+	await vi.waitFor(async () => expect(await person.readPanel()).toBeNull());
+	expect(await person.readFocusedName()).toBe(`${repsOf(row)}: 7`);
+	await person.hasNothingWaiting();
+	expect(await person.readSetsOnServer()).toMatchObject([{ weightKg: 61, fullReps: 7 }]);
+
+	// It's ticked, so its numbers open nothing.
+	await person.tap(repsButton(row));
+	expect(await person.readPanel()).toBeNull();
+});
+
+test('a set that cannot be saved keeps the panel open, and says why in it', async () => {
+	await switchToOnePage();
+	await startPush();
+	await giveStartingWeight(BENCH, '60');
+
+	await person.tap(repsButton(`${BENCH}, set 1`));
+	await person.retype(PANEL_REPS, '');
+	await person.tapButton('Done, save set');
+
+	await vi.waitFor(async () =>
+		expect(await person.readPanel()).toContain('Enter your reps as a whole number')
+	);
+	expect(
+		await person.readAttribute(`button[aria-label="${BENCH}, set 1 done"]`, 'aria-pressed')
+	).toBe('false');
+});
+
+test('a computer types weight and reps into the row, and opens no panel', async () => {
+	await switchToOnePage();
+	await startPush();
+	await giveStartingWeight(BENCH, '60');
+	await person.useDesktop();
+	await person.open('/workout');
+
+	const row = `${BENCH}, set 1`;
+	await person.retype(weightOf(row), '62.5');
+	await person.retype(repsOf(row), '9');
+	expect(await person.readPanel()).toBeNull();
+
+	await person.open('/workout');
+	expect(await person.readNamedField(weightOf(row))).toBe('62.5');
+	expect(await person.readNamedField(repsOf(row))).toBe('9');
 });

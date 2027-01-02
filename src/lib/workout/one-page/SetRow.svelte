@@ -40,6 +40,10 @@
 				<span class="visually-hidden">No last result for {row.name}</span>
 			</span>
 		{/if}
+		<!--
+			Weight and reps are each a field and a button, and the layout shows one of the two. A phone
+			and the closed folding phone have the button, which opens the panel.
+		-->
 		<input
 			class="type-table-number"
 			inputmode="decimal"
@@ -51,6 +55,18 @@
 			readonly={row.isDone}
 			bind:value={() => row.weight, (text) => workout.typeWeight(row.id, text)}
 		/>
+		<button
+			type="button"
+			class={['opens-panel type-table-number', { invalid: row.isWeightInvalid }]}
+			aria-label="Weight in {workout.unit} for {row.name}: {row.weight || 'none'}"
+			aria-haspopup="dialog"
+			aria-disabled={row.isDone}
+			aria-describedby={describedBy}
+			data-focus={FOCUS.weight(row.id)}
+			onclick={() => workout.showNumbers(row.id, 'weight')}
+		>
+			{row.weight || '–'}
+		</button>
 		<input
 			class="type-table-number"
 			inputmode="numeric"
@@ -59,8 +75,21 @@
 			aria-invalid={row.isRepsInvalid ? 'true' : undefined}
 			aria-describedby={describedBy}
 			readonly={row.isDone}
+			data-focus={FOCUS.reps(row.id)}
 			bind:value={() => row.reps, (text) => workout.typeReps(row.id, text)}
 		/>
+		<button
+			type="button"
+			class={['opens-panel type-table-number', { invalid: row.isRepsInvalid }]}
+			aria-label="Reps for {row.name}: {row.reps || 'none'}"
+			aria-haspopup="dialog"
+			aria-disabled={row.isDone}
+			aria-describedby={describedBy}
+			data-focus={FOCUS.reps(row.id)}
+			onclick={() => workout.showNumbers(row.id, 'reps')}
+		>
+			{row.reps || '–'}
+		</button>
 		<button
 			type="button"
 			class="tick"
@@ -107,6 +136,7 @@
 	.badge,
 	.last,
 	.tick,
+	.opens-panel,
 	input {
 		min-width: 0;
 		min-height: var(--tap);
@@ -141,7 +171,8 @@
 		text-align: center;
 	}
 
-	input {
+	input,
+	.opens-panel {
 		width: 100%;
 		border: 2px solid transparent;
 		border-radius: var(--radius-input-small);
@@ -149,17 +180,47 @@
 		text-align: center;
 	}
 
-	.current input {
+	.current :is(input, .opens-panel) {
 		border-color: var(--color-main);
 	}
 
-	input[readonly] {
+	input[readonly],
+	.opens-panel[aria-disabled='true'] {
 		border-color: transparent;
 		background: transparent;
 	}
 
-	li input[aria-invalid] {
+	.opens-panel[aria-disabled='true'] {
+		cursor: default;
+	}
+
+	li :is(input[aria-invalid], .opens-panel.invalid) {
 		border-color: var(--color-danger);
+	}
+
+	/* The desktop, split and upright layouts type into the field. */
+	.opens-panel {
+		display: none;
+	}
+
+	/* The closed folding phone, and either half of Split View. */
+	:global(:root[data-layout='column']) input {
+		display: none;
+	}
+
+	:global(:root[data-layout='column']) .opens-panel {
+		display: block;
+	}
+
+	/* A phone. */
+	@media (max-width: 767.98px) {
+		:global(:root:not([data-layout])) input {
+			display: none;
+		}
+
+		:global(:root:not([data-layout])) .opens-panel {
+			display: block;
+		}
 	}
 
 	/* An outlined check until the set is done, then a solid one. */

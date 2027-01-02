@@ -1,7 +1,7 @@
 // A workout whose sets can be done in any order: every exercise and set in it, and each change to
 // them. `ActiveWorkout` is for a workout that's done one set at a time.
 
-import { MAX_WEIGHT_KG } from '#lib/equipment/index.ts';
+import { MAX_WEIGHT_KG, nextWeightDown, nextWeightUp, weightsOf } from '#lib/equipment/index.ts';
 import { readWorkoutSet, type SessionWithSets, type WorkoutSet } from '#lib/history/index.ts';
 import { parseNumber } from '#lib/ui/number.ts';
 import { fillMessage } from '#lib/voice/index.ts';
@@ -52,6 +52,10 @@ export interface OpenSet extends SetFields {
 	equipmentId: string;
 	/** `weight` in exact kg, for working out what goes on the bar. */
 	weightKg: number | null;
+	/** The next lighter weight of this set's equipment, in the person's unit. Null if there's none. */
+	nextWeightDown: number | null;
+	/** The next heavier one. With no weight entered it's the target, if there is one. */
+	nextWeightUp: number | null;
 	/** The matching set from last time on this equipment, with the weight in the person's unit. */
 	lastResult: { weight: number; reps: number } | null;
 	/** How long the rest after it is. Null if no rest follows it. */
@@ -238,8 +242,11 @@ export class OpenWorkout {
 		const { exercise, planned, saved } = found;
 		const basis = this.#basisOf(exercise);
 		const shown = this.#valuesOf(planned, basis);
+		// After an undo, a set can be on other equipment than its exercise.
+		const equipmentId = saved?.equipment ?? planned.equipmentId ?? basis.equipment.id;
 		const changed = this.#readFields(change, [
 			...(shown.weightKg === null ? [] : [shown.weightKg]),
+			...this.#weightsKgOf(equipmentId),
 			...(basis.target ? [basis.target.weightKg] : []),
 			...basis.equipment.weightsKg
 		]);
@@ -540,6 +547,7 @@ export class OpenWorkout {
 				type: this.#typeOf(planned),
 				isDone: saved !== undefined,
 				equipmentId,
+				...this.#nextWeights(weightKg, equipmentId, target?.weightKg ?? null),
 				lastResult: last ? { weight: this.#inUnit(last.weightKg), reps: last.fullReps } : null,
 				restSeconds: rests.secondsAfterSet.get(planned.id) ?? null,
 				weight: weightKg === null ? null : this.#inUnit(weightKg),
@@ -567,6 +575,30 @@ export class OpenWorkout {
 			sets,
 			doneSetCount: sets.filter(({ isDone }) => isDone).length,
 			workingSetCount: sets.filter(({ type }) => type !== 'warmup').length
+		};
+	}
+
+	#weightsKgOf(equipmentId: string): number[] {
+		const piece = this.#data.equipment.find(({ id }) => id === equipmentId);
+		return piece ? weightsOf(piece) : [];
+	}
+
+	#nextWeights(
+		weightKg: number | null,
+		equipmentId: string,
+		targetKg: number | null
+	): Pick<OpenSet, 'nextWeightDown' | 'nextWeightUp'> {
+		const inUnitOrNull = (kg: number | undefined) => (kg === undefined ? null : this.#inUnit(kg));
+		if (weightKg === null) {
+			return { nextWeightDown: null, nextWeightUp: inUnitOrNull(targetKg ?? undefined) };
+		}
+		// One that reads the same as this weight isn't a step. A field shows a rounded number, so
+		// pressing towards it would change nothing on screen.
+		const shown = this.#inUnit(weightKg);
+		const others = this.#weightsKgOf(equipmentId).filter((kg) => this.#inUnit(kg) !== shown);
+		return {
+			nextWeightDown: inUnitOrNull(nextWeightDown(weightKg, others)),
+			nextWeightUp: inUnitOrNull(nextWeightUp(weightKg, others))
 		};
 	}
 

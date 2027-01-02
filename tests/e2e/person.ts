@@ -801,6 +801,19 @@ export class Person {
 		}, WAIT);
 	}
 
+	/**
+	 * Waits until the phone has saved the workout's exercises in this order, by exercise ID.
+	 * The screen changes before the save ends, so a reload straight after a move could undo it.
+	 */
+	async hasSavedExerciseOrder(exerciseIds: string[]) {
+		await vi.waitFor(async () => {
+			const saved = await this.readDatabase('ironaut-private', 'private');
+			const workout = saved['workout-in-progress'] as
+				{ exercises: { exercise: string }[] } | undefined;
+			expect(workout?.exercises.map(({ exercise }) => exercise)).toEqual(exerciseIds);
+		}, WAIT);
+	}
+
 	private async readSavedData() {
 		return (await this.readDatabase('ironaut-private', 'private'))['saved-data'];
 	}

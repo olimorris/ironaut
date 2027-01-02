@@ -101,6 +101,13 @@ test('last week and recent workouts are only on a desktop', async () => {
 	expect(await person.readScreen()).not.toMatch(new RegExp('Last week|Recent workouts'));
 });
 
+test('the hero lines up with the side column on a desktop', async () => {
+	await person.useDesktop();
+	await person.open('/');
+	await person.sees("Today's targets");
+	expect(await person.readTop('main .hero')).toBe(await person.readTop('main .side > section'));
+});
+
 test('a banner leads to a waiting change, and is left out without a connection', async () => {
 	await person.open('/');
 	await person.sees("Today's targets");

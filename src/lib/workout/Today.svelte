@@ -236,7 +236,7 @@
 	}
 
 	@media (min-width: 768px) {
-		:global(:where(:root:not([data-layout='split']))) .today:first-child .hero {
+		:global(:where(:root:not([data-layout='split'])) main) > .today:first-child .hero {
 			margin-top: 0;
 		}
 

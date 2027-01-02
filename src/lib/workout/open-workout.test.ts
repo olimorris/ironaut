@@ -1225,6 +1225,40 @@ describe('ending', () => {
 		expect(await today()).toMatchObject({ dayInProgress: null, nextDay: { key: 'pull' } });
 	});
 
+	test('the Finish screen lists what was done, with the next targets', async () => {
+		storeWorkout(1, '2026-12-29');
+		let workout = await startDay();
+		const [first, second] = workingAt(workout, 1);
+		workout.enter(first.id, { weight: 60, fullReps: 9 });
+		markDone(workout, first.id);
+		workout.enter(second.id, { weight: 20 });
+		markDone(workout, second.id);
+		workout.finish();
+		await sending;
+
+		const { rows, subtitle, offer } = workout.summary!;
+		expect(subtitle).toBe('2 minutes. You beat last time on 1 of 1 exercise.');
+		expect(rows).toMatchObject([{ today: '60 × 9', comparison: 'Beat last time' }]);
+		expect(offer).toBeNull();
+
+		await today();
+		workout = await startDay();
+		const { target } = exerciseAt(workout, 1);
+		expect(rows[0].next).toBe(`${target!.weight} × ${target!.reps}`);
+	});
+
+	test('there is no Finish screen with only warm-ups done', async () => {
+		const workout = await startDay();
+		const key = exerciseAt(workout, 1).key;
+		workout.typeStartingWeight(key, '60');
+		workout.giveStartingWeight(key);
+		markDone(workout, warmupsAt(workout, 1)[0].id);
+		workout.finish();
+		await sending;
+
+		expect(workout.summary).toBeNull();
+	});
+
 	test('a finished workout cannot be changed', async () => {
 		const workout = await startDay();
 		const [set] = workingAt(workout, 1);

@@ -596,26 +596,75 @@ export class Person {
 		await this.tapButton('Done');
 		await vi.waitFor(async () => {
 			expect(await this.readPlaceInWorkout()).not.toBe(placeBefore);
-			expect(await this.readScreen()).toMatch(/Set \d+ of \d+|Next workout/);
+			expect(await this.readScreen()).toMatch(/Set \d+ of \d+|Go to Today|Next workout/);
 		}, WAIT);
 		return set;
 	}
 
-	/** Logs every set that's left, which ends the workout and opens Today. */
+	/** Logs every set that's left, which ends the workout, and goes on to Today. */
 	async logRestOfWorkout(startingWeightKg: number, repsOfEachSet: (setIndex: number) => number) {
+		const logged = await this.logSetsLeft(startingWeightKg, repsOfEachSet);
+		await this.leaveFinishScreen();
+		return logged;
+	}
+
+	/** As `logRestOfWorkout`, but stays on the screen that the last set leads to. */
+	async logSetsLeft(startingWeightKg: number, repsOfEachSet: (setIndex: number) => number) {
 		const logged: LoggedSet[] = [];
 		while ((await this.readPlaceInWorkout()) !== null) {
 			logged.push(await this.logSet(startingWeightKg, repsOfEachSet(logged.length)));
 		}
-		await this.sees('Next workout');
 		return logged;
 	}
 
-	/** Ends the workout with sets left. */
+	/** Ends the workout with sets left, and goes on to Today. */
 	async finishEarly() {
+		await this.confirmFinish();
+		await this.leaveFinishScreen();
+	}
+
+	/** Presses Finish, and says yes when it asks. */
+	async confirmFinish() {
 		await this.tapButton('Finish workout');
 		await this.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+	}
+
+	/** Goes to Today from a finished workout. One with no set done has gone there by itself. */
+	async leaveFinishScreen() {
+		// Only the Finish screen has a table. The page for a finished workout with nothing to show also says
+		// "Go to Today", but only until Today opens.
+		const isFinishScreen = async () => (await this.page.$('main table')) !== null;
+		await vi.waitFor(async () => {
+			if (!(await isFinishScreen())) expect(await this.readScreen()).toContain('Next workout');
+		}, WAIT);
+		if (await isFinishScreen()) await this.tapLink('Go to Today');
 		await this.sees('Next workout');
+	}
+
+	/** The Finish screen's table, a row at a time, with its column headings first. */
+	async readTable() {
+		await this.waitToSee('main table');
+		return this.page.$$eval('main table tr', (rows) =>
+			rows.map((row) =>
+				[...row.querySelectorAll('th, td')].map((cell) =>
+					cell.textContent.trim().replace(/\s+/g, ' ')
+				)
+			)
+		);
+	}
+
+	/** How far down the page is scrolled. */
+	readScrollTop() {
+		return this.page.evaluate(() => window.scrollY);
+	}
+
+	/** What the buttons and links drawn as the coral main button say. */
+	readMainButtons() {
+		return this.page.$$eval('.button.filled', (buttons) =>
+			buttons
+				.filter((button) => button.checkVisibility())
+				.map((button) => button.textContent.trim())
+		);
 	}
 
 	/** Null when no set is on the screen. */

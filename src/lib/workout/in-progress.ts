@@ -16,7 +16,3 @@ export function openInProgress(
 	const Screen = workout.exercises === undefined ? ActiveWorkout : OnePageWorkout;
 	return new Screen(storage, workout, data, () => sendWaitingSets(storage));
 }
-
-/** The offer to save a finished workout to the setup. Only the one-page screen makes one. */
-export const offerIdOf = (workout: WorkoutOnScreen) =>
-	workout instanceof OnePageWorkout ? workout.offerId : undefined;

@@ -104,9 +104,7 @@ async function doPush(reload: () => Promise<unknown>) {
 	// The added row is one more, and three are ticked.
 	await person.sees(`${PUSH_ROWS + 1 - 3} sets aren't ticked.`);
 	await person.tapButton('Keep going');
-	await person.tapButton('Finish workout');
-	await person.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
-	await person.sees('Next workout');
+	await person.finishEarly();
 }
 
 const DONE_IN_PUSH = [
@@ -258,9 +256,15 @@ describe('on an iPhone Duo', () => {
 			await giveStartingWeight(exercise, weight);
 			await tick(`${exercise}, set 1`);
 		}
-		// The changes are offered to the setup before Today.
-		await person.tapButton('Finish workout');
-		await person.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+		// The changes are offered to the setup from the Finish screen.
+		await person.confirmFinish();
+		await person.sees('Push done');
+		for (const position of ALL_DUO_POSITIONS) {
+			await person.holdDuo(position);
+			expect(await person.findLayoutProblems(), `${position}, finished`).toEqual([]);
+		}
+		await person.holdDuo('closed');
+		await person.tapLink('Update Push');
 		await person.sees('Update Push?');
 		for (const position of ALL_DUO_POSITIONS) {
 			await person.holdDuo(position);

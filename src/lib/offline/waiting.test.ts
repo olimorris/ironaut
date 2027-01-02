@@ -132,6 +132,8 @@ test('what waits is still there after the browser is closed and opened again', a
 			await page.$$eval('dialog[open] button', (buttons) =>
 				buttons.find((button) => button.textContent?.includes('Finish workout'))!.click()
 			);
+			await see('Push done');
+			await pressNamed('Go to Today');
 			await see('Next workout');
 		});
 		await browser.close();

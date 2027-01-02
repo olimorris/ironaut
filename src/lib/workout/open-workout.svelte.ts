@@ -9,6 +9,7 @@ import { workOutWarmupSets } from '#lib/warmups/index.ts';
 import { fieldNumber } from '#lib/weight.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
 import type { EquipmentInUse } from './equipment.ts';
+import { summarizeWorkout, type FinishSummary } from './finish-summary.ts';
 import { findLastSets } from './last-results.ts';
 import { makeOffer } from './offer.ts';
 import {
@@ -136,6 +137,8 @@ export class OpenWorkout {
 	#pastSessions: readonly SessionWithSets[] = $state.raw([]);
 
 	#isFinished = $state(false);
+	/** See `summary`. */
+	#summary = $state.raw<FinishSummary | null>();
 	/** Why the last change wasn't saved. */
 	problem = $state<string | null>(null);
 	unsentSetCount = $state(0);
@@ -168,6 +171,14 @@ export class OpenWorkout {
 	/** True once the person has finished it, here or in another tab. Nothing can be changed then. */
 	get isFinished(): boolean {
 		return this.#isFinished;
+	}
+
+	/**
+	 * What the Finish screen says, as it was when the workout finished. Undefined until then, and null if
+	 * no working set was done.
+	 */
+	get summary(): FinishSummary | null | undefined {
+		return this.#summary;
 	}
 
 	/** The last rest, which may be over. Null once it's skipped, or the tick that started it is gone. */
@@ -483,6 +494,7 @@ export class OpenWorkout {
 		const offer = makeOffer(this.#workout, this.#planned, this.#savedSets, exercises);
 		this.#storage.endWorkout(offer);
 		this.#isFinished = true;
+		this.#summarizeIfFinished();
 		this.#sendWaitingSets();
 	}
 
@@ -492,6 +504,25 @@ export class OpenWorkout {
 		if (stored?.session.id === this.#workout.session.id) this.#workout = stored;
 		else this.#isFinished = true;
 		this.#readSavedSets();
+		this.#summarizeIfFinished();
+	}
+
+	/** Only the first time, because the device's copy of the workout can be removed later. */
+	#summarizeIfFinished() {
+		if (!this.isFinished || this.#summary !== undefined) return;
+		const done = this.#planned.map(({ position, programmed, sets }) => ({
+			position,
+			programmed,
+			sets: sets.flatMap(({ id }) => this.#findSaved(id) ?? [])
+		}));
+		const { id } = this.#workout.session;
+		this.#summary = summarizeWorkout(
+			{ ...this.#workout, dayName: this.dayName },
+			done,
+			historyForTargets(this.#data, this.#storage.readSessions()),
+			this.#data,
+			this.#storage.readOffers().find((offer) => offer.id === id)
+		);
 	}
 
 	#describe(exercise: PlannedExercise, rests: Rests): OpenExercise {

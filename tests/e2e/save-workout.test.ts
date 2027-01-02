@@ -52,9 +52,12 @@ async function addExercise(name: string) {
 	await vi.waitFor(async () => expect(await person.readExerciseNames()).toContain(name));
 }
 
-async function finishWithSetsLeft() {
-	await person.tapButton('Finish workout');
-	await person.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+const finishWithSetsLeft = () => person.confirmFinish();
+
+/** Finishes, and opens the offer from the Finish screen. */
+async function finishAndOpenOffer(offer: 'Update Push' | 'Save as a new workout') {
+	await finishWithSetsLeft();
+	await person.tapLink(offer);
 }
 
 /** Starts Push on the one-page screen, with a first set of the bench press ticked. */
@@ -127,7 +130,7 @@ test('an empty workout done offline is saved as a new workout once online', asyn
 	await vi.waitFor(async () => expect(await person.readFocusedName()).toBe(`Options for ${CURL}`));
 	await person.open('/workout');
 	expect(await person.readExerciseNames()).toEqual([CURL, BENCH]);
-	await finishWithSetsLeft();
+	await finishAndOpenOffer('Save as a new workout');
 
 	await person.sees('Save as a new workout?');
 	await person.sees('Saving needs a connection.');
@@ -176,7 +179,7 @@ test('a changed workout is updated, and Undo puts it back', async () => {
 	await addCurl();
 	await person.tapButton(`Options for ${PRESS}`);
 	await person.tapButton('Remove exercise');
-	await finishWithSetsLeft();
+	await finishAndOpenOffer('Update Push');
 
 	await person.sees('Update Push?');
 	await person.sees(`Add ${CURL}, 1 set`);
@@ -199,7 +202,7 @@ test('a changed workout is updated, and Undo puts it back', async () => {
 test('saying no leaves the setup and History as they are', async () => {
 	await startPush();
 	await addCurl();
-	await finishWithSetsLeft();
+	await finishAndOpenOffer('Update Push');
 	await person.sees('Update Push?');
 	await person.hasNothingWaiting();
 
@@ -213,7 +216,7 @@ test('saying no leaves the setup and History as they are', async () => {
 	expect(await person.readScreen()).not.toContain('Not saved to your setup yet');
 });
 
-test('a workout done as planned goes to Today', async () => {
+test('a workout done as planned makes no offer', async () => {
 	await person.open('/workouts');
 	await person.tapButton('Switch to the whole workout on one page');
 	await person.sees('Switched the workout screen');
@@ -224,8 +227,9 @@ test('a workout done as planned goes to Today', async () => {
 
 	await finishWithSetsLeft();
 
-	await person.sees('Next workout');
-	expect(await person.readScreen()).not.toContain('Update Push?');
+	await person.sees('Push done');
+	expect(await person.readScreen()).not.toContain('Update Push');
+	await person.leaveFinishScreen();
 });
 
 describe('before saving', () => {
@@ -238,7 +242,7 @@ describe('before saving', () => {
 		await person.acceptProposal();
 
 		await person.open('/workout');
-		await finishWithSetsLeft();
+		await finishAndOpenOffer('Update Push');
 
 		await person.sees("Push was changed after you started this workout, so it can't be updated.");
 		await person.tapButton('Dismiss');
@@ -249,7 +253,7 @@ describe('before saving', () => {
 	test('a setup changed while the offer is open is not overwritten, and trying again works', async () => {
 		await startPush();
 		await addCurl();
-		await finishWithSetsLeft();
+		await finishAndOpenOffer('Update Push');
 		await person.sees('Update Push?');
 		await vi.waitFor(async () => expect(await person.canPress('Update workout')).toBe(true));
 
@@ -283,7 +287,7 @@ describe('before saving', () => {
 		await addCurl();
 		storeUnreadableSetup(3);
 
-		await finishWithSetsLeft();
+		await finishAndOpenOffer('Update Push');
 
 		await person.sees("this version of Ironaut can't read its format");
 		expect(await person.canPress('Update workout')).toBe(false);
@@ -299,7 +303,7 @@ describe('before saving', () => {
 		await importSetup({ ...defaultSetup, name: 'Proposed' });
 
 		await person.open('/workout');
-		await finishWithSetsLeft();
+		await finishAndOpenOffer('Update Push');
 
 		await person.sees('A change is waiting for you on Setup');
 		await person.sees("It can't be accepted after you save.");
@@ -314,7 +318,7 @@ test('a new workout needs a name', async () => {
 	await giveStartingWeight(BENCH, '60');
 	await tick(`${BENCH}, set 1`);
 
-	await finishWithSetsLeft();
+	await finishAndOpenOffer('Save as a new workout');
 
 	await person.sees('Save as a new workout?');
 	await person.tapButton('Save workout');

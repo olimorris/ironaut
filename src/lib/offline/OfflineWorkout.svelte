@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { WorkoutData } from '#lib/workout/active-workout.svelte.ts';
-	import { offerIdOf, openInProgress } from '#lib/workout/in-progress.ts';
+	import { openInProgress } from '#lib/workout/in-progress.ts';
 	import {
 		onWorkoutStorageChange,
 		type WorkoutInProgress,
@@ -33,9 +33,8 @@
 	});
 
 	$effect(() => {
-		if (!opened.isFinished) return;
-		const offerId = offerIdOf(opened);
-		void goto(resolve(offerId ? `/workouts/offer?id=${offerId}` : '/'));
+		// A workout with a working set done has the Finish screen to show instead.
+		if (opened.isFinished && opened.summary === null) void goto(resolve('/'));
 	});
 </script>
 

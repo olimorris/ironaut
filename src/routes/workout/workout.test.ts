@@ -1142,6 +1142,58 @@ describe('the load picture', () => {
 	});
 });
 
+describe('the Finish screen', () => {
+	test.each([
+		{ name: 'default', setup: defaultSetup },
+		{ name: 'Heavy Duty', setup: heavyDutyExampleSetup },
+		{ name: '5x5', setup: fiveByFiveExampleSetup }
+	])(
+		'with the $name setup, shows the targets that the next workout starts with',
+		async ({ setup }) => {
+			useSetup(setup, 2);
+			start(await today());
+			const workout = await openWorkout();
+			while (!workout.isFinished) {
+				if (workout.needsStartingWeight) giveStartingWeight(workout, '40');
+				await pressDone(workout);
+			}
+			const { rows } = workout.summary!;
+			const [day] = setup.programme.rotation;
+			expect(rows).toHaveLength(setup.programme.days[day].exercises.length);
+
+			start(await today(), day);
+			let next = await openWorkout();
+			for (const { name, next: target } of rows) {
+				expect(next.exerciseName).toBe(name);
+				const { targetWeight, aimReps } = next.values;
+				expect(target).toBe(`${targetWeight} × ${aimReps}`);
+				const position = next.currentSet!.position;
+				while (next.currentSet?.position === position) await pressDone(next);
+				if (!next.isFinished) next = await openWorkout();
+			}
+		}
+	);
+
+	test('stays as it was once the device has forgotten the workout', async () => {
+		start(await today());
+		const workout = await openWorkout();
+		giveStartingWeight(workout, '60');
+		await pressDone(workout);
+		workout.finishEarly();
+		await sending;
+		const shown = workout.summary;
+		expect(shown!.rows).toHaveLength(1);
+
+		// Today, opening in another tab, drops the device's copy.
+		await today();
+		expect(deviceSets()).toEqual([]);
+		workout.refresh();
+
+		expect(workout.isFinished).toBe(true);
+		expect(workout.summary).toBe(shown);
+	});
+});
+
 describe('finishing early', () => {
 	test('keeps every set, sends those waiting, and moves on to the next day', async () => {
 		start(await today());
@@ -1156,13 +1208,15 @@ describe('finishing early', () => {
 		await sending;
 
 		expect(workout.isFinished).toBe(true);
-		expect(workoutHtml(workout)).toContain('Workout finished');
+		const html = workoutHtml(workout);
+		expect(html).toContain('Push done');
+		expect(html).toContain('Go to Today');
 		expect(storedSets()).toHaveLength(2);
 		expect(storageOf(ann).readWorkout()).toBeUndefined();
 		expect(await today()).toMatchObject({ dayInProgress: null, nextDay: { key: 'pull' } });
 	});
 
-	test('with nothing logged, the day is still next', async () => {
+	test('with nothing logged, the day is still next, and there is no Finish screen', async () => {
 		start(await today());
 		(await openWorkout()).finishEarly();
 		await sending;

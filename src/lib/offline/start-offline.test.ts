@@ -37,8 +37,9 @@ startApp();
 async function logEverySet() {
 	let setCount = 0;
 	for (;;) {
-		await vi.waitFor(async () => expect(await text()).toMatch(/Set \d+ of \d+|Next workout/), SOON);
-		if ((await text()).includes('Next workout')) return setCount;
+		await vi.waitFor(async () => expect(await text()).toMatch(/Set \d+ of \d+|Go to Today/), SOON);
+		// The last set leads to the Finish screen.
+		if ((await text()).includes('Go to Today')) break;
 		if ((await text()).includes('Starting weight')) {
 			await page.type('main input', '40');
 			await pressNamed('Use this weight');
@@ -54,6 +55,9 @@ async function logEverySet() {
 			expect(now).not.toBe(before);
 		}, SOON);
 	}
+	await pressNamed('Go to Today');
+	await see('Next workout');
+	return setCount;
 }
 
 const setCountOf = (day: string) =>
@@ -105,6 +109,8 @@ test('undo, swap and finishing early work in a workout started offline', async (
 	await page.$$eval('dialog[open] button', (buttons) =>
 		buttons.find((button) => button.textContent?.includes('Finish workout'))!.click()
 	);
+	await see('Push done');
+	await pressNamed('Go to Today');
 	await see('Start Pull');
 	const { unsentSets } = await onDevice();
 	expect(unsentSets.filter(({ removal }) => !removal)).toMatchObject([

@@ -438,12 +438,12 @@ export class ActiveWorkout {
 	/** Only the first time, because the device's copy of the workout can be removed later. */
 	#summarizeIfFinished() {
 		if (!this.isFinished || this.#summary !== undefined) return;
-		const programmed = exercisesOf(this.#workout);
+		const programmedBeforeSwaps = exercisesOf({ ...this.#workout, swappedInExerciseIds: {} });
 		const done = this.#savedSets
 			.toSorted((a, b) => a.position - b.position)
 			.map((set) => ({
 				position: set.position,
-				programmed: programmed[set.position - 1],
+				programmed: programmedBeforeSwaps[set.position - 1],
 				sets: [set]
 			}));
 		this.#summary = summarizeWorkout(

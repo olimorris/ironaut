@@ -1174,6 +1174,43 @@ describe('the Finish screen', () => {
 		}
 	);
 
+	test.each([
+		{ name: 'also done at its own place', placesDone: 3 },
+		{ name: 'not done at its own place', placesDone: 1 }
+	])(
+		'a swapped-in exercise $name gets the target its own place starts with next',
+		async ({ placesDone }) => {
+			const ownPosition = 3;
+			const { exercises } = defaultSetup.programme.days.push;
+			const swappedIn = exercises[ownPosition - 1];
+			// The top of the replaced exercise's range, but not of its own, so the two targets differ.
+			const reps = exercises[0].repRange[1];
+			expect(reps).toBeLessThan(swappedIn.repRange[1]);
+
+			start(await today());
+			const workout = await openWorkout();
+			workout.swapExercise(swappedIn.exercise);
+			while (workout.currentSet!.position <= placesDone) {
+				if (workout.needsStartingWeight) giveStartingWeight(workout, '20');
+				workout.changes.onRepsChange(reps);
+				await pressDone(workout);
+			}
+			workout.finishEarly();
+			await sending;
+			const row = workout.summary!.rows[0];
+			expect(row.name).toBe('Incline Dumbbell Bench Press');
+
+			start(await today(), 'push');
+			const next = await openWorkout();
+			while (next.currentSet!.position < ownPosition) {
+				if (next.needsStartingWeight) giveStartingWeight(next, '40');
+				await pressDone(next);
+			}
+			expect(next.exerciseName).toBe(row.name);
+			expect(row.next).toBe(`${next.values.targetWeight} × ${next.values.aimReps}`);
+		}
+	);
+
 	test('stays as it was once the device has forgotten the workout', async () => {
 		start(await today());
 		const workout = await openWorkout();

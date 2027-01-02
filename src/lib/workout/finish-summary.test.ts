@@ -184,6 +184,21 @@ describe('the summary', () => {
 		expect(summarize([bench(set())])!.subtitle).toBe('41 minutes.');
 	});
 
+	// Sets of 10 reach the top of the bench press's 6 to 10, but not of 8 to 12.
+	const swappedInForBench = (exercise: string) =>
+		bench(...[1, 2, 3].map(() => set({ exercise, weightKg: 60, fullReps: 10 })));
+
+	test.each([
+		['its own place that day, though that was not done', PRESS],
+		['its place on another day', 'lat-pulldown']
+	])('a swapped-in exercise gets its next target from %s', (_, exercise) => {
+		expect(summarize([swappedInForBench(exercise)])!.rows[0].next).toBe('60 × 11');
+	});
+
+	test('a swapped-in exercise that is not in the setup gets its next target from the replaced one', () => {
+		expect(summarize([swappedInForBench('machine-chest-press')])!.rows[0].next).toBe('62.5 × 6');
+	});
+
 	test('has a row for each equipment an exercise was done on, with to-failure sets', () => {
 		const summary = summarize([
 			bench(set(), set({ equipment: 'smith', weightKg: 40, reachedFailure: true }))

@@ -50,6 +50,7 @@ type Result = Pick<WorkoutSet, 'weightKg' | 'fullReps'>;
 interface Lift {
 	exercise: string;
 	equipment: string;
+	/** Where it was first done in this workout, which a swap can make different from its own place. */
 	position: number;
 	programmed: ExerciseInDay;
 	sets: WorkoutSet[];
@@ -131,7 +132,9 @@ export function summarizeWorkout(
 	);
 
 	const rows = lifts.map((lift): FinishRow => {
-		const { exercise, equipment, position, programmed } = lift;
+		const { exercise, equipment } = lift;
+		// A swapped-in exercise that isn't in the setup keeps what it took over from the replaced one.
+		const { position, programmed } = findOwnPlace(setup, session.setupDay, exercise) ?? lift;
 		const best = findBestSet(lift.sets, unit)!;
 		const lastBest = findBestSet(findLastSets(earlier, exercise, equipment).working, unit);
 		const target = targetFor(
@@ -172,6 +175,20 @@ export function summarizeWorkout(
 	};
 }
 
+/**
+ * Where the setup has an exercise, which is where the next workout starts it, whatever was swapped or
+ * skipped in this one. The day being trained comes first, then the others. Undefined if it has none.
+ */
+function findOwnPlace(setup: Setup, setupDay: string, exerciseId: string) {
+	const { days } = setup.programme;
+	const trainedDay = Object.hasOwn(days, setupDay) ? [days[setupDay]] : [];
+	return [...trainedDay, ...Object.values(days)]
+		.flatMap(({ exercises }) =>
+			exercises.map((programmed, index) => ({ position: index + 1, programmed }))
+		)
+		.find(({ programmed }) => programmed.exercise === exerciseId);
+}
+
 /** The working sets done, by exercise and equipment, in the order each first appears. */
 function groupByLift(done: readonly DoneInWorkout[]): Lift[] {
 	const lifts = new Map<string, Lift>();
@@ -181,10 +198,6 @@ function groupByLift(done: readonly DoneInWorkout[]): Lift[] {
 			const { exercise, equipment } = set;
 			const key = `${exercise} ${equipment}`;
 			const lift = lifts.get(key) ?? { exercise, equipment, position, programmed, sets: [] };
-			// Its own place in the setup is where it will be next time, if it was also swapped in elsewhere.
-			if (programmed.exercise === exercise && lift.programmed.exercise !== exercise) {
-				Object.assign(lift, { position, programmed });
-			}
 			lift.sets.push(set);
 			lifts.set(key, lift);
 		}

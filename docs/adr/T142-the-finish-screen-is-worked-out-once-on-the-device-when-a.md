@@ -16,7 +16,7 @@ A finished workout used to jump to Today. The person now sees how long it took, 
 - Its contents are worked out on the device once, by `finish-summary.ts`, at the moment the workout finishes, and kept in memory. Nothing stores them, so after a reload `/workout` says that no workout is in progress
 - **Time** runs from the session's `startedAt` to the latest `completedAt` of its sets, in whole minutes
 - **Results** are compared by each exercise's best working set on each piece of equipment: the heaviest, then the one with the most full reps. It's compared with the best set, chosen the same way, from the last workout that started earlier and had that exercise on that equipment. Weights are compared as shown, in the person's unit, so two that look the same are the same
-- **Next targets** come from `targetFor`, with the setup that the workout started with and its own sets added to the history
+- **Next targets** come from `targetFor`, with the setup that the workout started with and its own sets added to the history. An exercise's place, rep range and rules are its own in that setup, from the day trained or else another day, even if it was swapped in elsewhere or its own place was skipped. One that isn't in the setup uses those it had in the workout
 - An offer to save the workout to the setup (see T128) is a button on this screen. It isn't opened by itself
 
 ## Alternatives rejected
@@ -30,6 +30,6 @@ A finished workout used to jump to Today. The person now sees how long it took, 
 
 - "Below last time" can show for an exercise that the rules don't count as a decline, and the other way round
 - The next target ignores setup changes made during the workout, including ones then accepted from its offer
-- An exercise done at two places in a workout has one row, with the target for its own place in the setup, or else the first
+- An exercise done at two places in a workout has one row, with one target
 - History can work the time out the same way later
 - `/workout` must not be reopened by new page data, or the screen would be lost

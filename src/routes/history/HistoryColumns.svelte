@@ -40,7 +40,10 @@
 
 	<div class="detail">
 		{#if children}
-			{@render children()}
+			<!-- Made again for each workout, so that an edit or undo never carries over to the next one. -->
+			{#key openId}
+				{@render children()}
+			{/key}
 		{:else}
 			<p>Pick a workout to see its sets.</p>
 		{/if}

@@ -23,6 +23,7 @@ const CHROME_PATH = [
 ].find((path) => path && existsSync(path));
 
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true };
+const DESKTOP = { width: 1280, height: 800 };
 const WAIT = { timeout: 20_000, interval: 50 };
 /** Long enough for a panel to finish sliding in. */
 const TAPPABLE_WAIT = { timeout: 5_000, interval: 50 };
@@ -174,6 +175,11 @@ export class Person {
 		});
 		await this.page.setViewport(PHONE);
 		return problems;
+	}
+
+	/** Widens the window to a desktop's. The browser reloads the page, so open one after this. */
+	async useDesktop() {
+		await this.page.setViewport(DESKTOP);
 	}
 
 	/** Picks a file in the file field on the screen. */

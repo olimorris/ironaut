@@ -6,6 +6,7 @@
 		onWorkoutStorageChange,
 		WorkoutStorage
 	} from '#lib/workout/storage.ts';
+	import HistoryColumns from './HistoryColumns.svelte';
 	import HistoryWorkout from './HistoryWorkout.svelte';
 	import {
 		savedHistoryList,
@@ -43,7 +44,9 @@
 </script>
 
 {#if data}
-	<HistoryWorkout {data} {list} isOffline />
+	<HistoryColumns {list} openId={data.session.id} isOffline>
+		<HistoryWorkout {data} {filterId} />
+	</HistoryColumns>
 {:else}
 	{@render otherwise()}
 {/if}

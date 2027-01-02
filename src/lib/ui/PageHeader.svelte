@@ -12,8 +12,10 @@
 	let { title, back, actions }: Props = $props();
 </script>
 
-<header class={{ under: back }}>
-	{@render back?.()}
+<header>
+	{#if back}
+		<div class="back">{@render back()}</div>
+	{/if}
 	<h1 class="type-screen-title">{title}</h1>
 	{@render actions?.()}
 </header>
@@ -28,7 +30,8 @@
 	}
 
 	/* The icon lines up with the page's edge, not the space around it that can be tapped. */
-	header.under {
+	.back {
+		display: flex;
 		margin-left: calc(-1 * var(--space-2));
 	}
 

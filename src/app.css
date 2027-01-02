@@ -63,9 +63,9 @@
 	--font: 'DM Sans Variable', system-ui, sans-serif;
 	--font-title: 'Archivo Variable', system-ui, sans-serif;
 
-	/* Top-level page titles, and the number in the stepper. */
+	/* The number in the stepper, and the title when connecting an app. PageHeader uses a type role. */
 	--text-title: 1.75rem;
-	/* Other pages, and panels. */
+	/* Panel titles, the app's name, and the title when an app can't connect. */
 	--text-heading: 1.25rem;
 	/* Section headings, and the text in inputs. */
 	--text-section: 1.0625rem;

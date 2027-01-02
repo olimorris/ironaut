@@ -32,6 +32,16 @@ test('every token a component uses is defined', () => {
 	expect(missing).toEqual([]);
 });
 
+test('every type role a component or screen uses is defined', () => {
+	const files = readdirSync('src', { recursive: true, encoding: 'utf8' });
+	const used = files
+		.filter((file) => file.endsWith('.svelte'))
+		.flatMap((file) => readFileSync(`src/${file}`, 'utf8').match(/(?<![\w-])type-[a-z-]+/g) ?? []);
+
+	expect(used).toContain('type-screen-title');
+	expect(used.filter((role) => !css.includes(`.${role} {`))).toEqual([]);
+});
+
 /** WCAG relative luminance. */
 function luminance(hex: string): number {
 	const [r, g, b] = [1, 3, 5].map((at) => {

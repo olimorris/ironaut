@@ -14,6 +14,7 @@ import { defaultSetup } from '#lib/setup/built-in/default.ts';
 import type { Setup } from '#lib/setup/index.ts';
 import { load as loadLayout } from '../+layout.server.ts';
 import { actions, load } from './+page.server.ts';
+import type { FileLine } from './change-review.ts';
 import Page from './+page.svelte';
 
 let db: Db;
@@ -368,7 +369,7 @@ test('a change to the rules shows the replay, with built-in exercises named', as
 	expect(body).toContain('What it would have done');
 	expect(body).toContain('Barbell Bench Press on 8 Dec 2026: this would have');
 	expect(body).not.toContain('barbell-bench-press on');
-	expect(body).not.toContain('Workout screen</h3>');
+	expect(body).not.toContain('Workout screen</h4>');
 });
 
 test('a change to the workout screen shows both layouts, out of reach', async () => {
@@ -513,4 +514,179 @@ test('says when the replay fails, and the change can still be accepted', async (
 	await send('accept', { proposalId: String(id) });
 	expect(currentName()).toBe('Heavier');
 	replay.mockRestore();
+});
+
+/** The text of each proposal's heading. */
+const proposalHeadings = (body: string) =>
+	[...body.matchAll(/<h2 class="type-current-exercise[^"]*">(.*?)<\/h2>/g)].map(([, text]) => text);
+
+test.each<[string, (setup: Setup) => void, string, string, string]>([
+	[
+		'rep range',
+		(setup) => {
+			setup.programme.days.push.exercises[0].repRange = [4, 6];
+		},
+		'4 to 6 reps on Barbell Bench Press',
+		'6 to 10 reps',
+		'4 to 6 reps'
+	],
+	[
+		'number of sets',
+		(setup) => {
+			setup.programme.days.push.exercises[0].sets = 1;
+		},
+		'1 set on Barbell Bench Press',
+		'3 sets',
+		'1 set'
+	]
+])("states a change to one exercise's %s in full", async (_, edit, heading, now, after) => {
+	proposeEdited(edit);
+
+	const data = await pageData();
+
+	expect(data.waitingProposals[0].shortChange).toEqual({ heading, now, after });
+	const body = renderPage(data);
+	expect(proposalHeadings(body)).toEqual([heading]);
+	expect(body).toMatch(new RegExp(`Now</dt>\\s*<dd[^>]*>${now}</dd>`));
+	expect(body).toMatch(new RegExp(`After</dt>\\s*<dd[^>]*>${after}</dd>`));
+	expect(body).not.toContain('class="changes');
+});
+
+test('names the day in the heading if the exercise is on more than one', async () => {
+	const setup = structuredClone(defaultSetup);
+	setup.programme.days.pull.exercises.push(structuredClone(setup.programme.days.push.exercises[0]));
+	saveRevisions(setup);
+	const proposed = structuredClone(setup);
+	proposed.programme.days.push.exercises[0].sets = 4;
+	proposeSetup(db, userId, { setup: proposed, baseRevision: 1 });
+
+	const body = renderPage(await pageData());
+
+	expect(proposalHeadings(body)).toEqual(['4 sets on Barbell Bench Press in Push']);
+});
+
+test.each<[string, (setup: Setup) => void, string]>([
+	[
+		'sets and rep range both change',
+		(setup) => {
+			Object.assign(setup.programme.days.push.exercises[0], { sets: 4, repRange: [4, 6] });
+		},
+		'2 changes to your setup'
+	],
+	[
+		'the name changes too',
+		(setup) => {
+			setup.name = 'Heavier';
+			setup.programme.days.push.exercises[0].sets = 4;
+		},
+		'2 changes to your setup'
+	],
+	[
+		'something else changes',
+		(setup) => {
+			setup.programme.days.push.exercises[0].note = 'Seat height 5';
+		},
+		'1 change to your setup'
+	],
+	['nothing changes', () => {}, 'No changes to your setup']
+])('lists the changes under a plain heading when %s', async (_, edit, heading) => {
+	proposeEdited(edit);
+
+	const data = await pageData();
+	const body = renderPage(data);
+
+	expect(proposalHeadings(body)).toEqual([heading]);
+	const { changes } = data.waitingProposals[0];
+	const text = body.replaceAll('&quot;', '"');
+	for (const change of changes) expect(text).toContain(`${change}</li>`);
+	if (changes.length === 0) expect(body).toContain('Nothing would change.');
+	expect(body).not.toContain('Now</dt>');
+});
+
+test('shows the lines of the setup file that change, with a few around them', async () => {
+	proposeEdited((setup) => {
+		setup.programme.days.push.exercises[0].sets = 5;
+	});
+
+	const data = await pageData();
+
+	const lines: FileLine[] = data.waitingProposals[0].fileLines!;
+	expect(lines.map(({ kind }) => kind)).toEqual([
+		...['same', 'same', 'same'],
+		...['removed', 'added'],
+		...['same', 'same', 'same']
+	]);
+	expect(lines.slice(3, 5).map(({ text }) => text.trim())).toEqual(['"sets": 3,', '"sets": 5,']);
+	const body = renderPage(data);
+	expect(body).toContain('In your setup file');
+	expect(body).toMatch(/class="line removed[^"]*">- +"sets": 3,<\/div>/);
+	expect(body).toMatch(/class="line added[^"]*">\+ +"sets": 5,<\/div>/);
+});
+
+test("doesn't count keys in another order as changed lines", async () => {
+	const { name, ...rest } = changedSetup('Push, Pull, Legs');
+	const { revision: baseRevision } = currentRevision(db, userId);
+	db.insert(setupProposals)
+		.values({ userId, baseRevision, setup: { ...rest, name } })
+		.run();
+
+	const lines: FileLine[] = (await pageData()).waitingProposals[0].fileLines!;
+
+	expect(lines.filter(({ kind }) => kind !== 'same')).toHaveLength(2);
+});
+
+test('leaves a gap between changes that are far apart', async () => {
+	proposeEdited((setup) => {
+		setup.programme.days.push.exercises[0].sets = 5;
+		setup.programme.days.legs.exercises[0].sets = 5;
+	});
+
+	const lines: FileLine[] = (await pageData()).waitingProposals[0].fileLines!;
+
+	expect(lines.filter(({ kind }) => kind === 'gap')).toHaveLength(1);
+	expect(lines.filter(({ kind }) => kind === 'added')).toHaveLength(2);
+});
+
+test.each<[string, () => void]>([
+	[
+		'is out of date',
+		() => {
+			propose('Older');
+			saveRevisionsFrom(2, changedSetup('Newer'));
+		}
+	],
+	[
+		"replaces a setup that can't be read",
+		() => {
+			saveRevisions(defaultSetup, unreadableSetup);
+			db.insert(setupProposals)
+				.values({ userId, baseRevision: 2, setup: changedSetup('Readable') })
+				.run();
+		}
+	],
+	[
+		"can't be read",
+		() => {
+			const { revision: baseRevision } = currentRevision(db, userId);
+			db.insert(setupProposals).values({ userId, baseRevision, setup: unreadableSetup }).run();
+		}
+	]
+])('leaves out the setup file for a proposal that %s', async (_, arrange) => {
+	arrange();
+
+	const data = await pageData();
+
+	expect(data.waitingProposals).toMatchObject([{ fileLines: null, shortChange: null }]);
+	expect(renderPage(data)).not.toContain('In your setup file');
+});
+
+test('only the first proposal that can be accepted has a coral button', async () => {
+	propose('First');
+	propose('Second');
+
+	const body = renderPage(await pageData());
+
+	expect(body.match(/class="button filled/g)).toHaveLength(1);
+	expect(body.match(/Accept change/g)).toHaveLength(2);
+	expect(body.match(/Keep as is/g)).toHaveLength(2);
 });

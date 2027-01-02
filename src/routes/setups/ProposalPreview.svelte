@@ -15,7 +15,7 @@
 	<p>The preview couldn't be worked out. You can still accept or reject the change.</p>
 {:else if preview.replay}
 	{const { summary, sentences } = $derived(preview.replay)}
-	<h3>What it would have done</h3>
+	<h4>What it would have done</h4>
 	<p>{summary}</p>
 	{#if sentences.length > 0}
 		<ChangeList changes={sentences.slice(0, SENTENCES_SHOWN)} />
@@ -29,16 +29,16 @@
 {/if}
 
 {#if preview.screen}
-	<h3>Workout screen</h3>
+	<h4>Workout screen</h4>
 	<p class="quiet">Shown with example numbers. The controls in these pictures do nothing.</p>
 	<svelte:boundary onerror={(error) => console.error("Couldn't draw the layout preview", error)}>
 		<div class="layouts">
 			<div>
-				<h4>Current</h4>
+				<h5>Current</h5>
 				<LayoutPreview screen={preview.screen.current} {unit} />
 			</div>
 			<div>
-				<h4>Proposed</h4>
+				<h5>Proposed</h5>
 				<LayoutPreview screen={preview.screen.proposed} {unit} />
 			</div>
 		</div>
@@ -49,19 +49,19 @@
 {/if}
 
 <style>
-	h3,
 	h4,
+	h5,
 	p {
 		margin: 0;
 		overflow-wrap: anywhere;
 	}
 
-	h3,
-	h4 {
+	h4,
+	h5 {
 		font-size: var(--text-body);
 	}
 
-	h4 {
+	h5 {
 		margin-bottom: var(--space-2);
 		color: var(--color-quiet);
 	}

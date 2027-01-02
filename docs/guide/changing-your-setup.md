@@ -60,19 +60,23 @@ Under **Workout screen** in **Workouts**, press the button to switch between one
 
 ## Read a proposed change
 
-It's at the top of the Setup page, under **Proposed change**, with a list of what would change. Depending on the change, you also see:
+It's at the top of the Setup page, under the date it was proposed. If the only change is one exercise's rep range or number of sets, the heading says it, such as "4 to 6 reps on Barbell Bench Press", with the **Now** and **After** values below. Otherwise the heading counts the changes, such as "3 changes to your setup", and each one is listed.
 
-- **Custom exercises it would add**
+Under **What you'd notice**, depending on the change, you see:
+
 - **What it would have done**: how targets would have differed over your last 10 workouts
 - **Workout screen**: pictures of the current and proposed layouts, with example numbers
+- **Custom exercises it would add**
 
-## Accept or reject it
+On a computer, **In your setup file** also shows the lines of your setup that would change. Lines starting with `-` are removed, and lines starting with `+` are added.
 
-Press **Accept** to use the new setup from your next workout. A workout in progress keeps the old one.
+## Accept it or keep your setup
 
-Press **Reject** to leave your setup as it is. A rejected change can't be brought back.
+Press **Accept change** to use the new setup from your next workout. A workout in progress keeps the old one.
 
-If your setup changed after the change was proposed, you can only reject it. An Ironaut update that changes the setup format does the same.
+Press **Keep as is** to leave your setup as it is. The proposed change is rejected, and can't be brought back.
+
+If your setup changed after the change was proposed, it can't be accepted, and you can only press **Keep as is**. An Ironaut update that changes the setup format does the same.
 
 ## Undo a change
 
@@ -90,6 +94,6 @@ To use a file from this or another Ironaut server:
 
 1. Under **Import a setup**, choose the file
 2. Press **Import setup**
-3. Read the proposed change, then **Accept** or **Reject** it
+3. Read the proposed change, then press **Accept change** or **Keep as is**
 
 The file can be up to 1 MB. Custom exercises in it are only added if you accept. If Ironaut can't use the file, it says why and saves nothing.

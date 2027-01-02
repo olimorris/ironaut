@@ -28,13 +28,19 @@ export function describeDays(
 	});
 }
 
+/** Such as "3 sets". */
+export const describeSets = (sets: number) => (sets === 1 ? '1 set' : `${sets} sets`);
+
+/** Such as "6 to 10 reps". */
+export function describeReps([min, max]: ExerciseInDay['repRange']) {
+	if (min !== max) return `${min} to ${max} reps`;
+	return min === 1 ? '1 rep' : `${min} reps`;
+}
+
 /** Such as "3 sets of 6 to 10 reps". */
-function describeTarget({ sets, repRange: [min, max], toFailure }: ExerciseInDay) {
-	const setCount = sets === 1 ? '1 set' : `${sets} sets`;
-	const singleRepCount = min === 1 ? '1 rep' : `${min} reps`;
-	const reps = min === max ? singleRepCount : `${min} to ${max} reps`;
+function describeTarget({ sets, repRange, toFailure }: ExerciseInDay) {
 	const ending = toFailure ? ', to failure' : '';
-	return `${setCount} of ${reps}${ending}`;
+	return `${describeSets(sets)} of ${describeReps(repRange)}${ending}`;
 }
 
 /** The exercise's superset, rest and note, leaving out any it doesn't have. */

@@ -82,6 +82,9 @@
 	<Button size="large" href="/">Go to Today</Button>
 {:else if finished?.summary}
 	<FinishScreen summary={finished.summary} unsentSetCount={finished.unsentSetCount} />
+{:else if finished?.isCancelled}
+	<!-- Only until Today opens. -->
+	<PageHeader title="Workout cancelled" />
 {:else if finished}
 	<!-- No working set was done, and Today couldn't be loaded. -->
 	<div>

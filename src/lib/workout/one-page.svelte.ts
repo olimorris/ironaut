@@ -103,7 +103,7 @@ export type PanelSubject =
 	/** A set's weight and reps. `field` is the one that was tapped. */
 	| { kind: 'numbers'; setId: string; field: NumberField }
 	| { kind: 'exercise' | 'equipment' | 'swap'; key: string }
-	| { kind: 'add' | 'options' | 'finish' };
+	| { kind: 'add' | 'options' | 'finish' | 'cancel' };
 
 export const SET_TYPES: readonly { type: SetType; name: string }[] = [
 	{ type: 'warmup', name: 'Warm-up' },
@@ -186,6 +186,8 @@ export class OnePageWorkout {
 	/** Stays set while the panel closes. */
 	panel = $state.raw<PanelSubject>({ kind: 'add' });
 	isConfirmingRemoval = $state(false);
+	/** Why the workout couldn't be cancelled, for the panel that asks about it. */
+	cancelProblem = $state<string | null>(null);
 	/** Set when the focus has to move, because what had it has gone. */
 	focusRequest = $state.raw<{ target: string } | null>(null);
 	/** The time as last read, which the rest and the time so far are counted to. */
@@ -232,6 +234,10 @@ export class OnePageWorkout {
 		return this.#open.isFinished;
 	}
 
+	get isCancelled(): boolean {
+		return this.#open.isCancelled;
+	}
+
 	get summary(): FinishSummary | null | undefined {
 		return this.#open.summary;
 	}
@@ -255,6 +261,11 @@ export class OnePageWorkout {
 
 	get untickedCount(): number {
 		return this.exercises.flatMap(({ rows }) => rows).filter(({ isDone }) => !isDone).length;
+	}
+
+	/** Ticked warm-ups count. */
+	get doneSetCount(): number {
+		return this.#setCount - this.untickedCount;
 	}
 
 	/** Such as "8:46", or "1:02:03" from an hour on. */
@@ -452,6 +463,7 @@ export class OnePageWorkout {
 	showPanel(panel: PanelSubject) {
 		this.panel = panel;
 		this.isConfirmingRemoval = false;
+		this.cancelProblem = null;
 		this.isPanelOpen = true;
 	}
 
@@ -544,6 +556,13 @@ export class OnePageWorkout {
 	finishAnyway() {
 		this.closePanel();
 		this.#open.finish();
+	}
+
+	/** The panel that asks stays open, and says why, if the device can't save it. */
+	cancelWorkout() {
+		this.#problemAt = null;
+		if (this.#open.cancel()) this.closePanel();
+		else this.cancelProblem = this.#open.problem;
 	}
 
 	#removeSet(setId: string) {

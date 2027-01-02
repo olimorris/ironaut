@@ -10,8 +10,8 @@
 // which is written before `setItem` returns. It's moved from there to the queue straight away, or the next
 // time the app opens if the page closes first. A change to the workout in progress does the same, and is
 // put back only into that same workout. Starting or ending a workout can't be, so a page waits for
-// `savedOrWaitingForServer` before it opens a new workout or leaves a finished one: offline, that can load
-// a full page, which loses what's only in memory.
+// `savedOrWaitingForServer` before it opens a new workout or leaves one that was finished or cancelled:
+// offline, that can load a full page, which loses what's only in memory.
 
 import { askWho } from '#lib/offline/ask-who.ts';
 import { announceDeviceChange, onDeviceChange } from '#lib/offline/changes.ts';
@@ -413,6 +413,29 @@ export class WorkoutStorage {
 		);
 	}
 
+	/**
+	 * Removes every done set of the workout in progress, as `undoSet` does, and then ends it. Throws if
+	 * this device can't save that, and then nothing has changed.
+	 *
+	 * The sets go first. Other tabs read the device after each change, and one that saw the workout ended
+	 * with its sets still there would show it as finished.
+	 */
+	cancelWorkout(cancelledAt: Date) {
+		const { workout } = this.#workouts;
+		if (!workout) return;
+		checkDeviceCanSave();
+		const { session } = workout;
+		const removals = this.readSets(session.id).map(({ set }) => {
+			const removal = { ...this.#newChange(set.id, cancelledAt), leavesOtherSets: false };
+			return this.#unsentSet(session, { set, removal });
+		});
+		keepAllInLocalStorage(removals);
+		for (const removed of removals) queueUnsentSet(removed);
+		this.endWorkout();
+		// Only now, so that nothing in this tab sees the workout without its sets.
+		tellListeners();
+	}
+
 	/** Offers to save finished workouts to the setup, in any order. */
 	readOffers = (): WorkoutOffer[] => [...this.#workouts.offers.values()];
 
@@ -752,10 +775,16 @@ export class WorkoutStorage {
 		return { id: crypto.randomUUID(), editedAt };
 	}
 
+	#unsentSet(
+		session: WorkoutSession,
+		changed: Pick<UnsentSet, 'set' | 'edit' | 'removal'>
+	): UnsentSet {
+		return copy({ ...changed, id: changed.set.id, account: this.#account, session });
+	}
+
 	#keepWaiting(session: WorkoutSession, changed: Pick<UnsentSet, 'set' | 'edit' | 'removal'>) {
-		const { id } = changed.set;
-		const made: UnsentSet = copy({ ...changed, id, account: this.#account, session });
-		localStorage.setItem(localSetKey(this.#account, id), JSON.stringify(made));
+		const made = this.#unsentSet(session, changed);
+		localStorage.setItem(localSetKey(this.#account, made.id), JSON.stringify(made));
 		queueUnsentSet(made);
 		tellListeners();
 	}
@@ -1042,6 +1071,24 @@ function confirmedSet(
 
 const readWorkoutsClearedAt = async (account: string) =>
 	(await readPrivateEntry(account, KEYS.workoutsClearedAt)) as string | undefined;
+
+/** Throws if they don't all fit, and then localStorage is as it was. */
+function keepAllInLocalStorage(unsentSets: readonly UnsentSet[]) {
+	const entries = unsentSets.map((unsent) => {
+		const key = localSetKey(unsent.account, unsent.id);
+		return { key, before: localStorage.getItem(key), after: JSON.stringify(unsent) };
+	});
+	try {
+		for (const { key, after } of entries) localStorage.setItem(key, after);
+	} catch (error) {
+		// All are removed first, so that there's room for what was there before.
+		for (const { key } of entries) localStorage.removeItem(key);
+		for (const { key, before } of entries) {
+			if (before !== null) localStorage.setItem(key, before);
+		}
+		throw error;
+	}
+}
 
 function queueUnsentSet(made: UnsentSet) {
 	const { id, account } = made;

@@ -1,5 +1,5 @@
 <!--
-	Undo, swap, equipment and finish. They're drawn outside the setup's components, so no setup can
+	Undo, swap, equipment, finish and cancel. They're drawn outside the setup's components, so no setup can
 	remove them.
 -->
 <script lang="ts">
@@ -9,19 +9,35 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
-	import type { ActiveWorkout } from './active-workout.svelte.ts';
+	import WarningBox from '#lib/ui/WarningBox.svelte';
+	import { describeSetsToDelete, type ActiveWorkout } from './active-workout.svelte.ts';
 
 	let { workout }: { workout: ActiveWorkout } = $props();
 
 	let isSwapping = $state(false);
 	let isPickingEquipment = $state(false);
-	let isAskingToFinish = $state(false);
+	let isFinishPanelOpen = $state(false);
+	/** Whether the panel that Finish opens has moved on to asking about cancelling. */
+	let isAskingToCancel = $state(false);
 
 	let finishDetail = $derived.by(() => {
 		const left = workout.setsLeft === 1 ? '1 set left.' : `${workout.setsLeft} sets left.`;
 		if (workout.loggedSetCount === 0) return `${left} You haven't logged any.`;
 		return `${left} The sets you've logged will be kept.`;
 	});
+
+	function askToFinish() {
+		isAskingToCancel = false;
+		isFinishPanelOpen = true;
+	}
+
+	function askToCancel() {
+		workout.cancelProblem = null;
+		isAskingToCancel = true;
+	}
+
+	/** The button that was pressed has gone, so the focus moves to the safe choice. */
+	const takeFocus = (button: Element) => (button as HTMLElement).focus();
 
 	function swapTo(exerciseId: string) {
 		isSwapping = false;
@@ -51,9 +67,7 @@
 		<span class="equipment">Equipment: {workout.equipmentName ?? 'none'}</span>
 	</Button>
 	<!-- Always asks, because a workout with no sets left has already ended. -->
-	<Button variant="outlined" aria-label="Finish workout" onclick={() => (isAskingToFinish = true)}>
-		Finish
-	</Button>
+	<Button variant="outlined" aria-label="Finish workout" onclick={askToFinish}>Finish</Button>
 </div>
 
 <Panel bind:open={isSwapping} title="Swap exercise" detail="For this workout only.">
@@ -88,16 +102,43 @@
 	{/if}
 </Panel>
 
-<Panel bind:open={isAskingToFinish} title="Finish this workout?" detail={finishDetail}>
-	<Button size="large" onclick={() => workout.finishEarly()}>Finish workout</Button>
-	<Button variant="outlined" size="large" onclick={() => (isAskingToFinish = false)}>
-		Keep going
-	</Button>
+<Panel
+	bind:open={isFinishPanelOpen}
+	title={isAskingToCancel ? 'Cancel this workout?' : 'Finish this workout?'}
+	detail={isAskingToCancel ? undefined : finishDetail}
+>
+	{#if isAskingToCancel}
+		<WarningBox title={describeSetsToDelete(workout.loggedSetCount)} role="alert" />
+		<!-- Always here, because screen readers only announce changes to an alert they know. -->
+		<div class="problem" role="alert">
+			{#if workout.cancelProblem}<WarningBox title={workout.cancelProblem} />{/if}
+		</div>
+		<Button variant="delete" size="large" onclick={() => workout.cancel()}>Cancel workout</Button>
+		<Button
+			variant="outlined"
+			size="large"
+			{@attach takeFocus}
+			onclick={() => (isFinishPanelOpen = false)}
+		>
+			Keep workout
+		</Button>
+	{:else}
+		<Button size="large" onclick={() => workout.finishEarly()}>Finish workout</Button>
+		<Button variant="outlined" size="large" onclick={() => (isFinishPanelOpen = false)}>
+			Keep going
+		</Button>
+		<Button variant="delete" size="large" onclick={askToCancel}>Cancel workout</Button>
+	{/if}
 </Panel>
 
 <style>
 	p {
 		margin: 0;
+	}
+
+	/* Leaves no gap in the panel, and stays where screen readers can find it. */
+	.problem:empty {
+		position: absolute;
 	}
 
 	.controls {

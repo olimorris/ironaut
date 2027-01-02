@@ -12,7 +12,10 @@ import { navLinks, pagesWithoutNavigation } from './navigation.ts';
 import SideColumn from './SideColumn.svelte';
 import Sidebar from './Sidebar.svelte';
 
-const page = vi.hoisted(() => ({ route: { id: '/' as string | null } }));
+const page = vi.hoisted(() => ({
+	route: { id: '/' as string | null },
+	url: new URL('http://ironaut.test/')
+}));
 vi.mock('$app/state', () => ({ page }));
 
 const PLACES = { 'bottom bar': BottomBar, 'side strip': SideColumn, sidebar: Sidebar };
@@ -36,6 +39,7 @@ const linksOf = (place: Place, current: string | null) =>
 
 afterEach(() => {
 	page.route.id = '/';
+	page.url.pathname = '/';
 	pagesWithoutNavigation.length = 0;
 });
 
@@ -81,6 +85,16 @@ test.each(places)('Start in the %s opens Today while there is no workout to name
 	expect(withStart(place, { workoutName: 'Push', isInProgress: false })).toMatch(
 		/<a class="start[^"]*" href="[/]workout"/
 	);
+});
+
+test.each(places)('History is marked in the %s while a past workout is open', (place) => {
+	const marked = (current: string | null) => linksOf(place, current).filter((link) => link.current);
+
+	expect(marked('/history/[session]')).toMatchObject([{ name: 'History' }]);
+
+	// A page that can't be loaded has no route.
+	page.url.pathname = '/history/some-workout';
+	expect(marked(null)).toMatchObject([{ name: 'History' }]);
 });
 
 test.each(places)('only the current page is marked in the %s', (place) => {

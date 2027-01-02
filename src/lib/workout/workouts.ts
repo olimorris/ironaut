@@ -1,10 +1,12 @@
 // What the Workouts page shows: every workout in the setup, and a preview of each.
 
+import type { WorkoutSet } from '#lib/history/index.ts';
 import { findSupersetPlaces } from '#lib/setup/edit/index.ts';
 import type { ExerciseInDay, Setup } from '#lib/setup/index.ts';
-import { fieldNumber } from '#lib/weight.ts';
+import { fieldNumber, type WeightUnit } from '#lib/weight.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
 import { formatCountdown } from './components/countdown.ts';
+import { findLastSets } from './last-results.ts';
 import { listOffers, type OfferSummary } from './offer.ts';
 import { localDate } from './rotation.ts';
 import type { WorkoutStorage } from './storage.ts';
@@ -38,9 +40,18 @@ export interface ExercisePreview {
 	mainMuscles: readonly string[];
 	/** In the person's unit. Null if a starting weight is needed. */
 	target: { weight: number; reps: number } | null;
+	/** What was done last time on the same equipment. Null if it hasn't been done on it. */
+	lastResult: LastResult | null;
 	note?: string;
 	restSeconds?: ExerciseInDay['restSeconds'];
 	superset: SupersetPlace | null;
+}
+
+/** The heaviest weight of one workout's working sets, with the reps of every set at it. */
+export interface LastResult {
+	/** In the person's unit. */
+	weight: number;
+	reps: number[];
 }
 
 /** Where an exercise is in its superset. */
@@ -146,9 +157,22 @@ export function previewWorkout(
 				weight: fieldNumber(target.weightKg, data.weightUnit),
 				reps: target.aimReps
 			},
+			lastResult: toLastResult(
+				findLastSets(history, exercise.exercise, equipment.id).working,
+				data.weightUnit
+			),
 			note: exercise.note,
 			restSeconds: exercise.restSeconds,
 			superset: findSupersetPlace(exercises, index, nameInWorkout)
 		};
 	});
+}
+
+function toLastResult(sets: readonly WorkoutSet[], unit: WeightUnit): LastResult | null {
+	if (sets.length === 0) return null;
+	const heaviestKg = Math.max(...sets.map(({ weightKg }) => weightKg));
+	return {
+		weight: fieldNumber(heaviestKg, unit),
+		reps: sets.filter(({ weightKg }) => weightKg === heaviestKg).map(({ fullReps }) => fullReps)
+	};
 }

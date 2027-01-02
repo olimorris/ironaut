@@ -18,13 +18,8 @@ import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import { defaultSetup, heavyDutyExampleSetup, type Setup } from '#lib/setup/index.ts';
 import { ActiveWorkout, type WorkoutData } from '#lib/workout/active-workout.svelte.ts';
 import { loadWorkouts, workoutsSaved, WorkoutStorage } from '#lib/workout/storage.ts';
-import {
-	openToday,
-	receiveTodayData,
-	savedTodayData,
-	startWorkout,
-	type TodayData
-} from '#lib/workout/today.ts';
+import { openToday, receiveTodayData, savedTodayData, startWorkout } from '#lib/workout/today.ts';
+import { toTodayData, type TodayPageData } from '#lib/workout/today/screen.ts';
 import { load as loadToday } from '../../routes/+page.server.ts';
 import { GET as getDownload } from '../../routes/api/v1/offline/+server.ts';
 import { load as loadWorkout } from '../../routes/workout/+page.server.ts';
@@ -96,7 +91,7 @@ async function pageData<T>(load: (event: never) => unknown): Promise<T> {
 
 /** Opens Today with a connection, which also updates the device. */
 async function onlineToday() {
-	const data = await pageData<TodayData>(loadToday);
+	const data = toTodayData(await pageData<TodayPageData>(loadToday));
 	receiveTodayData(storage(), data);
 	return openToday(storage(), data, new Date());
 }

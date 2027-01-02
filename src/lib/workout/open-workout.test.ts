@@ -24,6 +24,7 @@ import {
 	type Setup
 } from '#lib/setup/index.ts';
 import { workOutWarmupSets } from '#lib/warmups/index.ts';
+import { toTodayData, type TodayPageData } from './today/screen.ts';
 import { load as loadToday } from '../../routes/+page.server.ts';
 import { POST as postSession } from '../../routes/api/v1/sessions/+server.ts';
 import { POST as postSet } from '../../routes/api/v1/sets/+server.ts';
@@ -58,8 +59,7 @@ import {
 	startOpenWorkout,
 	startUnplannedWorkout,
 	startWorkout,
-	toTodaySessions,
-	type TodayData
+	toTodaySessions
 } from './today.ts';
 import { openWorkouts } from './workouts.ts';
 
@@ -155,7 +155,7 @@ async function reopenApp() {
 
 async function today() {
 	await reopenApp();
-	const data = await pageData<TodayData>(loadToday);
+	const data = toTodayData(await pageData<TodayPageData>(loadToday));
 	receiveTodayData(storage(), data);
 	return openToday(storage(), data, new Date());
 }
@@ -1379,7 +1379,7 @@ describe('ending', () => {
 		expect((await today()).dayInProgress).toBe('Push');
 		const data = await pageData<WorkoutData>(loadWorkout);
 		const todayData = {
-			...(await pageData<TodayData>(loadToday)),
+			...toTodayData(await pageData<TodayPageData>(loadToday)),
 			sessions: toTodaySessions(data.history)
 		};
 		expect(openWorkouts(storage(), todayData, new Date()).dayInProgress).toBe('Push');

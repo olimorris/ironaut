@@ -13,7 +13,8 @@ import { defaultSetup, type Setup } from '#lib/setup/index.ts';
 import { readStrongExport, type StrongExercise, type StrongWorkout } from '#lib/strong/index.ts';
 import { nextDay } from '#lib/workout/rotation.ts';
 import { loadWorkouts, workoutsSaved, WorkoutStorage } from '#lib/workout/storage.ts';
-import { openToday, receiveTodayData, type TodayData } from '#lib/workout/today.ts';
+import { openToday, receiveTodayData } from '#lib/workout/today.ts';
+import { toTodayData, type TodayPageData } from '#lib/workout/today/screen.ts';
 import { load as loadToday } from '../../../routes/+page.server.ts';
 import { load as loadHistory } from '../../../routes/history/+page.server.ts';
 import type { User } from '../auth/accounts.ts';
@@ -464,7 +465,8 @@ describe('after an import', () => {
 		});
 		await loadWorkouts();
 		const storage = new WorkoutStorage(ann.id);
-		const data = (await loadToday({ locals: { user: ann } } as never)) as TodayData;
+		const loaded = await loadToday({ locals: { user: ann } } as never);
+		const data = toTodayData(loaded as TodayPageData);
 		receiveTodayData(storage, data);
 		return openToday(storage, data, new Date('2026-12-31T12:00:00Z'));
 	}

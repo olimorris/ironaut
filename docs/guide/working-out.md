@@ -6,6 +6,18 @@ The navigation has **Today**, **History**, **Start**, **Exercises** and **Setup*
 
 **Start** opens the workout in progress. If there's none, it starts the workout Today suggests and opens it, without asking about rest days. On a computer the button names it, such as **Start Push** or **Continue Push**. It works from any page with the navigation, also [without a connection](offline.md).
 
+## Today
+
+**Today** opens on your **Next workout**, with when you last did it. Below are **Today's targets**: each exercise with its [target](#reading-targets) and what you did last time on the same equipment, such as `60 × 8, 7, 7`. That's your heaviest weight that day, with the reps of every working set at it. The weights are in your unit. An exercise with no history says **Needs a starting weight**.
+
+To train a different day, press its name above the **Start** button. This only changes what Today shows, and the label reads **Out of order, which is fine**. Then press the start button, such as **Start Legs**. The next workout follows on from the day you did. The **Start** in the navigation always starts the workout Today suggests.
+
+To train something that isn't in your setup, press [**Start an empty workout**](#start-an-empty-workout).
+
+If your setup asks for rest days and you haven't had them, Today says so, but you can still start. While a change to your setup is waiting, a banner on Today opens **Setup**, where you review it.
+
+On a computer, Today also shows **Last week**, Monday to Sunday, with a circle on each day you worked out, and your three **Recent workouts**. Press one to open it in [History](#correct-history).
+
 ## Before your first workout
 
 Open **Setup**, then **Settings**, then **Equipment**, and check the weights against what your gym has. Targets, warm-ups and the plus and minus buttons all use them. See [Equipment and exercises](equipment.md).
@@ -14,7 +26,7 @@ Open **Setup**, then **Settings**, then **Equipment**, and check the weights aga
 
 These steps use the screen that shows one set at a time, as do [Undo](#undo-a-set), [Swap](#swap-an-exercise) and [Finish](#finish-early) below. You can also have [the whole workout on one page](#the-whole-workout-on-one-page).
 
-You start with a Push, Pull, Legs setup. **Today** shows your next workout and its exercises.
+You start with a Push, Pull, Legs setup. [**Today**](#today) shows your next workout and its targets.
 
 1. Press **Start Push**
 2. Enter a **Starting weight** that you can lift for the number of reps it names, then press **Use this weight**. For a bodyweight exercise, 0 means your bodyweight alone
@@ -27,8 +39,6 @@ The rest timer starts when you press **Done**. It counts down from 2 minutes, th
 Carry on until the last set. The workout then ends by itself, and [the Finish screen](#the-finish-screen) shows what changed.
 
 Ironaut asks for a starting weight whenever it has no history for an exercise on the equipment you're using.
-
-To train a different day, press **Start** beside it under **Do another day**. The next workout then follows on from the day you did. If your setup asks for rest days and you haven't had them, Today says so, but you can still start.
 
 If you leave a workout part way, **Start** in the navigation, or **Continue workout** on Today, takes you back. The workout in progress is only on that device, so you can't carry it on from another one. It keeps the setup it started with, even if you change your setup meanwhile.
 
@@ -45,7 +55,7 @@ While a workout is in progress, you can still preview the others, but you can't 
 
 ## Start an empty workout
 
-To train something that isn't in your setup, go to **Workouts** and press **Start empty workout**. It opens with no exercises, on [the whole workout on one page](#the-whole-workout-on-one-page), whichever screen your setup uses. Press **Add exercise** for each one as you go.
+To train something that isn't in your setup, press **Start an empty workout** on Today, or **Start empty workout** on **Workouts**. It opens with no exercises, on [the whole workout on one page](#the-whole-workout-on-one-page), whichever screen your setup uses. Press **Add exercise** for each one as you go.
 
 It goes into History as **Unplanned workout**, and doesn't change which day is next. When you finish it, you can [save it as a new workout](#save-what-you-did-to-your-setup).
 

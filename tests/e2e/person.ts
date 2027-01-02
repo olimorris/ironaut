@@ -253,6 +253,11 @@ export class Person {
 		});
 	}
 
+	/** How far the top of an element is from the top of the screen, in pixels. */
+	readTop(selector: string) {
+		return this.page.$eval(selector, (element) => element.getBoundingClientRect().top);
+	}
+
 	/** Scrolls to the top or the foot of the page, and of each half of a folding phone. */
 	scrollToEnd(end: 'top' | 'foot') {
 		return this.page.evaluate((end) => {

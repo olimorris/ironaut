@@ -151,6 +151,7 @@ describe('a phone with a workout on one page, offline when its owner deleted the
 		await person.sees('Switched the workout screen');
 		await person.open('/');
 		await person.sees('Next workout');
+		await person.hasSavedSetup(2);
 	});
 
 	test('ends it, and never sends its sets', async () => {

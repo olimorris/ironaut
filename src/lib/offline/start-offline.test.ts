@@ -6,12 +6,14 @@ import {
 	bob,
 	db,
 	heading,
+	holdStorage,
 	logSet,
 	onDevice,
 	open,
 	page,
 	press,
 	pressNamed,
+	releaseStorage,
 	reopen,
 	see,
 	seeGone,
@@ -264,24 +266,6 @@ const changeOwner = (change: Partial<Owner>, { keepsData }: { keepsData: boolean
 		change,
 		keepsData
 	);
-
-/** From now on, this page's reads and writes of IndexedDB wait until `releaseStorage`. */
-const holdStorage = () =>
-	page.evaluate(() => {
-		const released = new Promise<void>((done) => {
-			Object.assign(window, { releaseStorage: done });
-		});
-		const { set } = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!;
-		Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', {
-			set(this: IDBOpenDBRequest, listener: (event: Event) => void) {
-				set!.call(this, (event: Event) => void released.then(() => listener.call(this, event)));
-			}
-		});
-	});
-
-/** Does nothing if the page that was held has gone, along with what it hadn't saved. */
-const releaseStorage = () =>
-	page.evaluate(() => (window as unknown as { releaseStorage?: () => void }).releaseStorage?.());
 
 const openPushPreview = () => press('ul.workouts li button ::-p-text(Push)');
 

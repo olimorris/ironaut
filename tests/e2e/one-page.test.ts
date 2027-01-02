@@ -152,6 +152,7 @@ test('a workout on one page is done with no connection, and its sets are sent on
 	await switchToOnePage();
 	await person.canWorkOffline();
 	await person.open('/');
+	await person.hasSavedSetup(2);
 	server.connection.goDown();
 	await person.closeApp();
 	await person.reopenApp();

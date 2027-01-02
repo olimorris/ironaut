@@ -8,7 +8,8 @@
 // Pages read and change a copy in memory, which `loadWorkouts` fills before the app starts, so none of
 // them has to wait. IndexedDB finishes writing later, so a new set or change goes to localStorage first,
 // which is written before `setItem` returns. It's moved from there to the queue straight away, or the next
-// time the app opens if the page closes first. A new workout doesn't, so a page waits for
+// time the app opens if the page closes first. A change to the workout in progress does the same, and is
+// put back only into that same workout. A new workout can't be, so a page waits for
 // `savedOrWaitingForServer` before it opens the workout: offline, that can load a full page, which loses
 // what's only in memory.
 
@@ -257,6 +258,15 @@ const OLD_WORKOUT_DATA_KEY = 'workout-data';
 const LOCAL_PREFIX = 'ironaut-workouts/';
 const accountOfKey = (key: string) => key.split('/')[1];
 const localSetKey = (account: string, setId: string) => `${LOCAL_PREFIX}${account}/sets/${setId}`;
+/** Not `KEYS.workout`, which is where an earlier version kept the workout in progress. */
+const unsavedWorkoutKey = (account: string) => `${LOCAL_PREFIX}${account}/unsaved-workout`;
+
+/** The workout in progress as it was last changed, in localStorage until IndexedDB has it. */
+interface UnsavedWorkout {
+	/** Tells it from a newer change, which takes its place. */
+	changeId: string;
+	workout: WorkoutInProgress;
+}
 
 /** Tells this page's own announcements from other pages'. */
 const PAGE_ID: string = crypto.randomUUID();
@@ -352,16 +362,25 @@ export class WorkoutStorage {
 		return stored && { swappedInExerciseIds: {}, pickedEquipmentIds: {}, ...stored };
 	}
 
-	/** Does nothing if the workout has been cleared, which this tab may not have noticed yet. */
+	/**
+	 * Does nothing if the workout has been cleared, which this tab may not have noticed yet. The change
+	 * survives the page closing at once, unless localStorage is full or blocked.
+	 */
 	saveWorkout(changed: WorkoutInProgress) {
 		const workout = copy(changed);
+		const unsaved: UnsavedWorkout = { changeId: crypto.randomUUID(), workout };
+		keepUnsavedWorkout(this.#account, unsaved);
 		const isCleared = (clearedAt?: string) => isSessionCleared(workout.session, clearedAt);
-		this.#changePrivateData(
-			(workouts) => {
+		makeChange({
+			account: this.#account,
+			applyTo: (workouts) => {
 				if (!isCleared(workouts.workoutsClearedAt)) workouts.workout = workout;
 			},
-			(store) => unlessCleared(store, isCleared, () => store.put(workout, KEYS.workout))
-		);
+			save: (to) =>
+				saveUnsavedWorkout(to, unsaved, (store) =>
+					unlessCleared(store, isCleared, () => store.put(workout, KEYS.workout))
+				)
+		});
 	}
 
 	/**
@@ -875,6 +894,32 @@ async function savePrivately(
 	return (await writePrivateData(expected, write)) ? 'saved' : 'refused';
 }
 
+/** Saves a change to the workout in progress, and then removes its copy from localStorage. */
+async function saveUnsavedWorkout(
+	to: AccountSave,
+	{ changeId }: UnsavedWorkout,
+	write: (store: IDBObjectStore) => unknown
+): Promise<SaveOutcome> {
+	const outcome = await savePrivately(to, write);
+	const isLatestChange = readUnsavedWorkout(to.account)?.changeId === changeId;
+	if (outcome !== 'unknown' && isLatestChange) {
+		localStorage.removeItem(unsavedWorkoutKey(to.account));
+	}
+	return outcome;
+}
+
+const readUnsavedWorkout = (account: string) =>
+	readJson<UnsavedWorkout>(unsavedWorkoutKey(account));
+
+/** If localStorage is full or blocked, the change is still saved to IndexedDB. */
+function keepUnsavedWorkout(account: string, unsaved: UnsavedWorkout) {
+	try {
+		localStorage.setItem(unsavedWorkoutKey(account), JSON.stringify(unsaved));
+	} catch (error) {
+		console.warn("Couldn't keep a change to the workout in localStorage", error);
+	}
+}
+
 /** Another tab may have kept a newer revision since this one was sent. */
 function putUnlessOlder(store: IDBObjectStore, received: SetupRevision) {
 	const reading = store.get(KEYS.lastWorkingSetup);
@@ -1124,7 +1169,43 @@ function checkDeviceCanSave() {
  */
 function moveOutOfLocalStorage() {
 	for (const unsent of localUnsentSets()) queueUnsentSet(unsent);
+	for (const key of localKeys()) {
+		const account = accountOfKey(key);
+		if (key === unsavedWorkoutKey(account)) putBackUnsavedWorkout(account);
+	}
 	for (const account of new Set(localKeys().map(accountOfKey))) moveEarlierVersion(account);
+}
+
+/**
+ * Saves a change whose page closed before it was in IndexedDB. It's private data, so it's deleted
+ * instead if the device isn't the account's any more, or if that workout has ended.
+ */
+function putBackUnsavedWorkout(account: string) {
+	const unsaved = readUnsavedWorkout(account);
+	const isSameWorkout = (inProgress: WorkoutInProgress | undefined) =>
+		unsaved !== undefined && inProgress?.session.id === unsaved.workout.session.id;
+	if (!unsaved || owner.account !== account || !isSameWorkout(workoutsOf(account).workout)) {
+		localStorage.removeItem(unsavedWorkoutKey(account));
+		return;
+	}
+
+	const { changeId, workout } = unsaved;
+	// Another tab may have saved this change or a newer one, or ended the workout, since it was read.
+	const isStillWanted = (inProgress: WorkoutInProgress | undefined) =>
+		isSameWorkout(inProgress) && readUnsavedWorkout(account)?.changeId === changeId;
+	makeChange({
+		account,
+		applyTo: (workouts) => {
+			if (isStillWanted(workouts.workout)) workouts.workout = workout;
+		},
+		save: (to) =>
+			saveUnsavedWorkout(to, unsaved, (store) => {
+				const reading = store.get(KEYS.workout);
+				reading.onsuccess = () => {
+					if (isStillWanted(reading.result)) store.put(workout, KEYS.workout);
+				};
+			})
+	});
 }
 
 /** An earlier version kept a set's session apart from it, and sets that were confirmed too. */

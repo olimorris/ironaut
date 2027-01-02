@@ -659,10 +659,13 @@ export class Person {
 	async confirmFinish() {
 		await this.tapButton('Finish workout');
 		await this.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+		await this.hasSavedFinish();
 	}
 
 	/** Goes to Today from a finished workout. One with no set done has gone there by itself. */
 	async leaveFinishScreen() {
+		// The last set can have ended it, without anyone pressing Finish.
+		await this.hasSavedFinish();
 		// Only the Finish screen has a table. The page for a finished workout with nothing to show also says
 		// "Go to Today", but only until Today opens.
 		const isFinishScreen = async () => (await this.page.$('main table')) !== null;
@@ -793,7 +796,7 @@ export class Person {
 	 */
 	async hasSavedRest(lengthSeconds: number | null) {
 		await vi.waitFor(async () => {
-			const saved = await this.readDatabase('ironaut-private', 'private');
+			const saved = await this.readPrivateData();
 			const workout = saved['workout-in-progress'] as
 				{ rest?: { lengthSeconds: number } } | undefined;
 			expect(workout).toBeDefined();
@@ -807,15 +810,50 @@ export class Person {
 	 */
 	async hasSavedExerciseOrder(exerciseIds: string[]) {
 		await vi.waitFor(async () => {
-			const saved = await this.readDatabase('ironaut-private', 'private');
+			const saved = await this.readPrivateData();
 			const workout = saved['workout-in-progress'] as
 				{ exercises: { exercise: string }[] } | undefined;
 			expect(workout?.exercises.map(({ exercise }) => exercise)).toEqual(exerciseIds);
 		}, WAIT);
 	}
 
+	/** Waits until the phone has saved that the workout is over. A reload before that brings it back. */
+	private hasSavedFinish() {
+		return vi.waitFor(async () => {
+			expect(await this.readPrivateData()).not.toHaveProperty('workout-in-progress');
+		}, WAIT);
+	}
+
+	/** Waits until the phone has saved this revision of the setup, which it uses with no connection. */
+	hasSavedSetup(revision: number) {
+		return vi.waitFor(async () => {
+			expect(await this.readPrivateData()).toMatchObject({ 'last-working-setup': { revision } });
+		}, WAIT);
+	}
+
+	/** Waits until the phone has saved this name, typed for the one workout that can be added. */
+	hasSavedTypedName(typedName: string) {
+		return vi.waitFor(async () => {
+			expect(await this.readSavedOffers()).toMatchObject([{ typedName }]);
+		}, WAIT);
+	}
+
+	/** Waits until the phone has saved that no finished workout can be added to the setup any more. */
+	hasNoSavedOffers() {
+		return vi.waitFor(async () => expect(await this.readSavedOffers()).toEqual([]), WAIT);
+	}
+
+	private async readSavedOffers() {
+		const entries = Object.entries(await this.readPrivateData());
+		return entries.filter(([key]) => key.startsWith('offers/')).map(([, offer]) => offer);
+	}
+
 	private async readSavedData() {
-		return (await this.readDatabase('ironaut-private', 'private'))['saved-data'];
+		return (await this.readPrivateData())['saved-data'];
+	}
+
+	private readPrivateData() {
+		return this.readDatabase('ironaut-private', 'private');
 	}
 
 	/** Everything in one of the app's databases on the phone, by key. Empty if it isn't there yet. */

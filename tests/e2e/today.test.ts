@@ -138,7 +138,7 @@ test.each(['with', 'without'])(
 
 		await person.tapButton('Start an empty workout');
 
-		await person.sees('Finish workout');
+		await person.sees('Add exercise');
 		expect(await person.readExerciseNames()).toEqual([]);
 	}
 );

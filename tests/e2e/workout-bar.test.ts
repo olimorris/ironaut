@@ -82,7 +82,7 @@ test('the workout bar takes the navigation’s place until the workout is finish
 
 	await switchToOnePage();
 	await person.open('/');
-	await person.tapButton('Start Pull');
+	await person.tapButton('Start Push');
 	await person.sees('Add exercise');
 
 	expect(await shownNavigation()).toEqual([]);

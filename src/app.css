@@ -229,6 +229,9 @@
 /* A field scrolled into view doesn't stop behind the status bar or the bottom bar. */
 html {
 	scroll-padding: var(--room-top) 0 var(--room-bottom);
+	/* Safari on iPhone enlarges text in wide blocks without this. `none` can stop people zooming. */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 
 body {

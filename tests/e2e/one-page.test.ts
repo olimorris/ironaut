@@ -65,6 +65,13 @@ async function startPush() {
 	await person.sees('Add exercise');
 }
 
+/** Opens the exercise's options, then its equipment choices, and picks another. */
+async function pickEquipment(exercise: string, inUse: string, picked: string) {
+	await person.tapButton(`Options for ${exercise}`);
+	await person.tapButton(`Equipment: ${inUse}`);
+	await person.tap(`dialog[open] li button::-p-text(${picked})`);
+}
+
 const weightOf = (row: string) => `Weight in kg for ${row}`;
 const repsOf = (row: string) => `Reps for ${row}`;
 const tick = (row: string) => person.tapButton(`${row} done`);
@@ -268,8 +275,7 @@ describe('on an iPhone Duo', () => {
 		await tick(`${BENCH}, set 1`);
 
 		// This equipment has no history, so it needs a starting weight of its own.
-		await person.tapButton(`Equipment for ${BENCH}: Barbell`);
-		await person.tap('dialog[open] li button::-p-text(Cable machine)');
+		await pickEquipment(BENCH, 'Barbell', 'Cable machine');
 		await person.sees('On Barbell');
 		await giveStartingWeight(BENCH, '40');
 
@@ -293,7 +299,9 @@ describe('on an iPhone Duo', () => {
 					CURL
 				])
 			);
-			expect(await person.canPress(`Equipment for ${BENCH}: Cable machine`)).toBe(true);
+			await person.tapButton(`Options for ${BENCH}`);
+			expect(await person.canPress('Equipment: Cable machine')).toBe(true);
+			await person.tapButton('Close');
 			expect(await readRow(weightButton(`${BENCH}, set 1`))).toBe('60');
 			expect(await readRow(weightButton(`${BENCH}, set 2`))).toBe('40');
 		};
@@ -360,7 +368,6 @@ test.each([
 		// At desktop size the row has a field instead, so the panel is opened on a phone and resized.
 		`Reps for ${BENCH}, set 2: 6`,
 		`Options for ${BENCH}`,
-		`Equipment for ${BENCH}: Barbell`,
 		'Workout options',
 		'Finish workout'
 	]) {
@@ -368,6 +375,10 @@ test.each([
 		expect(await person.findLayoutProblemsAtSize(width, height), panelButton).toEqual([]);
 		await person.tapButton('Close');
 	}
+
+	await person.tapButton(`Options for ${BENCH}`);
+	await person.tapButton('Equipment: Barbell');
+	expect(await person.findLayoutProblemsAtSize(width, height), 'equipment choices').toEqual([]);
 });
 
 test("an exercise shows its note, and its target's flag message", async () => {

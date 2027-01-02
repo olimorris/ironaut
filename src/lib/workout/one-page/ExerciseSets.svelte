@@ -25,12 +25,7 @@
 			{#if exercise.supersetLabel}
 				<p class="superset-label">{exercise.supersetLabel}</p>
 			{/if}
-			<h2
-				id="{uid}-name"
-				class={exercise.hasCurrentSet ? 'type-current-exercise' : 'type-section-heading'}
-			>
-				{exercise.name}
-			</h2>
+			<h2 id="{uid}-name" class="type-section-heading">{exercise.name}</h2>
 		</div>
 		<Button
 			variant="round"
@@ -53,14 +48,6 @@
 	{#if exercise.flagMessage}
 		<WarningBox title={exercise.flagMessage} />
 	{/if}
-	<button
-		type="button"
-		class="text-button"
-		aria-label="Equipment for {exercise.name}: {exercise.equipmentName}"
-		onclick={() => workout.showPanel({ kind: 'equipment', key: exercise.key })}
-	>
-		Equipment: {exercise.equipmentName}
-	</button>
 	{#if exercise.startingWeight}
 		<form onsubmit={giveStartingWeight}>
 			<TextField
@@ -80,7 +67,7 @@
 		</form>
 	{/if}
 	<div class="table">
-		<div class="columns" aria-hidden="true">
+		<div class="columns type-secondary" aria-hidden="true">
 			<span>Set</span>
 			<span>Last</span>
 			<span>{workout.unit}</span>
@@ -93,15 +80,20 @@
 			{/each}
 		</ul>
 	</div>
-	<button
-		type="button"
-		class="text-button"
-		aria-label="Add set to {exercise.name}"
-		data-focus={FOCUS.addSet(exercise.key)}
-		onclick={() => workout.addSet(exercise.key)}
-	>
-		Add set
-	</button>
+	<div class="foot">
+		<button
+			type="button"
+			class="text-button"
+			aria-label="Add set to {exercise.name}"
+			data-focus={FOCUS.addSet(exercise.key)}
+			onclick={() => workout.addSet(exercise.key)}
+		>
+			Add set
+		</button>
+		{#if exercise.rest}
+			<p class="rest">Rest {exercise.rest}</p>
+		{/if}
+	</div>
 </Card>
 
 <style>
@@ -163,9 +155,6 @@
 		display: flex;
 		align-items: flex-start;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-input-small);
-		background: var(--color-note);
 		color: var(--color-onnote);
 		font-weight: 600;
 	}
@@ -176,8 +165,21 @@
 		white-space: pre-line;
 	}
 
+	.foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+
+	.rest {
+		margin-left: auto;
+		color: var(--color-quiet);
+		font-size: var(--text-label);
+		font-weight: 600;
+	}
+
 	.text-button {
-		align-self: flex-start;
 		min-width: var(--tap);
 		min-height: var(--tap);
 		max-width: 100%;
@@ -208,8 +210,6 @@
 		gap: var(--space-1-5);
 		padding: 0 var(--space-5) var(--space-1);
 		color: var(--color-quiet);
-		font-size: var(--text-tiny);
-		font-weight: 700;
 		text-align: center;
 	}
 

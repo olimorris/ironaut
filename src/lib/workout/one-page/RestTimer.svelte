@@ -100,19 +100,17 @@
 		min-width: var(--tap);
 		min-height: var(--height-button);
 		padding: 0 var(--space-2);
-		border: 1.5px solid var(--color-field);
+		border: 0;
 		border-radius: var(--radius-round);
-		background: transparent;
-		color: var(--color-text);
+		background: var(--color-track);
+		color: var(--color-main);
 		line-height: 1.1;
 		text-align: center;
 	}
 
 	.resting,
 	.over {
-		border-color: transparent;
 		background: var(--color-tint);
-		color: var(--color-main);
 	}
 
 	.hint {

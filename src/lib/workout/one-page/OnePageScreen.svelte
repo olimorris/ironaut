@@ -127,9 +127,26 @@
 	}
 
 	.superset {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--gap-cards);
+	}
+
+	/*
+	 * A bar joins the exercises of one superset, just inside their left edge. It's `::after` so that
+	 * it's drawn over what's in them, and it has no `z-index`, so the top bar still covers it.
+	 */
+	.superset::after {
+		content: '';
+		position: absolute;
+		top: var(--space-2);
+		bottom: var(--space-2);
+		left: calc(var(--space-3) - var(--section-bleed));
+		width: 4px;
+		border-radius: 2px;
+		background: var(--color-main);
+		pointer-events: none;
 	}
 
 	/* What takes the focus doesn't stop behind the top bar, or a message at the foot. */

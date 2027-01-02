@@ -123,6 +123,8 @@ Each exercise shows the reason for its target, such as **Aim for 62.5 kg × 6. Y
 - The weight and reps are already filled in, from the target or the warm-up. [Change them](#change-the-weight-and-reps) to what you did
 - The box at the end ticks the set as done. Press it again to take the tick back and change the set
 
+Beside **Add set**, an exercise shows how long the rest after its sets is, such as **Rest 1:30**. It's shown when the same rest follows every working and to-failure set of the exercise, and warm-ups don't count. It isn't shown when the rests differ, or when no rest follows some or all of those sets, as in most [supersets](#supersets). The [rest timer](#rest-timer) still counts down the right length after each set.
+
 This screen doesn't use the [layout of the workout screen](../reference/workout-screen.md) from your setup, except for the length of its [rest timer](#rest-timer). It records full reps only, so add partials and rest-pause reps in History afterwards.
 
 A barbell exercise also shows a small picture of the loaded bar, with the plates to put on, such as **25 + 15 each side**. It's the load for the exercise's next unticked set, warm-ups included, and follows along as you change that set's weight or tick it. Once every set is ticked, it shows the last one. It uses [your bar weight and plates](equipment.md#bar-weight-and-plates), and says if your plates can't make the weight. Other equipment has no picture, and nor does a set with no weight.
@@ -166,7 +168,7 @@ A bar at the top stays in view as you scroll. It shows the workout's name, how l
 
 ### Rest timer
 
-Ticking a working or to-failure set starts a countdown in the bar with **Finish**, if a rest follows that set. The set shows how long it is, such as **Rest 1:30**. The length comes from the exercise's [rest times](changing-your-setup.md#notes-rest-times-and-supersets), or else from your setup's rest timer. Warm-ups have no rest.
+Ticking a working or to-failure set starts a countdown in the bar with **Finish**, if a rest follows that set. The length comes from the exercise's [rest times](changing-your-setup.md#notes-rest-times-and-supersets), or else from your setup's rest timer. Warm-ups have no rest.
 
 Press **−15** or **+15** to make the running rest 15 seconds shorter or longer, or press the countdown to skip it. When the time is up, it says **Rest over** until you press it or tick another set. It makes no sound and sends no notification.
 
@@ -188,16 +190,16 @@ You can change the workout as you go. Your setup doesn't change unless you [save
 
 - Press a set's number or letter to make it a warm-up, working or to failure set, or to remove it
 - Press **Add set** under an exercise
-- Press the three dots (**Options**) beside an exercise's name to move it up or down, swap it or remove it. Moving it doesn't change its target
-- Press **Equipment** to use another piece for the sets that are left
+- Press the three dots (**Options**) beside an exercise's name to change its equipment, move it up or down, swap it or remove it. Moving it doesn't change its target
+- To use another piece for the sets that are left, press the three dots, then the button that names the one in use, such as **Equipment: Barbell**. A set you've done on another piece says so, such as **On Barbell**
 - Press **Add exercise** at the end, or under **Workout options** at the top
 
-Press **Finish** when you're done. It turns coral once every set is ticked, and on a folding phone's side strip it's a flag. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and gives you these choices:
+Press **Finish** when you're done. It turns coral once every set is ticked, and on a folding phone's side strip it's a tick. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and gives you these choices:
 
 - **Complete sets** ticks every set that's left, warm-ups included, with the weight and reps its row shows, and finishes the workout. No rest starts
 - **Discard sets** finishes with only the ticked sets. If none are ticked, you go to Today
-- **Cancel workout** [deletes the workout](#cancel-a-workout)
 - **Keep going** takes you back to it
+- **Cancel workout**, set apart below the others, [deletes the workout](#cancel-a-workout)
 
 **Complete sets** isn't available while an unticked set has no weight, such as an exercise that still needs a starting weight. Ironaut names the exercise, and never guesses a weight. A weight of 0 is fine. If a set can't be saved for another reason, such as blank reps, Ironaut says which and why, and the workout stays open.
 

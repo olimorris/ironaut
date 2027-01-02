@@ -59,18 +59,53 @@ const pairs = [
 	['onaction', 'action'],
 	['ontoast', 'toast'],
 	['toastmain', 'toast'],
-	['text', 'warn']
+	['text', 'warn'],
+	['text', 'hero'],
+	['quiet', 'hero'],
+	['main', 'hero'],
+	// A completed set.
+	['text', 'done'],
+	['quiet', 'done'],
+	['ondone', 'done'],
+	['text', 'note'],
+	['onnote', 'note'],
+	['onnote', 'card']
 ];
+
+function contrast(one: string, other: string): number {
+	const [lower, higher] = [luminance(one), luminance(other)].sort((a, b) => a - b);
+	return (higher + 0.05) / (lower + 0.05);
+}
 
 describe.each(['light', 'dark'] as const)('%s theme', (theme) => {
 	test.each(pairs)('%s text on %s has a contrast of at least 4.5:1', (text, background) => {
-		const [lower, higher] = [text, background]
-			.map((name) => luminance(colours.get(name)![theme]))
-			.sort((a, b) => a - b);
-
-		expect((higher + 0.05) / (lower + 0.05)).toBeGreaterThanOrEqual(4.5);
+		expect(
+			contrast(colours.get(text)![theme], colours.get(background)![theme])
+		).toBeGreaterThanOrEqual(4.5);
 	});
 });
+
+/** The plates that carry a number, and the least contrast the number needs. */
+const numberedPlates = [
+	['25', 4.5],
+	['20', 4.5],
+	['15', 4.5],
+	// White on this green is 4.25:1. The colour is kept, so its number has to be large text (24px,
+	// or 18.66px bold), where WCAG asks for 3:1.
+	['10', 3],
+	['5', 4.5]
+] as const;
+
+const plateColour = (name: string) => css.match(new RegExp(`--color-${name}: (#\\w{6});`))![1];
+
+test.each(numberedPlates)(
+	'the number on a %s kg plate has a contrast of at least %s:1',
+	(kg, least) => {
+		expect(
+			contrast(plateColour(`onplate-${kg}`), plateColour(`plate-${kg}`))
+		).toBeGreaterThanOrEqual(least);
+	}
+);
 
 test("the browser's bars are the colour of the page", () => {
 	const html = readFileSync('src/app.html', 'utf8');

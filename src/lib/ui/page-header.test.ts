@@ -13,7 +13,8 @@ const CHROME = [
 	'/usr/bin/google-chrome'
 ].find((path) => path && existsSync(path));
 
-const PAGE_SIDE = 16;
+/** The page's side margin on a phone, which `--page-side` in app.css gives. */
+const PHONE_PAGE_SIDE = 20;
 
 const HOST = `
 <script>
@@ -28,7 +29,7 @@ const HOST = `
 	<Button variant="round" label="Back"><Icon name="left" /></Button>
 {/snippet}
 
-<main style="padding: 0 ${PAGE_SIDE}px">
+<main style="padding: 0 var(--page-side)">
 	<PageHeader {title} back={hasBack ? backButton : undefined} />
 </main>
 `;
@@ -166,6 +167,6 @@ test('a title moved under the back button lines up with the page', async () => {
 	const header = await measureHeader({ title, hasBack: true, width: 390 });
 
 	expect(header.titleTop).toBeGreaterThan(header.iconBottom!);
-	expect(header.titleLeft).toBe(PAGE_SIDE);
+	expect(header.titleLeft).toBe(PHONE_PAGE_SIDE);
 	expect(header.pageWidth).toBe(390);
 });

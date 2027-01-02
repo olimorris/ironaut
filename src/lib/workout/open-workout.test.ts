@@ -14,6 +14,7 @@ import type { Db } from '#lib/server/db/index.ts';
 import { setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
 import { changeEquipment, listEquipment, removeEquipment } from '#lib/server/equipment/index.ts';
+import { listUserExercises } from '#lib/server/exercises/index.ts';
 import { addSession, addSet, readHistory } from '#lib/server/history/index.ts';
 import { readOfflineDownload } from '#lib/server/offline/index.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
@@ -1808,6 +1809,191 @@ test('the one-page screen counts ticked warm-ups among the sets that cancelling 
 	page.showPanel({ kind: 'cancel' });
 	page.closePanel();
 	expect(page).toMatchObject({ isFinished: false, doneSetCount: 2 });
+});
+
+describe.each(['one-set', 'one-page'])('completing sets on the %s screen', (screen) => {
+	const isOneSet = screen === 'one-set';
+	const { exercises } = defaultSetup.programme.days.push;
+	const workingSetCount = exercises.reduce((sum, { sets }) => sum + sets, 0);
+
+	async function openOnScreen(given?: WorkoutData) {
+		await reopenApp();
+		stopListening();
+		const data = given ?? (await pageData<WorkoutData>(loadWorkout));
+		const Screen = isOneSet ? ActiveWorkout : OnePageWorkout;
+		const workout = new Screen(storage(), storage().readWorkout()!, data, () => {
+			sending = sendWaitingSets(storage(), connection);
+		});
+		stopListening = onWorkoutStorageChange(() => workout.refresh());
+		return workout;
+	}
+
+	function start() {
+		const startOnScreen = isOneSet ? startWorkout : startOpenWorkout;
+		startOnScreen(storage(), { setup: defaultSetup, revision: 2 }, 'push', new Date());
+	}
+
+	/** Puts a past workout of Push on the server, so that every exercise has a target. */
+	function storePush(weightKg: number) {
+		storeWorkout(
+			1,
+			'2026-12-29',
+			exercises.map(({ exercise }, index) => ({
+				exercise,
+				equipment: annsEquipment(exerciseEquipment(exercise)).id,
+				position: index + 1,
+				weightKg
+			}))
+		);
+	}
+
+	const exerciseEquipment = (id: string) =>
+		listUserExercises(db, ann.id).find((exercise) => exercise.id === id)!.equipment;
+
+	function complete(workout: ActiveWorkout | OnePageWorkout) {
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+		if (workout instanceof OnePageWorkout) workout.showPanel({ kind: 'finish' });
+		workout.completeSets();
+	}
+
+	const savedSets = () =>
+		storage()
+			.readSessions()
+			.flatMap(({ sets }) => sets.map(({ set }) => set));
+
+	test('saves every set left, finishes and starts no rest', async () => {
+		storePush(40);
+		start();
+		const workout = await openOnScreen();
+		let rowCount = workingSetCount;
+		if (workout instanceof OnePageWorkout) {
+			rowCount = workout.untickedCount;
+			expect(rowCount).toBeGreaterThan(workingSetCount);
+		}
+		expect(workout.whyCannotComplete).toBeNull();
+		// A rest is kept with the workout, so one that started would be saved with it.
+		const saveWorkout = vi.spyOn(WorkoutStorage.prototype, 'saveWorkout');
+
+		complete(workout);
+		await sending;
+
+		expect(saveWorkout.mock.calls.filter(([saved]) => saved.rest)).toEqual([]);
+		expect(workout.isFinished).toBe(true);
+		expect(workout.summary).not.toBeNull();
+		expect(storage().readWorkout()).toBeUndefined();
+		const sets = storedSets().filter(({ sessionId }) => sessionId !== uuid(1));
+		expect(sets).toHaveLength(rowCount);
+		expect(sets.filter(({ isWarmup }) => !isWarmup)).toHaveLength(workingSetCount);
+		expect(new Set(sets.map(({ completedAt }) => completedAt)).size).toBe(rowCount);
+		expect(sentPaths.filter((path) => path === '/api/v1/sets')).toHaveLength(rowCount);
+	});
+
+	test('uses what is on screen, and does not change a set that is done', async () => {
+		storePush(40);
+		start();
+		const workout = await openOnScreen();
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+		if (workout instanceof ActiveWorkout) {
+			workout.changes.onDone();
+			workout.changes.onWeightChange(50);
+			workout.changes.onRepsChange(3);
+		} else {
+			const working = workout.exercises[0].rows.filter(({ type }) => type === 'working');
+			workout.toggleDone(working[0].id);
+			workout.setWeight(working[1].id, 50);
+			workout.setReps(working[1].id, 3);
+		}
+		const [done] = savedSets().filter(({ sessionId }) => sessionId !== uuid(1));
+
+		complete(workout);
+		await sending;
+
+		const bench = storedSets().filter(
+			(set) => set.sessionId !== uuid(1) && set.position === 1 && !set.isWarmup
+		);
+		expect(bench).toHaveLength(exercises[0].sets);
+		expect(bench.find(({ id }) => id === done.id)).toMatchObject(done);
+		expect(
+			bench.filter(({ weightKg, fullReps }) => weightKg === 50 && fullReps === 3)
+		).toHaveLength(1);
+	});
+
+	test('is refused while a set has no weight, and saves nothing', async () => {
+		start();
+		const workout = await openOnScreen();
+
+		expect(workout.whyCannotComplete).toContain('Barbell Bench Press');
+		complete(workout);
+
+		expect(workout.isFinished).toBe(false);
+		expect(savedSets()).toEqual([]);
+	});
+
+	test('counts 0 as a weight', async () => {
+		storePush(0);
+		start();
+		const workout = await openOnScreen();
+
+		complete(workout);
+
+		expect(workout.isFinished).toBe(true);
+	});
+
+	test('with blank reps, saves nothing and says why', async () => {
+		storePush(40);
+		start();
+		const workout = await openOnScreen();
+		if (workout instanceof ActiveWorkout) {
+			workout.changes.onRepsChange(null);
+		} else {
+			workout.setReps(workout.exercises[0].rows.at(-1)!.id, null);
+		}
+
+		complete(workout);
+
+		expect(workout.completeProblem).toContain('Enter your reps');
+		expect(workout.isFinished).toBe(false);
+		expect(savedSets().filter(({ sessionId }) => sessionId !== uuid(1))).toEqual([]);
+	});
+
+	test('with no connection, sends each set once it returns', async () => {
+		storePush(40);
+		await download();
+		loseConnection();
+		start();
+		const workout = await openOnScreen(storage().readSavedData());
+
+		complete(workout);
+		await sending;
+		const ids = savedSets().map(({ id }) => id);
+		expect(storage().countWaitingSets()).toBe(ids.length);
+
+		reconnect();
+		sentPaths = [];
+		await sendWaitingSets(storage(), connection);
+		expect(sentPaths.filter((path) => path === '/api/v1/sets')).toHaveLength(ids.length);
+		expect(storedSets().filter(({ sessionId }) => sessionId !== uuid(1))).toHaveLength(ids.length);
+	});
+});
+
+test('completing sends a set that was ticked and undone as an edit', async () => {
+	storeWorkout(1, '2026-12-29');
+	const workout = await startDay();
+	for (const exercise of workout.exercises.slice(1)) workout.removeExercise(exercise.key);
+	const [first] = workingAt(workout, 1);
+	markDone(workout, first.id);
+	await sending;
+	undo(workout, first.id);
+	await sending;
+	sentPaths = [];
+
+	expect(workout.completeSets()).toBeNull();
+	await sending;
+
+	expect(workout.rest).toBeNull();
+	expect(sentPaths.filter((path) => path === '/api/v1/sets/edits')).toHaveLength(1);
+	const sets = storedSets().filter(({ sessionId }) => sessionId !== uuid(1));
+	expect(sets.filter(({ id }) => id === first.id)).toHaveLength(1);
 });
 
 describe('with no connection', () => {

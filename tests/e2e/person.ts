@@ -135,6 +135,11 @@ export class Person {
 		this.duo!.position = position;
 		await this.duo!.devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: size.insets });
 		await this.page.setViewport({ ...PHONE, width: size.width, height: height ?? size.height });
+		// The page handles a new size on its next frame. Moving the focus before then changes what it
+		// makes of it: with the keyboard up, it only keeps its layout while a field has the focus.
+		await this.page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
 	}
 
 	private async waitForLayout(layout: string, side: string) {
@@ -692,7 +697,7 @@ export class Person {
 	/** Presses Finish, and says yes when it asks. */
 	async confirmFinish() {
 		await this.tapButton('Finish workout');
-		await this.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+		await this.tap('dialog[open] ::-p-aria([name="Discard sets"][role="button"])');
 		await this.hasSavedFinish();
 	}
 

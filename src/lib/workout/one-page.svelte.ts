@@ -8,7 +8,7 @@ import type { EquipmentType } from '#lib/exercises/index.ts';
 import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import { editable, parseNumber } from '#lib/ui/number.ts';
 import { fieldNumber, formatConverted, type WeightUnit } from '#lib/weight.ts';
-import type { WorkoutData } from './active-workout.svelte.ts';
+import { describeMissingWeights, type WorkoutData } from './active-workout.svelte.ts';
 import { formatCountdown, secondsLeft } from './components/countdown.ts';
 import {
 	exerciseKey,
@@ -224,6 +224,8 @@ export class OnePageWorkout {
 	isConfirmingRemoval = $state(false);
 	/** Why the workout couldn't be cancelled, for the panel that asks about it. */
 	cancelProblem = $state<string | null>(null);
+	/** Why the sets left weren't completed, for the panel that offers to. */
+	completeProblem = $state<string | null>(null);
 	/** Set when the focus has to move, because what had it has gone. */
 	focusRequest = $state.raw<{ target: string } | null>(null);
 	/** The time as last read, which the rest and the time so far are counted to. */
@@ -539,6 +541,7 @@ export class OnePageWorkout {
 		this.panel = panel;
 		this.isConfirmingRemoval = false;
 		this.cancelProblem = null;
+		this.completeProblem = null;
 		this.isPanelOpen = true;
 	}
 
@@ -628,6 +631,27 @@ export class OnePageWorkout {
 		else this.#open.finish();
 	}
 
+	/** Why `completeSets` can't be used. Null if every unticked set has a weight. */
+	get whyCannotComplete(): string | null {
+		const lackingWeight = this.#open.exercises.filter(({ sets }) =>
+			sets.some(({ isDone, weight }) => !isDone && weight === null)
+		);
+		return describeMissingWeights(lackingWeight.map(({ name }) => name));
+	}
+
+	/** Ticks every set that's left and finishes. The panel stays open, and says why, if it can't. */
+	completeSets() {
+		if (this.whyCannotComplete) return;
+		const failure = this.#open.completeSets();
+		if (!failure) {
+			this.closePanel();
+			return;
+		}
+		const row = failure.setId === undefined ? undefined : this.#findRow(failure.setId)?.row;
+		this.completeProblem = row ? `${row.name}: ${failure.problem}` : failure.problem;
+	}
+
+	/** Finishes with only the ticked sets. */
 	finishAnyway() {
 		this.closePanel();
 		this.#open.finish();

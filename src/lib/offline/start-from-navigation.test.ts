@@ -87,7 +87,7 @@ test.each([
 		if (isReopened) await reopen('/workout');
 		await logSet('Set 2 of 3');
 		await pressNamed('Finish workout');
-		await press('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+		await press('dialog[open] ::-p-aria([name="Discard sets"][role="button"])');
 		await startSays('Start Pull');
 
 		await press(START);

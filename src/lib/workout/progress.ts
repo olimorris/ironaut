@@ -31,21 +31,31 @@ export function exercisesOf(workout: WorkoutInProgress): readonly ExerciseInDay[
 	}));
 }
 
+/** The programmed sets that haven't been done, in the order they're done. */
+export function findSetsLeft(
+	workout: WorkoutInProgress,
+	savedSets: readonly WorkoutSet[]
+): CurrentSet[] {
+	return exercisesOf(workout).flatMap((exercise, index) => {
+		const position = index + 1;
+		const doneCount = savedSets.filter((set) => set.position === position && !set.isWarmup).length;
+		const leftCount = Math.max(exercise.sets - doneCount, 0);
+		return Array.from({ length: leftCount }, (_, set) => ({
+			exercise,
+			position,
+			setNumber: doneCount + set + 1
+		}));
+	});
+}
+
 /**
  * Worked out from the sets saved in the workout, so it's the same after a reload. Null once every
  * programmed set is done.
  */
-export function findCurrentSet(
+export const findCurrentSet = (
 	workout: WorkoutInProgress,
 	savedSets: readonly WorkoutSet[]
-): CurrentSet | null {
-	for (const [index, exercise] of exercisesOf(workout).entries()) {
-		const position = index + 1;
-		const doneCount = savedSets.filter((set) => set.position === position && !set.isWarmup).length;
-		if (doneCount < exercise.sets) return { exercise, position, setNumber: doneCount + 1 };
-	}
-	return null;
-}
+): CurrentSet | null => findSetsLeft(workout, savedSets)[0] ?? null;
 
 /** How many programmed sets haven't been done. */
 export function countSetsLeft(workout: WorkoutInProgress, savedSets: readonly WorkoutSet[]) {

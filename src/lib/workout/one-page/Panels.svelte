@@ -158,9 +158,25 @@
 			onpick={(picked) => workout.addExercise(picked.id)}
 		/>
 	{:else if panel.kind === 'finish'}
-		<Button size="large" onclick={() => workout.finishAnyway()}>Finish workout</Button>
-		<Button variant="outlined" size="large" onclick={() => workout.closePanel()}>Keep going</Button>
+		{#if workout.whyCannotComplete}
+			<WarningBox title={workout.whyCannotComplete} />
+		{/if}
+		<!-- Always here, because screen readers only announce changes to an alert they know. -->
+		<div class="problem" role="alert">
+			{#if workout.completeProblem}<WarningBox title={workout.completeProblem} />{/if}
+		</div>
+		<Button
+			size="large"
+			disabled={workout.whyCannotComplete !== null}
+			onclick={() => workout.completeSets()}
+		>
+			Complete sets
+		</Button>
+		<Button variant="outlined" size="large" onclick={() => workout.finishAnyway()}>
+			Discard sets
+		</Button>
 		{@render askToCancel()}
+		<Button variant="outlined" size="large" onclick={() => workout.closePanel()}>Keep going</Button>
 	{:else if panel.kind === 'cancel'}
 		<WarningBox title={describeSetsToDelete(workout.doneSetCount)} role="alert" />
 		<!-- Always here, because screen readers only announce changes to an alert they know. -->

@@ -128,6 +128,7 @@ test('an empty workout done offline is saved as a new workout once online', asyn
 	await person.tapButton(`Options for ${CURL}`);
 	await person.tapButton('Move up');
 	await vi.waitFor(async () => expect(await person.readFocusedName()).toBe(`Options for ${CURL}`));
+	await person.hasSavedExerciseOrder(['barbell-curl', 'barbell-bench-press']);
 	await person.open('/workout');
 	expect(await person.readExerciseNames()).toEqual([CURL, BENCH]);
 	await finishAndOpenOffer('Save as a new workout');

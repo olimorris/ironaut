@@ -94,10 +94,10 @@ You can have every exercise and set on one scrolling page instead of one set at 
 
 To switch, go to **Workouts** and press the button under **Workout screen**, then start a workout. A workout in progress keeps the screen it started with. To go back, press the button there again, or press **Undo** in the message that shows. Switching [changes your setup](changing-your-setup.md#choose-the-workout-screen), so it needs a connection.
 
-Each exercise shows its target, its note if it has one, and a row for each set, warm-ups first. In a row:
+Each exercise shows the reason for its target, such as **Aim for 62.5 kg × 6. You got 60 kg × 10 last time.**, its note with a pin if it has one, and a row for each set, warm-ups first. The set to do next has an outline around its weight and reps, and a done set's row turns green. In a row:
 
-- **Set** is the set's number. **W** is a warm-up, and **F** after a number means to failure
-- **Last time** is the matching set from your last workout with this exercise on this equipment. Press it to fill in its weight and reps
+- **Set** is the set's number. **W** is a warm-up, and **F** is a set to failure, which shows no number but still counts as one
+- **Last** is the matching set from your last workout with this exercise on this equipment. Press it to fill in its weight and reps
 - The weight and reps are already filled in, from the target or the warm-up. Change them to what you did
 - The box at the end ticks the set as done. Press it again to take the tick back and change the set
 
@@ -117,7 +117,7 @@ The rest is kept on your device, so it's still right after a reload or with no c
 
 ### Supersets
 
-Exercises in a [superset](changing-your-setup.md#notes-rest-times-and-supersets) are shown together under the word **Superset**. Do one set of each in turn. You rest once per round, after the last exercise that has a set in it, for that exercise's rest time.
+Exercises in a [superset](changing-your-setup.md#notes-rest-times-and-supersets) are shown together, each with a label such as **Superset, 1 of 2** above its name. Do one set of each in turn. You rest once per round, after the last exercise that has a set in it, for that exercise's rest time.
 
 A swapped-in exercise keeps the old one's place in the superset and its rest times. An exercise you add is never in a superset. If you remove all but one exercise of a superset, that one rests after its own sets.
 
@@ -127,9 +127,9 @@ Moving an exercise within its superset changes the order you do them in. Moving 
 
 You can change the workout as you go. Your setup doesn't change unless you [save the changes](#save-what-you-did-to-your-setup) at the end:
 
-- Press a set's number to make it a warm-up, working or to failure set, or to remove it
+- Press a set's number or letter to make it a warm-up, working or to failure set, or to remove it
 - Press **Add set** under an exercise
-- Press **Options** to move an exercise up or down, swap it or remove it. Moving it doesn't change its target
+- Press the three dots (**Options**) beside an exercise's name to move it up or down, swap it or remove it. Moving it doesn't change its target
 - Press **Equipment** to use another piece for the sets that are left
 - Press **Add exercise** at the end
 

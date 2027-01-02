@@ -544,7 +544,7 @@ describe('the one-page screen', () => {
 
 		pickEquipment(page, bench().key, annsEquipment('machine').id);
 
-		expect(bench().target).toBe('No target yet');
+		expect(bench().targetReason).toBe('No target yet');
 		expect(bench().startingWeight).not.toBeNull();
 		page.typeStartingWeight(bench().key, '40');
 		page.giveStartingWeight(bench().key);
@@ -570,6 +570,39 @@ describe('the one-page screen', () => {
 		page.addSet(bench().key);
 
 		expect(bench().startingWeight).not.toBeNull();
+	});
+});
+
+describe('the reason for the target on the one-page screen', () => {
+	async function openBench() {
+		await reopenApp();
+		const data = await pageData<WorkoutData>(loadWorkout);
+		const page = new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+		return () => page.exercises[0];
+	}
+
+	test('has the target and what was done last time', async () => {
+		storeWorkout(1, '2026-12-29', Array(3).fill({ weightKg: 60, fullReps: 10 }));
+		await startDay();
+		const bench = await openBench();
+
+		expect(bench().targetReason).toBe('Aim for 62.5 kg × 6. You got 60 kg × 10 last time.');
+		const row = bench().rows.find(({ type }) => type === 'working')!;
+		expect(row).toMatchObject({ lastResult: '60 kg × 10', lastResultWithoutUnit: '60 × 10' });
+	});
+
+	test('has only the target without a last result, and says when there is no target', async () => {
+		await startDay();
+		await reopenApp();
+		const data = await pageData<WorkoutData>(loadWorkout);
+		const page = new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+		const bench = () => page.exercises[0];
+		expect(bench().targetReason).toBe('No target yet');
+
+		page.typeStartingWeight(bench().key, '60');
+		page.giveStartingWeight(bench().key);
+
+		expect(bench().targetReason).toBe('Aim for 60 kg × 6.');
 	});
 });
 
@@ -1492,6 +1525,81 @@ describe('the rest after a set', () => {
 		const later = open();
 		expect(later.restTimeLeft).toBeNull();
 		expect(later.isRestOver).toBe(true);
+	});
+
+	/** The one-page screen of the workout in progress. */
+	async function openPage() {
+		const data = await pageData<WorkoutData>(loadWorkout);
+		return new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+	}
+
+	const rowsOf = (page: OnePageWorkout) => page.exercises.flatMap(({ rows }) => rows);
+	const currentRows = (page: OnePageWorkout) =>
+		rowsOf(page)
+			.filter(({ isCurrent }) => isCurrent)
+			.map(({ name }) => name);
+
+	/** Ticks the current set until there's none, and says which each one was. */
+	function tickInOrder(page: OnePageWorkout): string[] {
+		const ticked: string[] = [];
+		let current = rowsOf(page).find(({ isCurrent }) => isCurrent);
+		while (current) {
+			expect(currentRows(page)).toEqual([current.name]);
+			ticked.push(current.name.replace(/.*, /, `${current.name.split(' ')[1]} `));
+			page.toggleDone(current.id);
+			current = rowsOf(page).find(({ isCurrent }) => isCurrent);
+		}
+		return ticked;
+	}
+
+	test('is the current one on the one-page screen in page order, and none when all are done', async () => {
+		await startWithWeights(setupOf([{ sets: 2 }, { sets: 1 }]));
+		const page = await openPage();
+
+		expect(tickInOrder(page)).toEqual(['Bench set 1', 'Bench set 2', 'Shoulder set 1']);
+		expect(currentRows(page)).toEqual([]);
+		expect(page.exercises.map(({ hasCurrentSet }) => hasCurrentSet)).toEqual([false, false]);
+	});
+
+	test('goes back to an earlier set that is not ticked', async () => {
+		await startWithWeights(setupOf([{ sets: 2 }, { sets: 1 }]));
+		const page = await openPage();
+		const [first, second] = page.exercises[0].rows;
+
+		page.toggleDone(second.id);
+
+		expect(currentRows(page)).toEqual([first.name]);
+		page.toggleDone(first.id);
+		expect(page.exercises.map(({ hasCurrentSet }) => hasCurrentSet)).toEqual([false, true]);
+	});
+
+	test('in a superset is every warm-up first, then round by round', async () => {
+		await startWithWeights(
+			setupOf([
+				{ sets: 2, warmup: 'barbell', superset: 'a' },
+				{ sets: 3, superset: 'a' },
+				{ sets: 1 }
+			])
+		);
+		const page = await openPage();
+		const warmupCount = defaultSetup.warmups.barbell.length;
+
+		const ticked = tickInOrder(page);
+
+		expect(ticked.slice(0, warmupCount).every((name) => name.includes('warm-up'))).toBe(true);
+		expect(ticked.slice(warmupCount)).toEqual([
+			'Bench set 1',
+			'Shoulder set 1',
+			'Bench set 2',
+			'Shoulder set 2',
+			'Shoulder set 3',
+			'Dumbbell set 1'
+		]);
+		expect(page.exercises.map(({ supersetLabel }) => supersetLabel)).toEqual([
+			'Superset, 1 of 2',
+			'Superset, 2 of 2',
+			null
+		]);
 	});
 
 	test.each([

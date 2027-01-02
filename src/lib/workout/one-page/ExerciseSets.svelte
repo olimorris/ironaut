@@ -2,6 +2,7 @@
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import { FOCUS, type ExerciseBlock, type OnePageWorkout } from '../one-page.svelte.ts';
@@ -19,27 +20,41 @@
 
 <Card as="section" class="exercise" aria-labelledby="{uid}-name">
 	<div class="heading">
-		<h2 id="{uid}-name">{exercise.name}</h2>
+		<div class="title">
+			{#if exercise.supersetLabel}
+				<p class="superset-label">{exercise.supersetLabel}</p>
+			{/if}
+			<h2
+				id="{uid}-name"
+				class={exercise.hasCurrentSet ? 'type-current-exercise' : 'type-section-heading'}
+			>
+				{exercise.name}
+			</h2>
+		</div>
 		<Button
-			variant="outlined"
-			aria-label="Options for {exercise.name}"
+			variant="round"
+			label="Options for {exercise.name}"
 			data-focus={FOCUS.options(exercise.key)}
 			onclick={() => workout.showPanel({ kind: 'exercise', key: exercise.key })}
 		>
-			Options
+			<Icon name="more" />
 		</Button>
 	</div>
-	<p class="target">{exercise.target}</p>
+	<p class="reason">{exercise.targetReason}</p>
+	{#if exercise.note}
+		<p class="note"><Icon name="pin" size={18} /><span>{exercise.note}</span></p>
+	{/if}
 	{#if exercise.flagMessage}
 		<WarningBox title={exercise.flagMessage} />
 	{/if}
-	<Button
-		variant="soft"
+	<button
+		type="button"
+		class="text-button"
 		aria-label="Equipment for {exercise.name}: {exercise.equipmentName}"
 		onclick={() => workout.showPanel({ kind: 'equipment', key: exercise.key })}
 	>
-		<span class="equipment">Equipment: {exercise.equipmentName}</span>
-	</Button>
+		Equipment: {exercise.equipmentName}
+	</button>
 	{#if exercise.startingWeight}
 		<form onsubmit={giveStartingWeight}>
 			<TextField
@@ -58,33 +73,35 @@
 			<Button variant="soft" size="large" type="submit">Use this weight</Button>
 		</form>
 	{/if}
-	{#if exercise.note}
-		<p class="note">{exercise.note}</p>
-	{/if}
-	<div class="columns" aria-hidden="true">
-		<span>Set</span>
-		<span>Last time</span>
-		<span>{workout.unit}</span>
-		<span>Reps</span>
-		<span>Done</span>
+	<div class="table">
+		<div class="columns" aria-hidden="true">
+			<span>Set</span>
+			<span>Last</span>
+			<span>{workout.unit}</span>
+			<span>Reps</span>
+			<span>Done</span>
+		</div>
+		<ul>
+			{#each exercise.rows as row (row.id)}
+				<SetRow {workout} {row} />
+			{/each}
+		</ul>
 	</div>
-	<ul>
-		{#each exercise.rows as row (row.id)}
-			<SetRow {workout} {row} />
-		{/each}
-	</ul>
-	<Button
-		variant="outlined"
+	<button
+		type="button"
+		class="text-button"
 		aria-label="Add set to {exercise.name}"
 		data-focus={FOCUS.addSet(exercise.key)}
 		onclick={() => workout.addSet(exercise.key)}
 	>
 		Add set
-	</Button>
+	</button>
 </Card>
 
 <style>
 	:global(.exercise) {
+		--set-columns: 2.25rem minmax(0, 1fr) 4.875rem 4.125rem 3rem;
+
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
@@ -96,9 +113,16 @@
 		gap: var(--space-2);
 	}
 
-	h2 {
+	.title {
+		display: flex;
 		flex: 1;
+		flex-direction: column;
+		justify-content: center;
 		min-width: 0;
+		min-height: var(--tap);
+	}
+
+	h2 {
 		overflow-wrap: anywhere;
 	}
 
@@ -107,18 +131,44 @@
 		overflow-wrap: anywhere;
 	}
 
-	.target {
+	.superset-label {
+		color: var(--color-main);
+		font-size: var(--text-second);
 		font-weight: 700;
 	}
 
-	/* A note keeps the line breaks it was written with. */
-	.note {
+	.reason {
 		color: var(--color-quiet);
+	}
+
+	.note {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-input-small);
+		background: var(--color-note);
+		color: var(--color-onnote);
+		font-weight: 600;
+	}
+
+	/* A note keeps the line breaks it was written with. */
+	.note span {
+		min-width: 0;
 		white-space: pre-line;
 	}
 
-	.equipment {
-		min-width: 0;
+	.text-button {
+		align-self: flex-start;
+		min-width: var(--tap);
+		min-height: var(--tap);
+		max-width: 100%;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-main);
+		font-weight: 700;
+		text-align: left;
 		overflow-wrap: anywhere;
 	}
 
@@ -128,25 +178,24 @@
 		gap: var(--space-2);
 	}
 
+	/* Edge to edge, over the section's own padding. */
+	.table {
+		margin: 0 calc(-1 * var(--space-5));
+	}
+
 	/* The same columns as a row. */
 	.columns {
 		display: grid;
 		grid-template-columns: var(--set-columns);
 		gap: var(--space-1-5);
+		padding: 0 var(--space-5) var(--space-1);
 		color: var(--color-quiet);
 		font-size: var(--text-tiny);
 		font-weight: 700;
 		text-align: center;
 	}
 
-	:global(.exercise) {
-		--set-columns: var(--tap) minmax(0, 1fr) 4rem 3rem var(--tap);
-	}
-
 	ul {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
 		margin: 0;
 		padding: 0;
 		list-style: none;

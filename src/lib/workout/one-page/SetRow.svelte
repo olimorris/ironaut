@@ -1,6 +1,5 @@
 <!-- One set: its type, last result, weight, reps and tick. -->
 <script lang="ts">
-	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { FOCUS, type OnePageWorkout, type SetRow } from '../one-page.svelte.ts';
 
@@ -10,17 +9,20 @@
 	let describedBy = $derived(row.problem ? `${uid}-problem` : undefined);
 </script>
 
-<li class={{ done: row.isDone }}>
+<li
+	class={{ done: row.isDone, current: row.isCurrent }}
+	aria-current={row.isCurrent ? 'step' : undefined}
+>
 	<div class="row">
-		<Button
-			variant="outlined"
+		<button
+			type="button"
 			class="badge"
 			aria-label="Set type of {row.name}: {row.typeName}"
 			data-focus={FOCUS.badge(row.id)}
 			onclick={() => workout.showPanel({ kind: 'set', setId: row.id })}
 		>
 			{row.badge}
-		</Button>
+		</button>
 		{#if row.lastResult}
 			<!-- `aria-disabled`, because `disabled` would drop the focus of someone using a keyboard. -->
 			<button
@@ -30,7 +32,7 @@
 				aria-disabled={row.isDone}
 				onclick={() => workout.useLastResult(row.id)}
 			>
-				{row.lastResult}
+				{row.lastResultWithoutUnit}
 			</button>
 		{:else}
 			<span class="none">
@@ -39,6 +41,7 @@
 			</span>
 		{/if}
 		<input
+			class="type-table-number"
 			inputmode="decimal"
 			autocomplete="off"
 			aria-label="Weight in {workout.unit} for {row.name}"
@@ -49,6 +52,7 @@
 			bind:value={() => row.weight, (text) => workout.typeWeight(row.id, text)}
 		/>
 		<input
+			class="type-table-number"
 			inputmode="numeric"
 			autocomplete="off"
 			aria-label="Reps for {row.name}"
@@ -64,7 +68,7 @@
 			aria-pressed={row.isDone}
 			onclick={() => workout.toggleDone(row.id)}
 		>
-			{#if row.isDone}<Icon name="check" size={22} />{/if}
+			<Icon name="check" size={22} />
 		</button>
 	</div>
 	{#if row.rest}
@@ -81,11 +85,15 @@
 
 <style>
 	li {
-		border-radius: var(--radius-input-small);
+		padding: 0 var(--space-5);
+	}
+
+	li:not(:first-child) {
+		border-top: 1px solid var(--color-line);
 	}
 
 	.done {
-		background: var(--color-tint);
+		background: var(--color-done);
 	}
 
 	.row {
@@ -96,21 +104,26 @@
 		min-height: var(--height-button);
 	}
 
-	.row :global(.badge) {
-		padding: 0;
-	}
-
+	.badge,
 	.last,
 	.tick,
 	input {
 		min-width: 0;
 		min-height: var(--tap);
-		border-radius: var(--radius-input-small);
+		padding: 0;
 		color: var(--color-text);
 	}
 
+	/* Wider than its column, so that it's still easy to tap. */
+	.badge {
+		justify-self: center;
+		width: var(--tap);
+		border: 0;
+		background: transparent;
+		font-weight: 700;
+	}
+
 	.last {
-		padding: 0;
 		border: 0;
 		background: transparent;
 		color: var(--color-quiet);
@@ -130,12 +143,14 @@
 
 	input {
 		width: 100%;
-		padding: 0 var(--space-1);
-		border: 1.5px solid var(--color-field);
-		background: var(--color-card);
-		font-size: var(--text-section);
-		font-weight: 600;
+		border: 2px solid transparent;
+		border-radius: var(--radius-input-small);
+		background: var(--color-track);
 		text-align: center;
+	}
+
+	.current input {
+		border-color: var(--color-main);
 	}
 
 	input[readonly] {
@@ -143,29 +158,29 @@
 		background: transparent;
 	}
 
-	input[aria-invalid] {
-		border: 2px solid var(--color-danger);
+	li input[aria-invalid] {
+		border-color: var(--color-danger);
 	}
 
-	/* An empty box until the set is done, then a filled one with a check. */
+	/* An outlined check until the set is done, then a solid one. */
 	.tick {
 		display: grid;
 		place-items: center;
-		width: var(--tap);
-		padding: 0;
-		border: 2px solid var(--color-field);
-		background: var(--color-card);
+		border: 1.5px solid var(--color-field);
+		border-radius: var(--radius-tile);
+		background: transparent;
+		color: var(--color-quiet);
 	}
 
 	.tick[aria-pressed='true'] {
-		border-color: var(--color-main);
-		background: var(--color-main);
-		color: var(--color-card);
+		border-color: var(--color-ondone);
+		background: var(--color-ondone);
+		color: var(--color-done);
 	}
 
 	.detail {
 		margin: 0;
-		padding: 0 var(--space-2) var(--space-1);
+		padding: 0 0 var(--space-1);
 		color: var(--color-quiet);
 		font-size: var(--text-second);
 		overflow-wrap: anywhere;

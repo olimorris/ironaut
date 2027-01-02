@@ -19,16 +19,20 @@ export interface SetRow {
 	id: string;
 	/** Such as "Barbell bench press, set 2", to name the row's controls. */
 	name: string;
-	/** What the type badge shows: a working set's number, with F if it's to failure, or W. */
+	/** What the type badge shows: a working set's number, F if it's to failure, or W. */
 	badge: string;
 	type: SetType;
 	typeName: string;
 	isDone: boolean;
+	/** Whether it's the set to do next. At most one row on the page is. */
+	isCurrent: boolean;
 	/** What the weight and reps fields hold. */
 	weight: string;
 	reps: string;
 	/** Such as "60 kg × 8". Null if there's no matching set from last time. */
 	lastResult: string | null;
+	/** `lastResult` as the Last column shows it, such as "60 × 8". */
+	lastResultWithoutUnit: string | null;
 	/** The equipment's name, if this set isn't on the exercise's. */
 	otherEquipment: string | null;
 	/** How long the rest after it is, such as "1:30". Null if no rest follows it. */
@@ -42,10 +46,12 @@ export interface SetRow {
 export interface ExerciseBlock {
 	key: string;
 	name: string;
-	/** The first place in its superset. Null if it isn't in one. */
-	supersetPosition: number | null;
+	/** Such as "Superset, 1 of 2". Null if it isn't in one. */
+	supersetLabel: string | null;
+	hasCurrentSet: boolean;
 	note: string | null;
-	target: string;
+	/** Such as "Aim for 62.5 kg × 6. You got 60 kg × 10 last time." */
+	targetReason: string;
 	flagMessage: string | null;
 	equipmentName: string;
 	/** Null unless a starting weight is needed. */
@@ -90,6 +96,51 @@ const REST_STEP_SECONDS = 15;
 const roundedAsShown = (value: number | null) =>
 	value === null || Number.isNaN(value) ? null : Math.round(value * 100) / 100;
 
+/** The exercises of each superset together, and each other exercise on its own. */
+function groupBySuperset(exercises: readonly OpenExercise[]): OpenExercise[][] {
+	const groups: OpenExercise[][] = [];
+	for (const exercise of exercises) {
+		const { supersetPosition } = exercise;
+		const last = groups.at(-1);
+		if (supersetPosition !== null && last?.[0].supersetPosition === supersetPosition) {
+			last.push(exercise);
+		} else {
+			groups.push([exercise]);
+		}
+	}
+	return groups;
+}
+
+/** A superset's sets in the order they're done: every warm-up, then set 1 of each, then set 2. */
+function supersetSetsInOrder(members: readonly OpenExercise[]): OpenSet[] {
+	const warmups = members.flatMap(({ sets }) => sets.filter(({ type }) => type === 'warmup'));
+	// A swap part way through leaves two exercises at one place, and the second counts on from the
+	// first, as it does for rests.
+	const places: { position: number; sets: OpenSet[] }[] = [];
+	for (const { position, sets } of members) {
+		const others = sets.filter(({ type }) => type !== 'warmup');
+		const place = places.find((earlier) => earlier.position === position);
+		if (place) {
+			place.sets.push(...others);
+		} else {
+			places.push({ position, sets: others });
+		}
+	}
+	const roundCount = Math.max(...places.map(({ sets }) => sets.length));
+	const rounds = Array.from({ length: roundCount }, (_, round) =>
+		places.flatMap(({ sets }) => sets.slice(round, round + 1))
+	);
+	return [...warmups, ...rounds.flat()];
+}
+
+/** The first set that isn't done, in the order the page's sets are done. Null if all are. */
+function findCurrentSetId(groups: readonly OpenExercise[][]): string | null {
+	const sets = groups.flatMap((members) =>
+		members[0].supersetPosition === null ? members[0].sets : supersetSetsInOrder(members)
+	);
+	return sets.find(({ isDone }) => !isDone)?.id ?? null;
+}
+
 export class OnePageWorkout {
 	readonly #open: OpenWorkout;
 	readonly #data: WorkoutData;
@@ -108,34 +159,28 @@ export class OnePageWorkout {
 	/** The time as last read, which the rest is counted down to. */
 	#clock = $state(Date.now());
 
-	readonly exercises: ExerciseBlock[] = $derived.by(() => {
+	/** The exercises as the page shows them, with each superset's together. */
+	readonly groups: ExerciseGroup[] = $derived.by(() => {
+		const openGroups = groupBySuperset(this.#open.exercises);
+		const currentSetId = findCurrentSetId(openGroups);
 		const timesSeen: Record<string, number> = {};
-		return this.#open.exercises.map((exercise) => {
-			const count = (timesSeen[exercise.name] = (timesSeen[exercise.name] ?? 0) + 1);
-			// Two blocks can be the same exercise, and their controls still need names of their own.
-			const name = count === 1 ? exercise.name : `${exercise.name} (${count})`;
-			return this.#block(exercise, name);
+		return openGroups.map((members) => {
+			const isSuperset = members[0].supersetPosition !== null;
+			const exercises = members.map((exercise, index) => {
+				const count = (timesSeen[exercise.name] = (timesSeen[exercise.name] ?? 0) + 1);
+				// Two blocks can be the same exercise, and their controls still need names of their own.
+				const name = count === 1 ? exercise.name : `${exercise.name} (${count})`;
+				const supersetLabel = isSuperset ? `Superset, ${index + 1} of ${members.length}` : null;
+				return this.#block(exercise, name, supersetLabel, currentSetId);
+			});
+			// Not the superset's place: part of a swapped exercise can be moved away from the others, and
+			// then two groups have the same one.
+			const key = isSuperset ? `superset-${exercises[0].key}` : exercises[0].key;
+			return { key, isSuperset, exercises };
 		});
 	});
 
-	/** `exercises`, with each superset's together. */
-	readonly groups: ExerciseGroup[] = $derived.by(() => {
-		const groups: ExerciseGroup[] = [];
-		for (const exercise of this.exercises) {
-			const { supersetPosition } = exercise;
-			const isSuperset = supersetPosition !== null;
-			const last = groups.at(-1);
-			if (isSuperset && last?.exercises[0].supersetPosition === supersetPosition) {
-				last.exercises.push(exercise);
-				continue;
-			}
-			// Not the superset's place: part of a swapped exercise can be moved away from the others, and
-			// then two groups have the same one.
-			const key = isSuperset ? `superset-${exercise.key}` : exercise.key;
-			groups.push({ key, isSuperset, exercises: [exercise] });
-		}
-		return groups;
-	});
+	readonly exercises: ExerciseBlock[] = $derived(this.groups.flatMap((group) => group.exercises));
 
 	constructor(
 		storage: WorkoutStorage,
@@ -430,23 +475,30 @@ export class OnePageWorkout {
 		return isStillWhatItSays ? typed : editable(value);
 	}
 
-	#block(exercise: OpenExercise, name: string): ExerciseBlock {
+	#block(
+		exercise: OpenExercise,
+		name: string,
+		supersetLabel: string | null,
+		currentSetId: string | null
+	): ExerciseBlock {
 		const { key, target, equipmentId, repRange } = exercise;
 		let workingCount = 0;
 		let warmupCount = 0;
 		const rows = exercise.sets.map((set) => {
 			const isWarmup = set.type === 'warmup';
 			const number = isWarmup ? ++warmupCount : ++workingCount;
-			return this.#row(set, name, number, equipmentId);
+			const isCurrent = set.id === currentSetId;
+			return this.#row(set, name, number, equipmentId, isCurrent);
 		});
 		const hasSetsLeft = exercise.sets.some(({ isDone }) => !isDone);
 		const needsStartingWeight = target === null && hasSetsLeft;
 		return {
 			key,
 			name,
-			supersetPosition: exercise.supersetPosition,
+			supersetLabel,
+			hasCurrentSet: rows.some(({ isCurrent }) => isCurrent),
 			note: exercise.note,
-			target: target ? `Target: ${this.#describe(target)}` : 'No target yet',
+			targetReason: this.#targetReason(exercise),
 			flagMessage: exercise.flagMessage,
 			equipmentName: exercise.equipmentName ?? 'none',
 			startingWeight: needsStartingWeight
@@ -460,20 +512,36 @@ export class OnePageWorkout {
 		};
 	}
 
-	#row(set: OpenSet, exerciseName: string, number: number, equipmentId: string): SetRow {
+	#targetReason({ target, sets }: OpenExercise): string {
+		if (!target) return 'No target yet';
+		const aim = `Aim for ${this.#describe(target)}.`;
+		const lastResult = sets.find(({ type }) => type !== 'warmup')?.lastResult;
+		return lastResult ? `${aim} You got ${this.#describe(lastResult)} last time.` : aim;
+	}
+
+	#row(
+		set: OpenSet,
+		exerciseName: string,
+		number: number,
+		equipmentId: string,
+		isCurrent: boolean
+	): SetRow {
 		const { id, type, isDone, lastResult, weight, fullReps } = set;
 		const isWarmup = type === 'warmup';
 		const problem = this.#problemAt === id ? this.#open.problem : null;
 		return {
 			id,
 			name: `${exerciseName}, ${isWarmup ? 'warm-up' : 'set'} ${number}`,
-			badge: isWarmup ? 'W' : type === 'toFailure' ? `${number}F` : `${number}`,
+			badge: isWarmup ? 'W' : type === 'toFailure' ? 'F' : `${number}`,
 			type,
 			typeName: SET_TYPES.find((option) => option.type === type)!.name,
 			isDone,
+			isCurrent,
 			weight: this.#fieldText(id, 'weight', weight),
 			reps: this.#fieldText(id, 'fullReps', fullReps),
 			lastResult: lastResult && this.#describe(lastResult),
+			// The weight is already converted and rounded.
+			lastResultWithoutUnit: lastResult && `${lastResult.weight} × ${lastResult.reps}`,
 			otherEquipment:
 				set.equipmentId === equipmentId
 					? null

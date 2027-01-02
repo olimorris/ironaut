@@ -96,7 +96,8 @@ async function expectAbout(seconds: number) {
 
 test('a superset rests only after each round, and the countdown can be changed', async () => {
 	await startResting();
-	expect(await person.readText('[role="group"] > p')).toBe('Superset');
+	await person.sees('Superset, 1 of 2');
+	await person.sees('Superset, 2 of 2');
 
 	await tick(`${BENCH}, set 1`);
 	expect(await readSecondsLeft()).toBeNull();

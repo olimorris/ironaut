@@ -13,8 +13,6 @@
 
 	let { workout }: { workout: OnePageWorkout } = $props();
 
-	const uid = $props.id();
-
 	let screen: HTMLElement;
 	/** The height of what stays at the foot of the screen, in pixels. */
 	let footHeight = $state(0);
@@ -66,8 +64,7 @@
 			</div>
 			{#each workout.groups as group (group.key)}
 				{#if group.isSuperset}
-					<div class="superset" role="group" aria-labelledby="{uid}-{group.key}">
-						<p id="{uid}-{group.key}">Superset</p>
+					<div class="superset" role="group" aria-label="Superset">
 						{#each group.exercises as exercise (exercise.key)}
 							<ExerciseSets {workout} {exercise} />
 						{/each}
@@ -121,28 +118,10 @@
 		position: absolute;
 	}
 
-	/* A line down the side holds a superset's exercises together. */
 	.superset {
-		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--gap-cards);
-	}
-
-	/* On a phone it's over the cards' own padding, at the edge they reach. */
-	.superset::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: calc(-1 * var(--section-bleed));
-		width: 3px;
-		background: var(--color-main);
-	}
-
-	.superset p {
-		margin: 0;
-		font-weight: 700;
 	}
 
 	.foot {
@@ -182,11 +161,5 @@
 		scroll-margin-bottom: calc(
 			var(--foot-height) + var(--space-7) + var(--room-message) + var(--space-2)
 		);
-	}
-
-	@media (min-width: 768px) {
-		:global(:where(:root:not([data-layout='split']))) .superset {
-			padding-left: var(--space-3);
-		}
 	}
 </style>

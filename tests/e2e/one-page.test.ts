@@ -325,9 +325,22 @@ test("an exercise shows its note, and its target's flag message", async () => {
 
 	await startPush();
 	await person.sees(flagMessage);
-	await person.sees('Target: 62.5 kg × 6');
+	await person.sees('Aim for 62.5 kg × 6. You got 60 kg × 10 last time.');
 	await tick(`${BENCH}, set 1`);
 	expect(await person.readScreen()).toContain(flagMessage);
+});
+
+test('the current row moves on when a set is ticked', async () => {
+	await switchToOnePage();
+	await startPush();
+	await giveStartingWeight(BENCH, '60');
+	const currentTick = () =>
+		person.readAttribute('li[aria-current="step"] button[aria-pressed]', 'aria-label');
+
+	expect(await currentTick()).toBe(`${BENCH}, warm-up 1 done`);
+	await tick(`${BENCH}, warm-up 1`);
+
+	await vi.waitFor(async () => expect(await currentTick()).toBe(`${BENCH}, warm-up 2 done`));
 });
 
 test('the page can be used with a keyboard, and keeps the focus', async () => {

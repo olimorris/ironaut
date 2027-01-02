@@ -1,5 +1,4 @@
 /** Runs built copies of the app behind a proxy the tests control, and opens them in Chrome. */
-import { spawn, type ChildProcess } from 'node:child_process';
 import {
 	cpSync,
 	existsSync,
@@ -25,6 +24,7 @@ import type { SetupRevision } from '#lib/workout/storage.ts';
 import type { UnsentSet } from './queue.ts';
 import type { Owner } from './store.ts';
 import { openPage } from '../../../tests/e2e/page-errors.ts';
+import { runApp, startOnFreePort } from '../../../tests/e2e/run-app.ts';
 import { runBuild } from '../../../tests/e2e/run-build.ts';
 
 /**
@@ -57,8 +57,6 @@ export function buildCopy(changes: SourceChange[] = []): string {
 	return folder;
 }
 
-const environment = () => ({ ...process.env, NODE_ENV: 'production', VITEST: undefined });
-
 const portOf = (server: Server) => (server.address() as AddressInfo).port;
 
 /** What Chrome gets: the app, nothing at all, no answer, or an error from a proxy. */
@@ -71,7 +69,7 @@ export class Site {
 	/** Whose changes get no further than a proxy's error, while everything else works. */
 	blockedSender: number | null = null;
 	private mode: Mode = 'up';
-	private app?: ChildProcess;
+	private stopApp?: () => Promise<void>;
 	private appPort = 0;
 	private port = 0;
 	private sockets = new Set<Socket>();
@@ -137,44 +135,28 @@ export class Site {
 
 	/** Runs a built copy, in place of the one that's running. */
 	async run(folder: string) {
-		await this.stopApp();
-		const probe = createServer();
-		await new Promise<void>((done) => probe.listen(0, done));
-		this.appPort = portOf(probe);
-		await new Promise((done) => probe.close(done));
-
+		await this.stopApp?.();
 		const backups = join(this.database, '../backups');
 		mkdirSync(backups, { recursive: true });
-		let output = '';
-		this.app = spawn(process.execPath, ['build'], {
-			cwd: folder,
-			env: {
-				...environment(),
-				PORT: String(this.appPort),
-				ORIGIN: this.origin,
-				DATABASE_PATH: this.database,
-				BACKUPS_PATH: backups
-			}
+		await startOnFreePort(async (port) => {
+			const { stop } = await runApp(
+				folder,
+				{
+					PORT: String(port),
+					ORIGIN: this.origin,
+					DATABASE_PATH: this.database,
+					BACKUPS_PATH: backups
+				},
+				(log) => log.includes('Listening on') || undefined,
+				20_000
+			);
+			this.appPort = port;
+			this.stopApp = stop;
 		});
-		this.app.stdout!.on('data', (data) => (output += data));
-		this.app.stderr!.on('data', (data) => (output += data));
-		await vi.waitFor(
-			() => {
-				if (!output.includes('Listening on')) throw new Error(`Not started: ${output}`);
-			},
-			{ timeout: 20_000 }
-		);
-	}
-
-	private async stopApp() {
-		if (!this.app) return;
-		const stopped = new Promise((done) => this.app!.on('exit', done));
-		this.app.kill('SIGKILL');
-		await stopped;
 	}
 
 	async close() {
-		await this.stopApp();
+		await this.stopApp?.();
 		for (const socket of this.sockets) socket.destroy();
 		this.server.close();
 	}

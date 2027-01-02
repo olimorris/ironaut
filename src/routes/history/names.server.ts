@@ -32,7 +32,9 @@ export function dayNameReader(db: Db, userId: number) {
 	function daysOf(revision: Revision | undefined): Days | undefined {
 		if (!revision) return undefined;
 		const migrated = toCurrentFormat(db, userId, revision.setup);
-		return migrated.ok ? migrated.setup.programme.days : undefined;
+		// A stored setup that's already in the current format isn't checked again, so parts of it
+		// can be missing whatever the types say.
+		return migrated.ok ? migrated.setup.programme?.days : undefined;
 	}
 
 	/** Kept once read, because many workouts share a revision. */
@@ -47,7 +49,7 @@ export function dayNameReader(db: Db, userId: number) {
 		const trainedDays = sets.length > 0 ? daysInRevision(sets[0].setupRevision) : undefined;
 		for (const days of [trainedDays, currentDays]) {
 			// `hasOwn`, because the key comes from the device and could be "constructor".
-			if (days && Object.hasOwn(days, setupDay)) return days[setupDay].name;
+			if (days && Object.hasOwn(days, setupDay) && days[setupDay]?.name) return days[setupDay].name;
 		}
 		return setupDay;
 	};

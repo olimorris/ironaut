@@ -82,6 +82,24 @@ test('shows the active setup with exercise names, sets and rep ranges', async ()
 	expect(earlierRevisions).toEqual([]);
 });
 
+test('links to Workouts and Settings under its title, with no button back', async () => {
+	const loaded = await pageData();
+	const data = { ...loaded, hasWaitingProposal: false };
+	const { body } = render(Page, { props: { data, form: null, params: {} } as never });
+
+	const [title, workouts, settings, setupName] = [
+		'>Setup</h1>',
+		'href="/workouts"',
+		'href="/settings"',
+		loaded.setup!.name
+	].map((part) => body.indexOf(part));
+	expect(title).toBeGreaterThan(-1);
+	expect(workouts).toBeGreaterThan(title);
+	expect(settings).toBeGreaterThan(workouts);
+	expect(setupName).toBeGreaterThan(settings);
+	expect(body).not.toContain('aria-label="Back to');
+});
+
 test("shows an exercise's superset, rest and note after its sets and reps", async () => {
 	const setup = structuredClone(defaultSetup);
 	const [bench, shoulderPress, inclineBench] = setup.programme.days.push.exercises;

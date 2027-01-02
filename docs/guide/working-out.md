@@ -1,8 +1,14 @@
 # Working out
 
+## Find your way around
+
+The navigation has **Today**, **History**, **Start**, **Exercises** and **Setup**. It's at the foot of a phone's screen, and at the side on a folding phone or a computer. **Workouts** and **Settings** open from **Setup**, and each has a button back to it.
+
+**Start** opens the workout in progress. If there's none, it starts the workout Today suggests and opens it, without asking about rest days. On a computer the button names it, such as **Start Push** or **Continue Push**. It works from any page with the navigation, also [without a connection](offline.md).
+
 ## Before your first workout
 
-Open **Settings**, then **Equipment**, and check the weights against what your gym has. Targets, warm-ups and the plus and minus buttons all use them. See [Equipment and exercises](equipment.md).
+Open **Setup**, then **Settings**, then **Equipment**, and check the weights against what your gym has. Targets, warm-ups and the plus and minus buttons all use them. See [Equipment and exercises](equipment.md).
 
 ## Your first workout
 
@@ -24,11 +30,11 @@ Ironaut asks for a starting weight whenever it has no history for an exercise on
 
 To train a different day, press **Start** beside it under **Do another day**. The next workout then follows on from the day you did. If your setup asks for rest days and you haven't had them, Today says so, but you can still start.
 
-If you leave a workout part way, **Continue workout** on Today takes you back. The workout in progress is only on that device, so you can't carry it on from another one. It keeps the setup it started with, even if you change your setup meanwhile.
+If you leave a workout part way, **Start** in the navigation, or **Continue workout** on Today, takes you back. The workout in progress is only on that device, so you can't carry it on from another one. It keeps the setup it started with, even if you change your setup meanwhile.
 
 ## Pick a workout
 
-**Workouts** shows every workout in your setup. Each card has its name, its first exercises and when you last did it. The one marked **Next workout** is the one Today suggests.
+**Workouts**, under **Setup**, shows every workout in your setup. Each card has its name, its first exercises and when you last did it. The one marked **Next workout** is the one Today suggests.
 
 1. Press a card to preview it. Each exercise has its number of sets, rep range, main muscles and next target, or **Needs a starting weight**
 2. Press the start button, such as **Start Legs**

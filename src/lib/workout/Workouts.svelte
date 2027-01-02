@@ -16,14 +16,13 @@
 </script>
 
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import type { WorkoutStyle } from '#lib/setup/edit/index.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
-	import { IS_PROPOSAL_WAITING } from '#lib/ui/NavLinks.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
+	import BackToSetup from '../../routes/setups/BackToSetup.svelte';
 	import BrokenSetupWarning from './BrokenSetupWarning.svelte';
 	import WorkoutPreview from './WorkoutPreview.svelte';
 	import type { WeightUnit } from '#lib/weight.ts';
@@ -76,8 +75,6 @@
 	);
 	let otherStyle = $derived<WorkoutStyle>(screenStyle === 'one-set' ? 'one-page' : 'one-set');
 
-	const isProposalWaiting = getContext<(() => boolean) | undefined>(IS_PROPOSAL_WAITING);
-
 	let openKey = $state<string | null>(null);
 	let isOpen = $state(false);
 	/** Stays set while the panel closes. */
@@ -99,17 +96,11 @@
 		lastDone === null ? 'Not done yet' : `Last done: ${lastDone}`;
 </script>
 
-<PageHeader title="Workouts" />
-
-<Card rows>
-	<ListRow
-		title="Setup"
-		detail={isProposalWaiting?.()
-			? 'A change is waiting for you to accept or reject'
-			: 'See your setup, or import and export it'}
-		href="/setups"
-	/>
-</Card>
+<PageHeader title="Workouts">
+	{#snippet back()}
+		<BackToSetup />
+	{/snippet}
+</PageHeader>
 
 {#if view}
 	{#if view.dayInProgress !== null}

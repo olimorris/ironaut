@@ -9,6 +9,7 @@
 	import Switch from '#lib/ui/Switch.svelte';
 	import Version from '#lib/ui/Version.svelte';
 	import { WEIGHT_UNITS } from '#lib/weight.ts';
+	import BackToSetup from '../setups/BackToSetup.svelte';
 
 	let { data } = $props();
 
@@ -44,7 +45,11 @@
 	<title>Settings - Ironaut</title>
 </svelte:head>
 
-<PageHeader title="Settings" />
+<PageHeader title="Settings">
+	{#snippet back()}
+		<BackToSetup />
+	{/snippet}
+</PageHeader>
 
 <section>
 	<h2>Weight unit</h2>

@@ -55,7 +55,19 @@ async function bundle() {
 		write('paths.js', 'export const resolve = (path) => path;');
 		write(
 			'state.js',
-			"export const page = { route: { id: '/' }, url: new URL('http://ironaut') };"
+			"export const page = { route: { id: '/' }, url: new URL('http://ironaut') }; export const navigating = { to: null };"
+		);
+		// Nothing here goes to another page.
+		write('navigation.js', 'export const goto = () => {}; export const beforeNavigate = () => {};');
+		// Start in the navigation works from storage, which this page has none of.
+		write(
+			'start.js',
+			`export const START_FROM_NAVIGATION = Symbol();
+			export class StartFromNavigation {
+				problem = null;
+				watch = () => () => {};
+				refresh() {}
+			}`
 		);
 		write('Nothing.svelte', '');
 		write('nothing.css', '');
@@ -76,10 +88,15 @@ async function bundle() {
 				alias: [
 					{ find: '$app/paths', replacement: join(folder, 'paths.js') },
 					{ find: '$app/state', replacement: join(folder, 'state.js') },
+					{ find: '$app/navigation', replacement: join(folder, 'navigation.js') },
 					// The frame's messages about the connection need a server.
 					{
 						find: /^#lib\/offline\/\w+\.svelte$/,
 						replacement: join(folder, 'Nothing.svelte')
+					},
+					{
+						find: /^#lib\/offline\/start-from-navigation\.svelte\.ts$/,
+						replacement: join(folder, 'start.js')
 					},
 					// The page adds the app's styles itself, and the font makes no difference here.
 					{ find: /^(@fontsource.*|\.\.\/app\.css)$/, replacement: join(folder, 'nothing.css') }

@@ -3,7 +3,6 @@
 	import { onMount } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
-	import Icon from '#lib/ui/Icon.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -11,6 +10,7 @@
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import ChangeList from './ChangeList.svelte';
 	import ProposalPreview from './ProposalPreview.svelte';
+	import SetupLinks from './SetupLinks.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -86,13 +86,8 @@
 
 <TwoPanes>
 	{#snippet first()}
-		<PageHeader title="Setup">
-			{#snippet back()}
-				<Button variant="round" href="/workouts" label="Back to Workouts">
-					<Icon name="left" />
-				</Button>
-			{/snippet}
-		</PageHeader>
+		<PageHeader title="Setup" />
+		<SetupLinks />
 
 		{#each data.waitingProposals as proposal, i (proposal.id)}
 			<section id="proposal-{proposal.id}">

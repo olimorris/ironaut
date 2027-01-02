@@ -9,8 +9,9 @@ export function announceDeviceChange(changedBy?: string) {
 	channel.close();
 }
 
-/** Listens for as long as the page is open. */
+/** Listens for as long as the page is open, unless what it returns is called. */
 export function onDeviceChange(listener: (changedBy: string | undefined) => void) {
 	const channel = new BroadcastChannel(CHANNEL_NAME);
 	channel.onmessage = ({ data }) => listener(data.changedBy);
+	return () => channel.close();
 }

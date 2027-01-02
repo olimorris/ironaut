@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { goto, preloadData } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { workoutsStarted } from '#lib/offline/start-from-navigation.svelte.ts';
 	import { offerIdOf, openInProgress, type WorkoutOnScreen } from '#lib/workout/in-progress.ts';
 	import { onWorkoutStorageChange, WorkoutStorage } from '#lib/workout/storage.ts';
 	import Workout from './Workout.svelte';
@@ -14,6 +15,8 @@
 
 	$effect(() => {
 		const storage = new WorkoutStorage(data.accountId);
+		// Start in the navigation can make a new workout while this page still shows the last one.
+		void workoutsStarted.count;
 		let opened = untrack(() => openWorkout(storage));
 		workout = opened;
 		return onWorkoutStorageChange(() => {
@@ -50,5 +53,7 @@
 </svelte:head>
 
 {#if workout !== undefined}
-	<Workout {workout} />
+	{#key workout}
+		<Workout {workout} />
+	{/key}
 {/if}

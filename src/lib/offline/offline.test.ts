@@ -91,11 +91,12 @@ test('every other page is named, says it needs a connection, and can be tried ag
 	for (const [path, title] of [
 		['/history', 'History'],
 		['/exercises', 'Exercises'],
-		['/settings', 'Settings']
+		['/setups', 'Setup']
 	]) {
 		await press(`nav a[href="${path}"]`);
 		await vi.waitFor(async () => expect(await heading()).toBe(title), SOON);
 	}
+	await press('main a[href="/settings"]');
 	await see('So does signing out.');
 	await pressNamed('Go to Today');
 	await see('Next workout');

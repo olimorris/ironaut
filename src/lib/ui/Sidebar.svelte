@@ -74,5 +74,28 @@
 			color: var(--color-main);
 			font-weight: 700;
 		}
+
+		> a.start {
+			justify-content: center;
+			padding-block: var(--space-2);
+			border-radius: var(--radius-button);
+			background: var(--color-action);
+			box-shadow: 0 0 0 1.5px var(--color-actionedge);
+			color: var(--color-onaction);
+			font-weight: 700;
+			overflow-wrap: anywhere;
+		}
+
+		> a.start[aria-current='page'] {
+			box-shadow: 0 0 0 3px var(--color-main);
+		}
+
+		> a.start .short {
+			display: none;
+		}
+
+		> a.start .full {
+			display: inline;
+		}
 	}
 </style>

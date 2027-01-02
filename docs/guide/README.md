@@ -11,7 +11,7 @@ These guides describe the newest code on `main`.
 For training:
 
 - [Put it on your phone](phone.md)
-- [Working out](working-out.md): your first workout, targets, undo, swap, finishing early and correcting history
+- [Working out](working-out.md): the navigation, your first workout, targets, undo, swap, finishing early and correcting history
 - [Import from Strong](import-from-strong.md): bring your past workouts with you
 - [Equipment and exercises](equipment.md): the weights you can load, and your own exercises
 - [Train without a connection](offline.md): what works offline, and waiting sets

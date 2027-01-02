@@ -125,6 +125,8 @@
 	--height-row: 3.75rem;
 	/* The bottom bar, without the home bar under it. */
 	--height-nav: 4.25rem;
+	/* How far the bottom bar's Start stands above it. */
+	--nav-raise: 1.25rem;
 
 	/*
 	 * The sizes a setup can pick for a part of the workout screen. `control` is the height of its
@@ -198,7 +200,7 @@
 
 @media (max-width: 767.98px) {
 	:root:not([data-layout='column'], [data-layout='split']):has(.bottom-bar) {
-		--room-bottom: calc(var(--height-nav) + var(--safe-bottom));
+		--room-bottom: calc(var(--height-nav) + var(--nav-raise) + var(--safe-bottom));
 	}
 }
 

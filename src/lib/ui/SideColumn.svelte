@@ -72,5 +72,15 @@
 			background: var(--color-tint);
 			color: var(--color-main);
 		}
+
+		a.start {
+			background: var(--color-action);
+			box-shadow: 0 0 0 1.5px var(--color-actionedge);
+			color: var(--color-onaction);
+		}
+
+		a.start[aria-current='page'] {
+			box-shadow: 0 0 0 3px var(--color-main);
+		}
 	}
 </style>

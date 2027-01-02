@@ -2,12 +2,18 @@
 	import '@fontsource-variable/archivo/wdth.css';
 	import '@fontsource-variable/dm-sans';
 	import '../app.css';
+	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { setContext, type Snippet } from 'svelte';
+	import { onMount, setContext, type Snippet } from 'svelte';
 	import Connection from '#lib/offline/Connection.svelte';
 	import OfflinePage from '#lib/offline/OfflinePage.svelte';
+	import {
+		START_FROM_NAVIGATION,
+		StartFromNavigation
+	} from '#lib/offline/start-from-navigation.svelte.ts';
 	import WaitingSets from '#lib/offline/WaitingSets.svelte';
 	import BottomBar from '#lib/ui/BottomBar.svelte';
+	import Message from '#lib/ui/Message.svelte';
 	import { hasNavigation, navLinks, pagesWithoutNavigation } from '#lib/ui/navigation.ts';
 	import { IS_PROPOSAL_WAITING } from '#lib/ui/NavLinks.svelte';
 	import SideColumn from '#lib/ui/SideColumn.svelte';
@@ -19,6 +25,16 @@
 	let { data, children }: { data?: LayoutData; children: Snippet } = $props();
 
 	setContext(IS_PROPOSAL_WAITING, () => data?.hasWaitingProposal ?? false);
+
+	const start = new StartFromNavigation();
+	setContext(START_FROM_NAVIGATION, start);
+	beforeNavigate(() => start.beforeNavigate());
+	onMount(() => start.watch());
+	// Another page can have changed what's next, such as by starting a workout.
+	$effect(() => {
+		void page.url;
+		start.refresh();
+	});
 
 	/** A page that can't be reached has no route, so it's worked out from the address. */
 	function routeOfOfflinePage(path: string) {
@@ -55,6 +71,10 @@
 		<SideColumn {current} />
 	{/if}
 </div>
+<Message
+	message={start.problem === null ? null : { text: start.problem, problem: true }}
+	ondismiss={() => (start.problem = null)}
+/>
 
 <style>
 	.frame {
@@ -79,10 +99,10 @@
 			calc(var(--space-7) + var(--safe-bottom) + var(--room-message));
 	}
 
-	/* The bottom bar is over the home bar, where it shows. */
+	/* The bottom bar is over the home bar, where it shows. Its Start stands above it. */
 	@media (max-width: 767.98px) {
 		:global(:root:not([data-layout='column'], [data-layout='split'])) .navigation main {
-			padding-bottom: calc(var(--space-7) + var(--room-message));
+			padding-bottom: calc(var(--space-7) + var(--nav-raise) + var(--room-message));
 		}
 	}
 

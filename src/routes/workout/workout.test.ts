@@ -43,7 +43,6 @@ import {
 import { openWorkouts, previewWorkout, type WorkoutsView } from '#lib/workout/workouts.ts';
 import Workouts from '#lib/workout/Workouts.svelte';
 import WorkoutPreview from '#lib/workout/WorkoutPreview.svelte';
-import { IS_PROPOSAL_WAITING } from '#lib/ui/NavLinks.svelte';
 import { load as loadToday } from '../+page.server.ts';
 import { POST as postSession } from '../api/v1/sessions/+server.ts';
 import { POST as postSet } from '../api/v1/sets/+server.ts';
@@ -1141,7 +1140,7 @@ async function workoutsPage() {
 	return { view, preview };
 }
 
-const workoutsHtml = (view: WorkoutsView, isProposalWaiting = false) =>
+const workoutsHtml = (view: WorkoutsView) =>
 	render(Workouts, {
 		props: {
 			view,
@@ -1150,8 +1149,7 @@ const workoutsHtml = (view: WorkoutsView, isProposalWaiting = false) =>
 			problem: null,
 			onstart: () => {},
 			onstartempty: () => {}
-		},
-		context: new Map([[IS_PROPOSAL_WAITING, () => isProposalWaiting]])
+		}
 	}).body;
 
 /** An open preview of Legs. */
@@ -1254,12 +1252,12 @@ describe('Workouts', () => {
 		]);
 	});
 
-	test('links to Setup, and says when a change is waiting', async () => {
+	test('has a button back to Setup, and no other link there', async () => {
 		const { view } = await workoutsPage();
 
-		expect(workoutsHtml(view)).toContain('href="/setups"');
-		expect(workoutsHtml(view)).not.toContain('A change is waiting');
-		expect(workoutsHtml(view, true)).toContain('A change is waiting');
+		const html = workoutsHtml(view);
+		expect(html).toContain('aria-label="Back to Setup"');
+		expect(html.split('href="/setups"')).toHaveLength(2);
 	});
 
 	test('counts a workout that is only on the device', async () => {

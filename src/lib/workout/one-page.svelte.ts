@@ -2,8 +2,9 @@
 // nothing. The components in `one-page/` draw what this gives them.
 
 import { DEFAULT_BAR_KG } from '#lib/equipment/defaults.ts';
-import { MAX_WEIGHT_KG, type Equipment } from '#lib/equipment/index.ts';
+import { MAX_WEIGHT_KG, weightsOf, type Equipment } from '#lib/equipment/index.ts';
 import { platesPerSide, type PlatesPerSide } from '#lib/equipment/plates.ts';
+import type { EquipmentType } from '#lib/exercises/index.ts';
 import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import { editable, parseNumber } from '#lib/ui/number.ts';
 import { fieldNumber, formatConverted, type WeightUnit } from '#lib/weight.ts';
@@ -65,6 +66,34 @@ export interface BarbellLoad {
 	platesPerSide: PlatesPerSide;
 }
 
+/** What the large load picture draws, for any equipment. `LoadPicture` takes it as it is. */
+export interface CurrentLoad {
+	equipment: EquipmentType;
+	/** For a barbell, bar included. For a dumbbell, the weight of one. */
+	weightKg: number;
+	/** For a barbell. */
+	platesPerSide?: PlatesPerSide;
+	/** Every weight a machine or cable can be set to, lightest first. */
+	weightsKg?: readonly number[];
+}
+
+/** The set to do next, as the pane beside the list shows it. Its row shows the same set. */
+export interface CurrentSet {
+	id: string;
+	/** Such as "Working set, set 3 of 5". Warm-ups are counted apart from the other sets. */
+	typeAndPlace: string;
+	exerciseName: string;
+	targetReason: string;
+	/** Null if there's no picture, such as with no weight. */
+	load: CurrentLoad | null;
+	note: string | null;
+	lastResult: string | null;
+	weightStepper: StepperValues;
+	repsStepper: StepperValues;
+	/** The row's problem, such as why it couldn't be ticked. */
+	problem: string | null;
+}
+
 export interface ExerciseBlock {
 	key: string;
 	name: string;
@@ -119,11 +148,18 @@ export const FOCUS = {
 	addSet: (key: string) => `add-set ${key}`,
 	options: (key: string) => `options ${key}`,
 	addExercise: 'add-exercise',
-	restControl: 'rest-control'
+	restControl: 'rest-control',
+	currentSetHeading: 'current-set-heading'
 };
 
 /** How much one press adds to a rest or takes from it. */
 const REST_STEP_SECONDS = 15;
+
+const TYPE_IN_PANE: Record<SetType, string> = {
+	warmup: 'Warm-up',
+	working: 'Working set',
+	toFailure: 'Set to failure'
+};
 
 const roundedAsShown = (value: number | null) =>
 	value === null || Number.isNaN(value) ? null : Math.round(value * 100) / 100;
@@ -215,6 +251,30 @@ export class OnePageWorkout {
 	});
 
 	readonly exercises: ExerciseBlock[] = $derived(this.groups.flatMap((group) => group.exercises));
+
+	/** Null once every set is done, or while there are no sets. */
+	readonly currentSet: CurrentSet | null = $derived.by(() => {
+		const block = this.exercises.find(({ hasCurrentSet }) => hasCurrentSet);
+		const row = block?.rows.find(({ isCurrent }) => isCurrent);
+		if (!block || !row) return null;
+		const exercise = this.#openExercise(block.key)!;
+		const set = exercise.sets.find(({ id }) => id === row.id)!;
+		const isWarmup = row.type === 'warmup';
+		const sameKind = block.rows.filter(({ type }) => (type === 'warmup') === isWarmup);
+		const place = sameKind.indexOf(row) + 1;
+		return {
+			id: row.id,
+			typeAndPlace: `${TYPE_IN_PANE[row.type]}, set ${place} of ${sameKind.length}`,
+			exerciseName: block.name,
+			targetReason: block.targetReason,
+			load: this.#loadOf(set, exercise.exerciseId),
+			note: block.note,
+			lastResult: row.lastResult,
+			weightStepper: row.weightStepper,
+			repsStepper: row.repsStepper,
+			problem: row.problem
+		};
+	});
 
 	constructor(
 		storage: WorkoutStorage,
@@ -395,6 +455,16 @@ export class OnePageWorkout {
 		else this.#open.markDone(setId);
 	}
 
+	/** Ticks the current set, which makes the one after it current. */
+	tickCurrentSet() {
+		if (this.currentSet) this.toggleDone(this.currentSet.id);
+	}
+
+	/** Call it if the current set's controls have the focus when the last set is done. */
+	moveFocusToCurrentSetHeading() {
+		this.#focus(FOCUS.currentSetHeading);
+	}
+
 	get canUndoLastSet(): boolean {
 		return this.#open.lastDoneSetId !== null;
 	}
@@ -435,6 +505,11 @@ export class OnePageWorkout {
 	/** The exercise that the panel is about. */
 	get panelBlock(): ExerciseBlock | undefined {
 		return 'key' in this.panel ? this.#findBlock(this.panel.key) : undefined;
+	}
+
+	/** Whether a panel with a coral button of its own is open over the page. */
+	get isPanelWithMainButtonOpen(): boolean {
+		return this.isPanelOpen && (this.panel.kind === 'numbers' || this.panel.kind === 'finish');
 	}
 
 	/** How many of the sets that would be removed are done, and so would leave history. */
@@ -639,7 +714,7 @@ export class OnePageWorkout {
 			targetReason: this.#targetReason(exercise),
 			flagMessage: exercise.flagMessage,
 			equipmentName: exercise.equipmentName ?? 'none',
-			load: this.#load(exercise.sets),
+			load: this.#barbellLoad(exercise),
 			startingWeight: needsStartingWeight
 				? {
 						text: exercise.typedStartingWeight,
@@ -651,19 +726,31 @@ export class OnePageWorkout {
 		};
 	}
 
-	#load(sets: readonly OpenSet[]): BarbellLoad | null {
+	/** The list's small picture, which only barbells have. */
+	#barbellLoad({ sets, exerciseId }: OpenExercise): BarbellLoad | null {
 		// Warm-ups count, because the bar has to be loaded for them too.
 		const set = sets.find(({ isDone }) => !isDone) ?? sets.at(-1);
-		if (!set) return null;
+		const load = set && this.#loadOf(set, exerciseId);
+		if (!load?.platesPerSide) return null;
+		return { weightKg: load.weightKg, platesPerSide: load.platesPerSide };
+	}
+
+	#loadOf(set: OpenSet, exerciseId: string): CurrentLoad | null {
 		// The set's own equipment, which a done set keeps when another is picked for the exercise.
 		const piece = this.#data.equipment.find(({ id }) => id === set.equipmentId);
-		if (piece?.type !== 'barbell') return null;
+		// Bodyweight needs no equipment of the person's own, so the exercise says what it is.
+		const equipment =
+			piece?.type ?? this.#data.exercises.find(({ id }) => id === exerciseId)?.equipment;
 		const { weightKg } = set;
-		if (weightKg === null || weightKg < 0 || weightKg > MAX_WEIGHT_KG) return null;
+		if (equipment === 'bodyweight') return { equipment, weightKg: weightKg ?? 0 };
+		if (!piece || weightKg === null || weightKg < 0 || weightKg > MAX_WEIGHT_KG) return null;
 
+		if (piece.type !== 'barbell') {
+			return { equipment: piece.type, weightKg, weightsKg: weightsOf(piece) };
+		}
 		const barKg = piece.barKg ?? DEFAULT_BAR_KG;
 		const plates = platesPerSide({ weightKg, barKg, platesKg: this.#data.platesKg });
-		return { weightKg, platesPerSide: plates };
+		return { equipment: piece.type, weightKg, platesPerSide: plates };
 	}
 
 	#targetReason({ target, sets }: OpenExercise): string {

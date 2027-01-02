@@ -50,8 +50,8 @@ async function startPush(username: Username, connection: Connection) {
 }
 
 async function doFirstSet(username: Username) {
-	await page.waitForSelector('main input');
-	await page.type('main input', '60');
+	await page.waitForSelector('main form input');
+	await page.type('main form input', '60');
 	await pressNamed('Use this weight');
 	if (username === 'Ann') {
 		await pressNamed('Done');

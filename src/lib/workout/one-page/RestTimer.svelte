@@ -139,9 +139,10 @@
 		padding: 0 var(--space-1);
 	}
 
-	@media (min-width: 768px) {
+	/* In the list's header, which is half of the window. */
+	@media (min-width: 1000px) {
 		:global(:where(:root:not([data-layout='split']))) .control {
-			min-width: 8rem;
+			min-width: 6.5rem;
 		}
 	}
 </style>

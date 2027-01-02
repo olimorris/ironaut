@@ -149,6 +149,14 @@ A barbell exercise also shows a small picture of the loaded bar, with the plates
 
 With no history for an exercise on its equipment, enter a **Starting weight** and press **Use this weight**.
 
+### The current set, beside the list
+
+On a computer, or a folding phone that's open on its side, the set to do next also has a large view of its own. It's the left half of the screen. In a computer window too narrow for two columns, it's above the list instead. A phone, a closed folding phone, either half of Split View and a folding phone held upright show the list alone.
+
+It shows the set's type and place, such as **Working set, set 3 of 5**, with the exercise and the reason for its target. Then come a large picture of the load, the matching set from last time, and the exercise's note. A barbell shows the plates to put on each side, a dumbbell its weight, and a machine or cable where the pin goes. Bodyweight has no picture.
+
+Change the weight and reps with the minus and plus buttons, then press **Done**. It ticks the set, starts the same rest as the tick in the list, and moves on to the next set. It's the same set as the outlined row, so a change in one shows in the other. To type a number instead, or to use last time's, use the row. Once every set is done, it says **All sets done**.
+
 ### Change the weight and reps
 
 On a phone, or a closed folding phone, tap a set's weight or reps. A panel opens for that set, with its **Last** result:
@@ -166,7 +174,7 @@ To change a set you've ticked, take its tick back first.
 
 ### During the workout
 
-The navigation is gone until you finish or cancel. A bar with the [rest timer](#rest-timer) and **Finish** takes its place: at the foot of a phone's screen, in the strip at the side of a folding phone that's closed, open on its side or in Split View, and at the top right on a computer.
+The navigation is gone until you finish or cancel. The [rest timer](#rest-timer) and **Finish** take its place: at the foot of a phone's screen, in the strip at the side of a folding phone that's closed, open on its side or in Split View, and at the top right of the list on a computer. In a computer window too narrow for two columns, they're at the foot.
 
 A bar at the top stays in view as you scroll. It shows the workout's name, how long it has been since you started, and how many sets are left to tick, warm-ups included. It also has three buttons:
 

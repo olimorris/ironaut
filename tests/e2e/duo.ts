@@ -83,15 +83,14 @@ export function findProblems(position: (typeof DUO_POSITIONS)[DuoPosition]): str
 	window.scrollTo(0, 0);
 
 	if (hasStrip) {
-		const inStrip = [
-			...(strip?.querySelectorAll('a') ?? []),
-			...(barInStrip?.querySelectorAll('button') ?? [])
-		];
-		for (const link of inStrip.filter((control) => control.checkVisibility())) {
-			const { top, left, right } = link.getBoundingClientRect();
-			if (top < 182) problems.push(`in the top of the strip: ${describe(link)}`);
+		const controls = [strip, barInStrip].flatMap((holder) => [
+			...(holder?.querySelectorAll('a, button') ?? [])
+		]);
+		for (const control of controls.filter((control) => control.checkVisibility())) {
+			const { top, left, right } = control.getBoundingClientRect();
+			if (top < 182) problems.push(`in the top of the strip: ${describe(control)}`);
 			if (position.side === 'left' ? right > 84 : left < innerWidth - 84) {
-				problems.push(`outside the strip: ${describe(link)}`);
+				problems.push(`outside the strip: ${describe(control)}`);
 			}
 		}
 	}

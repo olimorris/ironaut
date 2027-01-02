@@ -62,7 +62,7 @@ async function useSetup(setup: Setup) {
 async function startPush() {
 	await person.open('/');
 	await person.tapButton('Start Push');
-	await person.sees('Finish workout');
+	await person.sees('Add exercise');
 }
 
 const weightOf = (row: string) => `Weight in kg for ${row}`;
@@ -340,6 +340,7 @@ test.each([
 		`Reps for ${BENCH}, set 2: 6`,
 		`Options for ${BENCH}`,
 		`Equipment for ${BENCH}: Barbell`,
+		'Workout options',
 		'Finish workout'
 	]) {
 		await person.tapButton(panelButton);
@@ -434,7 +435,7 @@ test('the page can be used with a keyboard, and keeps the focus', async () => {
 	await person.focusButton(`Set type of ${BENCH}, set 4: Working`);
 	await person.pressKey('Enter');
 	await person.tap('dialog[open] li button::-p-text(Warm-up)');
-	await person.sees('Finish workout');
+	await person.sees('Add exercise');
 	await person.tapButton(`Set type of ${BENCH}, warm-up 4: Warm-up`);
 	await person.tapButton('Remove set');
 	// The removed row had the focus, so it goes to the one before.

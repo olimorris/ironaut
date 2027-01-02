@@ -114,7 +114,7 @@ test('an empty workout done offline is saved as a new workout once online', asyn
 	// The setup uses one set at a time, and an empty workout is on one page all the same.
 	await person.open('/workouts');
 	await person.tapButton('Start empty workout');
-	await person.sees('Finish workout');
+	await person.sees('Add exercise');
 	expect(await person.readExerciseNames()).toEqual([]);
 	await person.open('/workouts');
 	expect(await person.canPress('Start empty workout')).toBe(false);

@@ -2192,3 +2192,134 @@ describe('the offer to save a finished workout', () => {
 		expect(storage().readOffers()).toEqual([]);
 	});
 });
+
+describe("the one-page screen's top bar", () => {
+	/** The Push day with a starting weight for every exercise, so that any set can be ticked. */
+	async function openPage() {
+		const workout = await startDay();
+		for (const { key } of workout.exercises) {
+			workout.typeStartingWeight(key, '40');
+			workout.giveStartingWeight(key);
+		}
+		const data = await pageData<WorkoutData>(loadWorkout);
+		return new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+	}
+
+	const rowsOf = (page: OnePageWorkout) => page.exercises.flatMap(({ rows }) => rows);
+	const doneNames = (page: OnePageWorkout) =>
+		rowsOf(page)
+			.filter(({ isDone }) => isDone)
+			.map(({ name }) => name);
+
+	function tickLater(page: OnePageWorkout, setId: string) {
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+		page.toggleDone(setId);
+	}
+
+	test.each([
+		{ after: 0, shown: '0:00' },
+		{ after: 526_000, shown: '8:46' },
+		{ after: 3_599_999, shown: '59:59' },
+		{ after: 3_723_000, shown: '1:02:03' },
+		{ after: -5000, shown: '0:00' }
+	])('shows $shown, $after ms after the workout started', async ({ after, shown }) => {
+		const startedAt = Date.now();
+		const page = await openPage();
+
+		vi.setSystemTime(startedAt + after);
+		page.readClock();
+
+		expect(page.timeSoFar).toBe(shown);
+	});
+
+	test('counts the time from when the workout started, after a reload too', async () => {
+		await openPage();
+		vi.setSystemTime(Date.now() + 20 * MINUTE_MS);
+
+		await reopenApp();
+		const data = await pageData<WorkoutData>(loadWorkout);
+		const later = new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+
+		expect(later.timeSoFar).toBe('20:00');
+	});
+
+	test('says how many sets are left, warm-ups included', async () => {
+		const page = await openPage();
+		const rows = rowsOf(page);
+		expect(rows.some(({ type }) => type === 'warmup')).toBe(true);
+		expect(page.progress).toBe(`${rows.length} sets to go`);
+		expect(page.isEverySetDone).toBe(false);
+
+		for (const { id } of rows.slice(0, -1)) tickLater(page, id);
+		expect(page.progress).toBe('1 set to go');
+		expect(page.isEverySetDone).toBe(false);
+
+		tickLater(page, rows.at(-1)!.id);
+		expect(page.progress).toBe('All sets done');
+		expect(page.isEverySetDone).toBe(true);
+	});
+
+	test('says that a workout with no sets has none, and doesn’t count it as done', async () => {
+		await startUnplanned();
+		const data = await pageData<WorkoutData>(loadWorkout);
+		const page = new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+
+		expect(page.progress).toBe('No sets yet');
+		expect(page.isEverySetDone).toBe(false);
+		expect(page.canUndoLastSet).toBe(false);
+	});
+
+	test('takes back ticks from the latest, whichever exercise, and keeps their values', async () => {
+		const page = await openPage();
+		const [first, second] = page.exercises;
+		const warmup = first.rows[0];
+		const other = second.rows.find(({ type }) => type !== 'warmup')!;
+		const working = first.rows.find(({ type }) => type !== 'warmup')!;
+		expect(page.canUndoLastSet).toBe(false);
+		page.typeReps(other.id, '3');
+		tickLater(page, warmup.id);
+		tickLater(page, other.id);
+		tickLater(page, working.id);
+
+		page.undoLastSet();
+		expect(doneNames(page)).toEqual([warmup.name, other.name]);
+
+		page.undoLastSet();
+		expect(doneNames(page)).toEqual([warmup.name]);
+		expect(rowsOf(page).find(({ id }) => id === other.id)!.reps).toBe('3');
+
+		page.undoLastSet();
+		expect(page.canUndoLastSet).toBe(false);
+		page.undoLastSet();
+		expect(doneNames(page)).toEqual([]);
+		expect(page.problem).toBeNull();
+	});
+
+	test('goes by when a set was last ticked, not where it is or when it was first done', async () => {
+		const page = await openPage();
+		const [early, late] = page.exercises[0].rows;
+		tickLater(page, late.id);
+		tickLater(page, early.id);
+		tickLater(page, late.id);
+		tickLater(page, late.id);
+
+		page.undoLastSet();
+
+		expect(doneNames(page)).toEqual([early.name]);
+	});
+
+	test('stops the rest that the tick it takes back had started, and no other', async () => {
+		const page = await openPage();
+		const [first, second] = page.exercises[0].rows.filter(({ type }) => type !== 'warmup');
+		tickLater(page, first.id);
+		tickLater(page, second.id);
+		expect(page.restControl.state).toBe('resting');
+
+		page.undoLastSet();
+		expect(page.restControl).toEqual({ state: 'idle', time: '2:00' });
+
+		page.pressRestControl();
+		page.undoLastSet();
+		expect(page.restControl.state).toBe('resting');
+	});
+});

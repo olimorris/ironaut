@@ -977,11 +977,53 @@ export class Person {
 		});
 	}
 
+	/** The name and description that Chrome gives a screen reader for what has the focus. */
+	async readFocusedForScreenReader() {
+		const devtools = await this.page.createCDPSession();
+		try {
+			const { result } = await devtools.send('Runtime.evaluate', {
+				expression: 'document.activeElement'
+			});
+			const { nodes } = await devtools.send('Accessibility.getPartialAXTree', {
+				objectId: result.objectId,
+				fetchRelatives: false
+			});
+			const [focused] = nodes;
+			return {
+				name: String(focused.name?.value ?? ''),
+				description: String(focused.description?.value ?? '')
+			};
+		} finally {
+			await devtools.detach();
+		}
+	}
+
 	/** What each element matching the selector says. */
 	readTexts(selector: string) {
 		return this.page.$$eval(selector, (elements) =>
 			elements.map((element) => element.textContent.trim())
 		);
+	}
+
+	/** Whether the first match is drawn. False if there's none. */
+	isShown(selector: string) {
+		return this.page.evaluate(
+			(selector) => document.querySelector(selector)?.checkVisibility() ?? false,
+			selector
+		);
+	}
+
+	/** Where the first match is drawn, and how big it is. */
+	readBox(selector: string) {
+		return this.page.$eval(selector, (element) => {
+			const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
+			return { top, right, bottom, left, width, height };
+		});
+	}
+
+	/** Makes the screen an ordinary phone's or desktop's of this size. */
+	async resize(width: number, height: number) {
+		await this.page.setViewport({ ...PHONE, width, height });
 	}
 
 	/** The exercises on the one-page workout screen, in order. */

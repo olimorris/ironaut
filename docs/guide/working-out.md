@@ -2,7 +2,7 @@
 
 ## Find your way around
 
-The navigation has **Today**, **History**, **Start**, **Exercises** and **Setup**. It's at the foot of a phone's screen, and at the side on a folding phone or a computer. **Workouts** and **Settings** open from **Setup**, and each has a button back to it.
+The navigation has **Today**, **History**, **Start**, **Exercises** and **Setup**. It's at the foot of a phone's screen, and at the side on a folding phone or a computer. **Workouts** and **Settings** open from **Setup**, and each has a button back to it. During a workout [on one page](#the-whole-workout-on-one-page), [two bars](#during-the-workout) take the navigation's place.
 
 **Start** opens the workout in progress. If there's none, it starts the workout Today suggests and opens it, without asking about rest days. On a computer the button names it, such as **Start Push** or **Continue Push**. It works from any page with the navigation, also [without a connection](offline.md).
 
@@ -153,13 +153,23 @@ On a computer, or a folding phone that's open, type into the row.
 
 To change a set you've ticked, take its tick back first.
 
+### During the workout
+
+The navigation is gone until you finish. A bar with the [rest timer](#rest-timer) and **Finish** takes its place: at the foot of a phone's screen, in the strip at the side of a folding phone that's closed, open on its side or in Split View, and at the top right on a computer.
+
+A bar at the top stays in view as you scroll. It shows the workout's name, how long it has been since you started, and how many sets are left to tick, warm-ups included. It also has three buttons:
+
+- The down arrow (**Back to Today**) opens **Today** and leaves the workout running. Press **Continue workout** to come back
+- **Undo last set** takes back your latest tick, in whichever exercise it was. The set keeps its values. Press it again to take back the one before. If that tick started the rest that's running, the rest stops
+- **Workout options** has **Add exercise**
+
 ### Rest timer
 
-Ticking a working or to-failure set starts a countdown at the foot of the screen, if a rest follows that set. The set shows how long it is, such as **Rest 1:30**. The length comes from the exercise's [rest times](changing-your-setup.md#notes-rest-times-and-supersets), or else from your setup's rest timer. Warm-ups have no rest.
+Ticking a working or to-failure set starts a countdown in the bar with **Finish**, if a rest follows that set. The set shows how long it is, such as **Rest 1:30**. The length comes from the exercise's [rest times](changing-your-setup.md#notes-rest-times-and-supersets), or else from your setup's rest timer. Warm-ups have no rest.
 
-Press **−15 s**, **+15 s** or **Skip** to change the rest that's running. When the time is up, the screen says **Rest over** until you press **Dismiss** or tick another set. It makes no sound and sends no notification.
+Press **−15** or **+15** to make the running rest 15 seconds shorter or longer, or press the countdown to skip it. When the time is up, it says **Rest over** until you press it or tick another set. It makes no sound and sends no notification.
 
-Ticking any set ends the rest that's running. Taking back the tick that started it, or removing that set, stops it. To start a rest yourself, press **Start rest**. It lasts as long as your setup's rest timer, or 2 minutes.
+Ticking any set ends the rest that's running. Taking back the tick that started it, or removing that set, stops it. When no rest is running, the same button shows how long a rest you start yourself would be, as long as your setup's rest timer or 2 minutes. Press it (**Start rest**) to start one.
 
 The rest is kept on your device, so it's still right after a reload or with no connection.
 
@@ -179,9 +189,9 @@ You can change the workout as you go. Your setup doesn't change unless you [save
 - Press **Add set** under an exercise
 - Press the three dots (**Options**) beside an exercise's name to move it up or down, swap it or remove it. Moving it doesn't change its target
 - Press **Equipment** to use another piece for the sets that are left
-- Press **Add exercise** at the end
+- Press **Add exercise** at the end, or under **Workout options** at the top
 
-Press **Finish workout** when you're done. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and asks first. Only ticked sets go into your history, and [the Finish screen](#the-finish-screen) shows what changed.
+Press **Finish** when you're done. It turns coral once every set is ticked, and on a folding phone's side strip it's a flag. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and asks first. Only ticked sets go into your history, and [the Finish screen](#the-finish-screen) shows what changed.
 
 ## Save what you did to your setup
 

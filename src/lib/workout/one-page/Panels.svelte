@@ -1,4 +1,4 @@
-<!-- The panels over the one-page screen: a set's type and numbers, exercise options, and finishing. -->
+<!-- The panels over the one-page screen: a set's type and numbers, the options of an exercise or the workout, and finishing. -->
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -22,6 +22,7 @@
 		if (panel.kind === 'equipment') return 'Equipment';
 		if (panel.kind === 'swap') return 'Swap exercise';
 		if (panel.kind === 'add') return 'Add exercise';
+		if (panel.kind === 'options') return 'Workout options';
 		return 'Finish this workout?';
 	});
 
@@ -138,6 +139,10 @@
 			exercises={workout.exercisesToPick}
 			onpick={(picked) => workout.swapExercise(picked.id)}
 		/>
+	{:else if panel.kind === 'options'}
+		<Button variant="outlined" size="large" onclick={() => workout.showPanel({ kind: 'add' })}>
+			Add exercise
+		</Button>
 	{:else if panel.kind === 'add'}
 		<ExercisePicker
 			exercises={workout.exercisesToPick}

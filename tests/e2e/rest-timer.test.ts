@@ -17,6 +17,8 @@ const INCLINE = 'Incline Dumbbell Bench Press';
 const REPS_BUTTON = `button[aria-label^="Reps for ${PRESS}, set 2:"]`;
 const REPS_FIELD = `input[aria-label="Reps for ${PRESS}, set 2"]`;
 const TIMER = '[role="timer"]';
+/** The countdown that's drawn. The timer is for screen readers only. */
+const DRAWN_COUNTDOWN = '.workout-bar .control .type-table-number';
 const FINISH = 'button.finish';
 
 let server: Server;
@@ -69,7 +71,7 @@ async function startResting() {
 	}
 	await person.open('/');
 	await person.tapButton('Start Push');
-	await person.sees('Finish workout');
+	await person.sees('Add exercise');
 	for (const exercise of [BENCH, PRESS, INCLINE]) {
 		await person.retype(`Starting weight for ${exercise} (kg)`, '20');
 		await person.tap(`section.exercise:has(input:focus) button[type="submit"]`);
@@ -135,13 +137,20 @@ async function startShortRest() {
 	await expectAbout(15);
 }
 
-test('when the time runs out, the focus moves only if it was on one of the rest buttons', async () => {
+test('when the time runs out, the focus moves only if it was on a button that goes or changes', async () => {
 	await startResting();
 
 	await startShortRest();
+	await person.focusButton('15 seconds more');
+	await person.sees('Rest over');
+	await vi.waitFor(async () => expect(await person.readFocusedName()).toBe('Dismiss rest over'));
+	await person.tapButton('Dismiss rest over');
+
+	// The rest control stays, so it keeps the focus.
+	await startShortRest();
 	await person.focusButton('Skip rest');
 	await person.sees('Rest over');
-	await vi.waitFor(async () => expect(await person.readFocusedName()).toBe('Start rest'));
+	expect(await person.readFocusedName()).toBe('Dismiss rest over');
 	await person.tapButton('Dismiss rest over');
 
 	await startShortRest();
@@ -178,7 +187,7 @@ test('the countdown stays in view, and covers neither the focused field nor Fini
 
 	for (const end of ['top', 'foot'] as const) {
 		await person.scrollToEnd(end);
-		expect(await person.isInView(TIMER), end).toBe(true);
+		expect(await person.isInView(DRAWN_COUNTDOWN), end).toBe(true);
 		expect(await person.isInView(FINISH), end).toBe(true);
 	}
 
@@ -187,7 +196,7 @@ test('the countdown stays in view, and covers neither the focused field nor Fini
 	for (const position of ['closed', 'split', 'upright', 'leftHalf', 'rightHalf'] as const) {
 		await person.holdDuo(position);
 		await person.scrollToEnd('top');
-		expect(await person.isInView(TIMER), position).toBe(true);
+		expect(await person.isInView(DRAWN_COUNTDOWN), position).toBe(true);
 		expect(await person.isInView(FINISH), position).toBe(true);
 
 		// Open on its side or upright, reps are typed into the row. Otherwise they're a button.

@@ -1,82 +1,147 @@
-<!-- The rest that's running, or that's over. It only draws what `OnePageWorkout` gives it. -->
+<!-- The rest control, and what changes a running rest. It only draws what `OnePageWorkout` gives it. -->
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import { FOCUS, type OnePageWorkout } from '../one-page.svelte.ts';
 
 	let { workout }: { workout: OnePageWorkout } = $props();
 
-	let isRunning = $derived(workout.restTimeLeft !== null);
+	const uid = $props.id();
 
-	$effect(() => {
-		if (!isRunning) return;
-		workout.readClock();
-		const ticking = setInterval(() => workout.readClock(), 250);
-		return () => clearInterval(ticking);
-	});
+	let control = $derived(workout.restControl);
+	let isResting = $derived(control.state === 'resting');
 
-	let runningRest = $state<HTMLElement>();
+	const NAMES = { resting: 'Skip rest', over: 'Dismiss rest over', idle: 'Start rest' };
+	const HINTS = { resting: 'Tap to skip', over: null, idle: 'Start rest' };
+
+	let rest: HTMLElement;
 
 	// Before the page is redrawn, while the buttons are still there to have the focus.
 	$effect.pre(() => {
-		if (workout.isRestOver && runningRest?.contains(document.activeElement)) {
-			workout.moveFocusFromRestButtons();
-		}
+		if (isResting) return;
+		const focused = document.activeElement;
+		if (rest?.contains(focused) && focused?.matches('.step')) workout.moveFocusToRestControl();
 	});
 </script>
 
-<!-- Catches up at once on coming back, without waiting for the next tick. -->
-<svelte:document onvisibilitychange={() => workout.readClock()} />
-<svelte:window onpageshow={() => workout.readClock()} />
-
-{#if isRunning}
-	<div class="rest" bind:this={runningRest}>
-		<!-- A timer isn't read out as it changes. -->
-		<p class="time" role="timer" aria-label="Rest">{workout.restTimeLeft}</p>
-		<Button variant="soft" aria-label="15 seconds less" onclick={() => workout.shortenRest()}>
-			−15 s
-		</Button>
-		<Button variant="soft" aria-label="15 seconds more" onclick={() => workout.lengthenRest()}>
-			+15 s
-		</Button>
+<div class="rest" bind:this={rest}>
+	{#if isResting}
 		<Button
-			variant="outlined"
-			aria-label="Skip rest"
-			data-focus={FOCUS.skipRest}
-			onclick={() => workout.endRest()}
+			variant="soft"
+			class="step"
+			aria-label="15 seconds less"
+			onclick={() => workout.shortenRest()}
 		>
-			Skip
-		</Button>
-	</div>
-{/if}
-<div class={['rest', { empty: !workout.isRestOver }]}>
-	<!-- Always here, because screen readers only announce changes to a region they know about. -->
-	<p class="time" role="status">{workout.isRestOver ? 'Rest over' : ''}</p>
-	{#if workout.isRestOver}
-		<Button variant="outlined" aria-label="Dismiss rest over" onclick={() => workout.endRest()}>
-			Dismiss
+			−15
 		</Button>
 	{/if}
+	<!--
+		A countdown isn't in the button's name or description, because some screen readers read out each
+		change to those while the button has the focus. The length of a rest not yet started stays still.
+	-->
+	<button
+		type="button"
+		class={['control', control.state]}
+		aria-label={NAMES[control.state]}
+		aria-describedby={control.state === 'idle' ? `${uid}-length` : undefined}
+		data-focus={FOCUS.restControl}
+		onclick={() => workout.pressRestControl()}
+	>
+		{#if control.time}
+			<span id="{uid}-length" class="type-table-number" aria-hidden={isResting}>
+				{control.time}
+			</span>
+		{:else}
+			<span class="type-table-number">Rest over</span>
+		{/if}
+		{#if HINTS[control.state]}
+			<span class="hint">{HINTS[control.state]}</span>
+		{/if}
+	</button>
+	{#if isResting}
+		<Button
+			variant="soft"
+			class="step"
+			aria-label="15 seconds more"
+			onclick={() => workout.lengthenRest()}
+		>
+			+15
+		</Button>
+	{/if}
+	{#if isResting}
+		<!-- For screen readers to find. A timer's changes aren't announced. -->
+		<p class="visually-hidden">Rest left: <span role="timer">{control.time}</span></p>
+	{/if}
+	<!-- Always here, because screen readers only announce changes to a region they know about. -->
+	<p class="visually-hidden" role="status">{control.state === 'over' ? 'Rest over' : ''}</p>
 </div>
 
 <style>
 	.rest {
 		display: flex;
-		flex-wrap: wrap;
+		flex: 1;
 		align-items: center;
 		gap: var(--space-2);
-	}
-
-	/* Takes no room, and stays where screen readers can find it. */
-	.empty {
-		position: absolute;
-	}
-
-	.time {
-		flex: 1;
 		min-width: 0;
+	}
+
+	.rest > :global(.step) {
+		flex: none;
+		padding: 0 var(--space-2);
+	}
+
+	.control {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		/* Keeps the words under the time from being drawn over its foot. */
+		gap: var(--space-1);
+		min-width: var(--tap);
+		min-height: var(--height-button);
+		padding: 0 var(--space-2);
+		border: 1.5px solid var(--color-field);
+		border-radius: var(--radius-round);
+		background: transparent;
+		color: var(--color-text);
+		line-height: 1.1;
+		text-align: center;
+	}
+
+	.resting,
+	.over {
+		border-color: transparent;
+		background: var(--color-tint);
+		color: var(--color-main);
+	}
+
+	.hint {
+		font-size: var(--text-tiny);
+		font-weight: 600;
+		line-height: 1.1;
+	}
+
+	p {
 		margin: 0;
-		font-size: var(--text-section);
-		font-variant-numeric: tabular-nums;
-		font-weight: 700;
+	}
+
+	/* In the side strip, from the top: more, the control, less. */
+	:global(:root:is([data-layout='column'], [data-layout='split'])) .rest {
+		flex: none;
+		flex-direction: column-reverse;
+		gap: var(--space-3);
+	}
+
+	:global(:root:is([data-layout='column'], [data-layout='split'])) .control {
+		flex: none;
+		width: 4.25rem;
+		height: 4.25rem;
+		padding: 0 var(--space-1);
+	}
+
+	@media (min-width: 768px) {
+		:global(:where(:root:not([data-layout='split']))) .control {
+			min-width: 8rem;
+		}
 	}
 </style>

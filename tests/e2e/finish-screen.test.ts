@@ -32,7 +32,7 @@ async function startOnePagePush() {
 	// After a Push workout it's no longer the next one.
 	await person.tapButton('Push');
 	await person.tapButton('Start Push');
-	await person.sees('Finish workout');
+	await person.sees('Add exercise');
 }
 
 async function switchToOnePage() {

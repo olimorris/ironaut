@@ -91,7 +91,7 @@
 
 <PageHeader title="Exercises">
 	{#snippet actions()}
-		<Button onclick={() => startAdding(query.trim())}>
+		<Button variant="outlined" onclick={() => startAdding(query.trim())}>
 			<Icon name="plus" size={20} /> Add exercise
 		</Button>
 	{/snippet}
@@ -109,24 +109,27 @@
 	{/if}
 {/snippet}
 
-<ExercisePicker exercises={data.exercises} bind:query end={editButton} onadd={startAdding} />
+<!-- Together, so that only a band of the page's colour parts the two lists. -->
+<div class="lists">
+	<ExercisePicker exercises={data.exercises} bind:query end={editButton} onadd={startAdding} />
 
-{#if hidden.length > 0}
-	<section>
-		<h2>Hidden</h2>
-		<Card as="ul" rows>
-			{#each hidden as exercise (exercise.id)}
-				<li>
-					<ListRow title={exercise.name} detail="Custom · left out of searches">
-						{#snippet end()}
-							{@render editButton(exercise)}
-						{/snippet}
-					</ListRow>
-				</li>
-			{/each}
+	{#if hidden.length > 0}
+		<Card as="section">
+			<h2 class="type-section-heading">Hidden</h2>
+			<ul>
+				{#each hidden as exercise (exercise.id)}
+					<li>
+						<ListRow title={exercise.name} detail="Custom · left out of searches">
+							{#snippet end()}
+								{@render editButton(exercise)}
+							{/snippet}
+						</ListRow>
+					</li>
+				{/each}
+			</ul>
 		</Card>
-	</section>
-{/if}
+	{/if}
+</div>
 
 <Panel bind:open={isAdding} title="Add exercise">
 	<form method="POST" action="?/add" {@attach send((name) => `Added ${name}.`)}>
@@ -165,7 +168,7 @@
 			bind:chosen={secondaryMuscles}
 			unavailable={mainMuscles}
 		/>
-		<p class="problem" role="alert">{formProblem}</p>
+		<p class="problem type-secondary" role="alert">{formProblem}</p>
 		<Button type="submit" size="large">Add exercise</Button>
 	</form>
 </Panel>
@@ -184,17 +187,20 @@
 				error={problems.name}
 				required
 			/>
-			<p class="problem" role="alert">{formProblem}</p>
+			<p class="problem type-secondary" role="alert">{formProblem}</p>
 			<Button type="submit" size="large">Rename</Button>
 		</form>
 		<form
+			class="hiding"
 			method="POST"
 			action="?/setHidden"
 			{@attach send((name) => (edited?.isHidden ? `${name} is back in the list.` : `Hid ${name}.`))}
 		>
 			<input type="hidden" name="id" value={edited.id} />
 			<input type="hidden" name="isHidden" value={String(!edited.isHidden)} />
-			<p>A hidden exercise is left out of searches. Setups and history keep it.</p>
+			<p class="type-secondary">
+				A hidden exercise is left out of searches. Setups and history keep it.
+			</p>
 			<Button type="submit" variant="outlined" size="large">
 				{edited.isHidden ? 'Show again' : 'Hide'}
 			</Button>
@@ -205,24 +211,40 @@
 <Notice change={done} ondismiss={() => (done = null)} />
 
 <style>
-	section,
-	form {
+	.lists {
 		display: flex;
 		flex-direction: column;
 		gap: var(--gap-cards);
 	}
 
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li:not(:last-child) {
+		border-bottom: 1px solid var(--color-line);
+	}
+
 	form {
+		display: flex;
+		flex-direction: column;
 		gap: var(--space-3-5);
+	}
+
+	.hiding {
+		padding-top: var(--space-3-5);
+		border-top: 1px solid var(--color-line);
 	}
 
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-second);
 	}
 
-	.problem {
+	/* Bold, as the fields' own errors are. The type role sets the weight, so this has to outrank it. */
+	p.problem {
 		color: var(--color-danger);
 		font-weight: 600;
 	}

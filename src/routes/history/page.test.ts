@@ -219,6 +219,20 @@ describe('the list', () => {
 		});
 	});
 
+	test.each([
+		['no programme', undefined],
+		['a null programme', null],
+		['a programme with no days', {}],
+		['a day that is null', { days: { gone: null } }]
+	])('loads, showing day keys, when the current setup has %s', async (_, programme) => {
+		const setup = { ...defaultSetup, programme } as unknown as Setup;
+		db.insert(setupRevisions).values({ userId: ann.id, revision: 1, setup }).run();
+		store(ann.id, workoutSet(1));
+
+		expect((await openList(ann)).workouts[0].dayName).toBe('gone');
+		expect((await openWorkout(ann)).dayName).toBe('gone');
+	});
+
 	test("never shows another person's workouts", async () => {
 		store(ann.id, workoutSet(1));
 

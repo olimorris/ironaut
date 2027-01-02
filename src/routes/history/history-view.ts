@@ -9,7 +9,9 @@ import {
 	type MergedSession,
 	type ReadFromServer
 } from '#lib/workout/merge-history.ts';
+import { localDate } from '#lib/workout/rotation.ts';
 import type { DeviceSession, WorkoutStorage } from '#lib/workout/storage.ts';
+import { formatDate, weekdayLetter } from './history-text.ts';
 
 export interface HistoryListData extends ReadFromServer {
 	accountId: number;
@@ -47,7 +49,8 @@ export interface ListedWorkout {
 	id: string;
 	date: string;
 	dayName: string;
-	exerciseNames: string[];
+	/** Each exercise once, in the order the opened workout lists them. */
+	exercises: { id: string; name: string; topSet: WorkoutSet | null }[];
 	filteredSets: { set: WorkoutSet; sendState: SendState }[];
 	sendState: SendState;
 }
@@ -82,7 +85,11 @@ export function listWorkouts(
 		id: workout.id,
 		date: workout.date,
 		dayName: dayNames.get(workout.id) ?? dayNameOnDevice(workout, storage),
-		exerciseNames: exerciseIdsByPlace(workout.sets, nameOf).map(nameOf),
+		exercises: exerciseIdsByPlace(workout.sets, nameOf).map((id) => ({
+			id,
+			name: nameOf(id),
+			topSet: topSet(workout.sets.filter(({ exercise }) => exercise === id))
+		})),
 		filteredSets: workout.sets
 			.filter(({ exercise }) => exercise === filterId)
 			.map((set) => ({ set, sendState: sendStateOf(set.id, workout) })),
@@ -104,6 +111,44 @@ export function listWorkouts(
 const exerciseIdsByPlace = (sets: readonly WorkoutSet[], nameOf: (id: string) => string) => [
 	...new Set(groupByExercise(sets, nameOf).map(({ sets }) => sets[0].exercise))
 ];
+
+/** The heaviest set that isn't a warm-up, and of two as heavy the one with more full reps. */
+function topSet(sets: readonly WorkoutSet[]): WorkoutSet | null {
+	const [top] = sets
+		.filter(({ isWarmup }) => !isWarmup)
+		.sort((a, b) => b.weightKg - a.weightKg || b.fullReps - a.fullReps);
+	return top ?? null;
+}
+
+export interface StripDay {
+	date: string;
+	letter: string;
+	dayOfMonth: number;
+	/** The name shown under the day, which is the later one's. Null if there was no workout. */
+	shownName: string | null;
+	/** The full date and every workout's name, for a screen reader. */
+	spoken: string;
+}
+
+/**
+ * The seven days that end today, oldest first. `today` is the date where the person is, and
+ * `workouts` are newest first, as `listWorkouts` gives them.
+ */
+export function lastSevenDays(workouts: readonly ListedWorkout[], today: Date): StripDay[] {
+	return [6, 5, 4, 3, 2, 1, 0].map((daysAgo) => {
+		// At noon, so that a day when the clocks change is still one day.
+		const time = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo, 12);
+		const date = localDate(time);
+		const names = workouts.filter((workout) => workout.date === date).map(({ dayName }) => dayName);
+		return {
+			date,
+			letter: weekdayLetter(date),
+			dayOfMonth: time.getDate(),
+			shownName: names[0] ?? null,
+			spoken: [formatDate(date), names.toReversed().join(', ')].filter(Boolean).join(': ')
+		};
+	});
+}
 
 /** One workout, with what's on the device added. */
 export function openHistoryWorkout(

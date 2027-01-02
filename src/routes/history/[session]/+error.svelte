@@ -9,7 +9,7 @@
 {#snippet errorPage()}
 	<PageHeader title={String(page.status)} />
 	<p>{page.error?.message}</p>
-	<div><Button size="large" href="/">Go to Today</Button></div>
+	<div><Button variant="soft" size="large" href="/">Go to Today</Button></div>
 {/snippet}
 
 <svelte:head>
@@ -17,7 +17,11 @@
 </svelte:head>
 
 {#if page.status === 404}
-	<SavedHistoryWorkout sessionId={page.params.session ?? ''} otherwise={errorPage} />
+	<SavedHistoryWorkout
+		sessionId={page.params.session ?? ''}
+		filterId={page.url.searchParams.get('exercise')}
+		otherwise={errorPage}
+	/>
 {:else}
 	{@render errorPage()}
 {/if}

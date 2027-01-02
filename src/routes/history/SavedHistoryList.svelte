@@ -30,16 +30,7 @@
 </script>
 
 {#if data}
-	<HistoryList {data} />
-	<p>Older workouts need a connection.</p>
+	<HistoryList {data} isOffline />
 {:else}
 	{@render otherwise()}
 {/if}
-
-<style>
-	p {
-		margin: 0;
-		color: var(--color-quiet);
-		font-size: var(--text-second);
-	}
-</style>

@@ -2,7 +2,12 @@ import { describe, expect, test } from 'vitest';
 import type { WorkoutSession, WorkoutSet } from '#lib/history/index.ts';
 import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import type { DeviceSession, DeviceSet } from '#lib/workout/storage.ts';
-import { listWorkouts, openHistoryWorkout, type HistoryListData } from './history-view.ts';
+import {
+	lastSevenDays,
+	listWorkouts,
+	openHistoryWorkout,
+	type HistoryListData
+} from './history-view.ts';
 
 const session: WorkoutSession = {
 	id: 'session',
@@ -116,7 +121,9 @@ describe("the exercises on a workout's card", () => {
 			completedAt: `2026-12-30T10:0${minute}:00.000Z`
 		});
 	const listed = (data: HistoryListData, device: DeviceSession[] = []) =>
-		listWorkouts({ ...data, filterId: null }, device, null).workouts[0].exerciseNames;
+		listWorkouts({ ...data, filterId: null }, device, null).workouts[0].exercises.map(
+			({ name }) => name
+		);
 	const named = (data: HistoryListData): HistoryListData => ({
 		...data,
 		exercises: ['bench', 'dip', 'fly'].map((id) => ({ id, name: id }) as PickableExercise)
@@ -161,4 +168,102 @@ test('a workout keeps the names the server gave, and marks a refused set', () =>
 
 	expect(exercises).toMatchObject([{ name: 'Bench Press', sets: [{ id: 'a' }, { id: 'b' }] }]);
 	expect([sendStateOfSet('a'), sendStateOfSet('b')]).toEqual([null, 'refused']);
+});
+
+describe('the last 7 days', () => {
+	/** The evening of 2 January, wherever the tests run. */
+	const today = new Date(2027, 0, 2, 23, 30);
+
+	const onDate = (id: string, date: string, dayName: string) => ({
+		...session,
+		id,
+		date,
+		dayName,
+		sets: [workoutSet(id, { sessionId: id })]
+	});
+	const strip = (data: HistoryListData, device: DeviceSession[] = []) =>
+		lastSevenDays(listWorkouts({ ...data, filterId: null }, device, null).workouts, today);
+	const trained = (data: HistoryListData, device?: DeviceSession[]) =>
+		strip(data, device).flatMap(({ date, shownName }) => (shownName ? [[date, shownName]] : []));
+
+	test('are oldest first and end today', () => {
+		const days = strip(fromServer());
+
+		expect(days.map(({ dayOfMonth }) => dayOfMonth)).toEqual([27, 28, 29, 30, 31, 1, 2]);
+		expect(days.map(({ letter }) => letter).join('')).toBe('SMTWTFS');
+		expect(days.at(-1)!.spoken).toBe('Saturday 2 January 2027');
+	});
+
+	test('have a workout today, and leave out one from seven days ago', () => {
+		const data = {
+			...fromServer(),
+			workouts: [
+				onDate('today', '2027-01-02', 'Legs'),
+				onDate('oldest shown', '2026-12-27', 'Pull'),
+				onDate('too old', '2026-12-26', 'Push')
+			]
+		};
+
+		expect(trained(data)).toEqual([
+			['2026-12-27', 'Pull'],
+			['2027-01-02', 'Legs']
+		]);
+	});
+
+	test('have a workout that is only on the device', () => {
+		const device = onDevice({ set: workoutSet('a'), isConfirmed: false });
+
+		expect(trained(fromServer(), device)).toEqual([['2026-12-30', 'push']]);
+	});
+
+	test('leave out a workout whose sets have all been removed', () => {
+		const removed = { set: workoutSet('a'), removal: edit, isConfirmed: false };
+		const device = [{ session, isConfirmed: true, sets: [], undoneSets: [removed] }];
+
+		expect(trained(fromServer(workoutSet('a')), device)).toEqual([]);
+	});
+
+	test("show the later of two workouts on a day, and say both workouts' names", () => {
+		const data = {
+			...fromServer(),
+			workouts: [
+				{ ...onDate('morning', '2027-01-02', 'Push'), startedAt: '2027-01-02T08:00:00.000Z' },
+				{ ...onDate('evening', '2027-01-02', 'Legs'), startedAt: '2027-01-02T18:00:00.000Z' }
+			]
+		};
+
+		expect(strip(data).at(-1)).toMatchObject({
+			shownName: 'Legs',
+			spoken: 'Saturday 2 January 2027: Push, Legs'
+		});
+	});
+});
+
+describe("an exercise's top set", () => {
+	const topOf = (...sets: WorkoutSet[]) =>
+		listWorkouts({ ...fromServer(...sets), filterId: null }, [], null).workouts[0].exercises[0]
+			.topSet?.id;
+
+	test('is the heaviest that is not a warm-up', () => {
+		const top = topOf(
+			workoutSet('warm-up', { weightKg: 100, isWarmup: true }),
+			workoutSet('lighter', { weightKg: 60, fullReps: 12 }),
+			workoutSet('heaviest', { weightKg: 80, fullReps: 3 })
+		);
+
+		expect(top).toBe('heaviest');
+	});
+
+	test('has more full reps than another that is as heavy', () => {
+		const top = topOf(
+			workoutSet('fewer', { fullReps: 5, partialReps: 4 }),
+			workoutSet('more', { fullReps: 6 })
+		);
+
+		expect(top).toBe('more');
+	});
+
+	test('is missing when there are only warm-ups', () => {
+		expect(topOf(workoutSet('warm-up', { isWarmup: true }))).toBeUndefined();
+	});
 });

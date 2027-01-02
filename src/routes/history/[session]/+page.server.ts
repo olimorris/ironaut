@@ -2,28 +2,23 @@ import { randomUUID } from 'node:crypto';
 import { error, fail } from '@sveltejs/kit';
 import { readWorkoutSet } from '#lib/history/index.ts';
 import { getDb } from '#lib/server/db/index.ts';
-import {
-	editSet,
-	readHistory,
-	readSetVersions,
-	type StoredSet
-} from '#lib/server/history/index.ts';
+import { editSet, readSetVersions, type StoredSet } from '#lib/server/history/index.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
 import { WEIGHT_UNITS } from '#lib/weight.ts';
 import { groupByExercise } from '../history-view.ts';
+import { listData, readAllHistory } from '../list.server.ts';
 import { dayNameReader, exerciseNameReader } from '../names.server.ts';
 import { readTypedSet } from '../typed-set.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
 
-export const load: PageServerLoad = ({ locals, params }) => {
+export const load: PageServerLoad = ({ locals, params, url }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
 	const readAt = new Date().toISOString();
-	const workout = readHistory(db, userId, { from: '0000-01-01', to: '9999-12-31' }).find(
-		({ id }) => id === params.session
-	);
+	const history = readAllHistory(db, userId);
+	const workout = history.find(({ id }) => id === params.session);
 	if (!workout) error(404, 'No such workout');
 
 	const { sets, ...session } = workout;
@@ -33,7 +28,8 @@ export const load: PageServerLoad = ({ locals, params }) => {
 		weightUnit: weightUnit(db, userId),
 		session,
 		dayName: dayNameReader(db, userId)(workout),
-		exercises: groupByExercise(sets, exerciseNameReader(db, userId))
+		exercises: groupByExercise(sets, exerciseNameReader(db, userId)),
+		list: listData(db, userId, history, readAt, url.searchParams.get('exercise'))
 	};
 };
 

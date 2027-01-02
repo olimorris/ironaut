@@ -8,6 +8,7 @@
 	import type { WeightUnit } from '#lib/weight.ts';
 	import { onWorkoutStorageChange, type WorkoutStorage } from '#lib/workout/storage.ts';
 	import { describeLift, formatDate } from './history-text.ts';
+	import Lift from './Lift.svelte';
 
 	interface Props {
 		storage: WorkoutStorage;
@@ -41,11 +42,10 @@
 	<section>
 		<h2>Refused by the server</h2>
 		{#each refused as unsent (unsent.id)}
-			{const setName = $derived(
-				`${nameOf(unsent.set.exercise)}, ${describeLift(unsent.set, weightUnit)}`
-			)}
+			{const name = $derived(nameOf(unsent.set.exercise))}
+			{const setName = $derived(`${name}, ${describeLift(unsent.set, weightUnit)}`)}
 			<Card>
-				<p><strong>{setName}</strong></p>
+				<p><strong>{name}, <Lift set={unsent.set} unit={weightUnit} /></strong></p>
 				<p class="quiet">{formatDate(unsent.session.date)}</p>
 				<p>{describeChange(unsent)}: {unsent.refusal}</p>
 				<div class="buttons">

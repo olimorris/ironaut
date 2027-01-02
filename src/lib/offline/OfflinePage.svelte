@@ -32,6 +32,11 @@
 	/** The workout's ID on the page for one past workout. */
 	let pastWorkoutId = $derived(path.match(/^\/history\/([^/]+)$/)?.[1]);
 
+	/** History has nothing coral of its own, because the navigation has the coral Start. */
+	let mainButton = $derived<'filled' | 'soft'>(
+		path === '/history' || pastWorkoutId ? 'soft' : 'filled'
+	);
+
 	/** Goes up to look for a workout again. */
 	let timesLookedAgain = $state(0);
 
@@ -82,7 +87,7 @@
 		{/if}
 	</p>
 	<div class="buttons">
-		<Button size="large" onclick={() => openAgain(page.url)}>Try again</Button>
+		<Button variant={mainButton} size="large" onclick={() => openAgain(page.url)}>Try again</Button>
 		<Button variant="soft" size="large" href="/">Go to Today</Button>
 	</div>
 {/snippet}
@@ -104,7 +109,11 @@
 	</HistoryScreen>
 {:else if pastWorkoutId}
 	<HistoryScreen>
-		<SavedHistoryWorkout sessionId={pastWorkoutId} otherwise={needsConnection} />
+		<SavedHistoryWorkout
+			sessionId={pastWorkoutId}
+			filterId={page.url.searchParams.get('exercise')}
+			otherwise={needsConnection}
+		/>
 	</HistoryScreen>
 {:else if workoutToOpen !== null && typeof workoutToOpen === 'object'}
 	{#key workoutToOpen.workout.session.id}

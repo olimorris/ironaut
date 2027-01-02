@@ -159,7 +159,9 @@ The screen that shows one set at a time makes no offer.
 
 ## Correct history
 
-**History** lists your workouts, newest first. **Filter by exercise** shows one exercise's sets from each.
+**History** lists your workouts, newest first. Each shows its exercises' heaviest sets, not counting warm-ups. Above the list, **Last 7 days** circles the days you worked out. **Filter by exercise** shows one exercise's sets from each.
+
+On a wide screen, the workout you open shows beside the list.
 
 1. Open a workout
 2. Press **Edit** beside the set

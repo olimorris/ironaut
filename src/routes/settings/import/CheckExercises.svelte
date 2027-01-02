@@ -76,7 +76,7 @@
 </script>
 
 {#snippet rows(list: Name[])}
-	<Card as="ul" rows>
+	<ul>
 		{#each list as { name, sets } (name)}
 			{const isDecided = $derived(choices.has(name))}
 			<li>
@@ -96,33 +96,39 @@
 				</ListRow>
 			</li>
 		{/each}
-	</Card>
+	</ul>
 {/snippet}
 
-<p>Check which Ironaut exercise each name in your file goes to.</p>
+<Card><p>Check which Ironaut exercise each name in your file goes to.</p></Card>
 
 {#if unmatched.length > 0}
-	<section>
-		<h2>No match in Ironaut</h2>
-		<p>For each, pick an exercise, add it as a new one or leave it out.</p>
-		{@render rows(unmatched)}
-	</section>
+	<Card>
+		<section>
+			<h2>No match in Ironaut</h2>
+			<p>For each, pick an exercise, add it as a new one or leave it out.</p>
+			{@render rows(unmatched)}
+		</section>
+	</Card>
 {/if}
 
 {#if matched.length > 0}
-	<section>
-		<h2>Matched</h2>
-		{@render rows(matched)}
-	</section>
+	<Card>
+		<section>
+			<h2>Matched</h2>
+			{@render rows(matched)}
+		</section>
+	</Card>
 {/if}
 
-<div class="actions">
-	<p role="status">{undecided > 0 ? undecidedText : ''}</p>
-	<Button size="large" disabled={undecided > 0 || isSending} onclick={oncontinue}>
-		{isSending ? 'Checking…' : 'Continue'}
-	</Button>
-	<Button variant="outlined" size="large" disabled={isSending} onclick={onback}>Back</Button>
-</div>
+<Card>
+	<div class="actions">
+		<p role="status">{undecided > 0 ? undecidedText : ''}</p>
+		<Button size="large" disabled={undecided > 0 || isSending} onclick={oncontinue}>
+			{isSending ? 'Checking…' : 'Continue'}
+		</Button>
+		<Button variant="outlined" size="large" disabled={isSending} onclick={onback}>Back</Button>
+	</div>
+</Card>
 
 <Panel bind:open={isChoosing} title={chosenName}>
 	{#if isMakingNew}
@@ -162,5 +168,15 @@
 
 	p:empty {
 		display: none;
+	}
+
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li:not(:last-child) {
+		border-bottom: 1px solid var(--color-line);
 	}
 </style>

@@ -48,8 +48,8 @@
 	pre {
 		margin: 0;
 		padding: var(--space-3) var(--space-3-5);
-		border: 1.5px solid var(--color-field);
 		border-radius: var(--radius-input);
+		background: var(--color-track);
 		font:
 			var(--text-second) / 1.5 ui-monospace,
 			Menlo,

@@ -58,47 +58,51 @@
 </Card>
 
 {#if preview.newExercises.length > 0}
-	<section>
-		<h2>New exercises</h2>
-		<ul>
-			{#each preview.newExercises as name, i (i)}
-				<li>{name}</li>
-			{/each}
-		</ul>
-	</section>
+	<Card>
+		<section>
+			<h2>New exercises</h2>
+			<ul>
+				{#each preview.newExercises as name, i (i)}
+					<li>{name}</li>
+				{/each}
+			</ul>
+		</section>
+	</Card>
 {/if}
 
-<section>
-	<h2>Left out</h2>
-	<ul>
-		{#each counts.leftOutExercises as { name, sets } (name)}
-			<li>{name}: {count(sets, 'set')}, because you chose to leave it out</li>
-		{/each}
-		{#if emptiedWorkouts > 0}
-			<li>{count(emptiedWorkouts, 'workout')} with nothing but left-out exercises</li>
-		{/if}
-		<li>How long each workout took, which isn't imported</li>
-	</ul>
-	{#if leftOut.length > 0}
-		<h3>Across the whole file</h3>
+<Card>
+	<section>
+		<h2>Left out</h2>
 		<ul>
-			{#each leftOut as line (line)}
-				<li>{line}</li>
+			{#each counts.leftOutExercises as { name, sets } (name)}
+				<li>{name}: {count(sets, 'set')}, because you chose to leave it out</li>
 			{/each}
-		</ul>
-	{/if}
-	{#if unreadable.length > 0}
-		<h3>{count(unreadable.length, 'row')} that couldn't be read</h3>
-		<ul>
-			{#each unreadable.slice(0, ROWS_SHOWN) as { row, message } (row)}
-				<li>Row {row}: {message}</li>
-			{/each}
-			{#if unreadable.length > ROWS_SHOWN}
-				<li>And {count(unreadable.length - ROWS_SHOWN, 'more row')}</li>
+			{#if emptiedWorkouts > 0}
+				<li>{count(emptiedWorkouts, 'workout')} with nothing but left-out exercises</li>
 			{/if}
+			<li>How long each workout took, which isn't imported</li>
 		</ul>
-	{/if}
-</section>
+		{#if leftOut.length > 0}
+			<h3>Across the whole file</h3>
+			<ul>
+				{#each leftOut as line (line)}
+					<li>{line}</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if unreadable.length > 0}
+			<h3>{count(unreadable.length, 'row')} that couldn't be read</h3>
+			<ul>
+				{#each unreadable.slice(0, ROWS_SHOWN) as { row, message } (row)}
+					<li>Row {row}: {message}</li>
+				{/each}
+				{#if unreadable.length > ROWS_SHOWN}
+					<li>And {count(unreadable.length - ROWS_SHOWN, 'more row')}</li>
+				{/if}
+			</ul>
+		{/if}
+	</section>
+</Card>
 
 <div class="actions">
 	{#if counts.newWorkouts > 0}

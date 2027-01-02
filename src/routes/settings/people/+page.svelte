@@ -96,8 +96,8 @@
 	{/snippet}
 </PageHeader>
 
-{#if made}
-	<Card as="section" class="new-link">
+<Card as="section" class="invite">
+	{#if made}
 		<h2 tabindex="-1" bind:this={madeHeading}>Your new invite link</h2>
 		<p>
 			Copy it now, because it's only shown once. It works once, and expires {timeOf(
@@ -106,82 +106,96 @@
 			)}.
 		</p>
 		<InviteLink link={made.link} />
-	</Card>
-{:else}
-	<p>
-		Each person has their own setup and history that nobody else can see. An invite link works once
-		and lasts {data.inviteDays} days.
-	</p>
-{/if}
+	{:else}
+		<p>
+			Each person has their own setup and history that nobody else can see. An invite link works
+			once and lasts {data.inviteDays} days.
+		</p>
+	{/if}
 
-<form method="POST" action="?/invite" {@attach makeLink}>
-	<Button type="submit" variant={made ? 'soft' : 'filled'} size="large">
-		{made ? 'Make another link' : 'Make an invite link'}
-	</Button>
-</form>
+	<form method="POST" action="?/invite" {@attach makeLink}>
+		<Button type="submit" variant={made ? 'soft' : 'filled'} size="large">
+			{made ? 'Make another link' : 'Make an invite link'}
+		</Button>
+	</form>
+</Card>
 
-<section>
-	<h2 id="{uid}-people">Accounts</h2>
-	<Card as="ul" rows aria-labelledby="{uid}-people">
-		{#each data.people as person (person.id)}
-			<li>
-				<ListRow title={person.username} detail={personDetail(person)}>
-					{#snippet end()}
-						{#if person.id !== data.adminId}
-							<Button
-								variant="outlined"
-								href={`/settings/people/${person.id}/remove` as '/settings/people/[id]/remove'}
-								aria-label="Remove {person.username}"
-							>
-								Remove
-							</Button>
-						{/if}
-					{/snippet}
-				</ListRow>
-			</li>
-		{/each}
-	</Card>
-</section>
-
-<section>
-	<h2 id="{uid}-unused" tabindex="-1" bind:this={invitesHeading}>Unused invite links</h2>
-	{#if data.invites.length > 0}
-		<Card as="ul" rows aria-labelledby="{uid}-unused">
-			{#each data.invites as invite (invite.id)}
+<Card>
+	<section>
+		<h2 id="{uid}-people">Accounts</h2>
+		<ul aria-labelledby="{uid}-people">
+			{#each data.people as person (person.id)}
 				<li>
-					<ListRow
-						title="Made {timeOf(invite.createdAt, data.now)}"
-						detail="Expires {timeOf(invite.expiresAt, data.now)}"
-					>
+					<ListRow title={person.username} detail={personDetail(person)}>
 						{#snippet end()}
-							<form method="POST" action="?/cancel" {@attach cancelLink()}>
-								<input type="hidden" name="id" value={invite.id} />
+							{#if person.id !== data.adminId}
 								<Button
-									type="submit"
 									variant="outlined"
-									aria-label="Cancel the link made {timeOf(invite.createdAt, data.now)}"
+									href={`/settings/people/${person.id}/remove` as '/settings/people/[id]/remove'}
+									aria-label="Remove {person.username}"
 								>
-									Cancel
+									Remove
 								</Button>
-							</form>
+							{/if}
 						{/snippet}
 					</ListRow>
 				</li>
 			{/each}
-		</Card>
-	{:else}
-		<p>There are no unused links.</p>
-	{/if}
-</section>
+		</ul>
+	</section>
+</Card>
+
+<Card>
+	<section>
+		<h2 id="{uid}-unused" tabindex="-1" bind:this={invitesHeading}>Unused invite links</h2>
+		{#if data.invites.length > 0}
+			<ul aria-labelledby="{uid}-unused">
+				{#each data.invites as invite (invite.id)}
+					<li>
+						<ListRow
+							title="Made {timeOf(invite.createdAt, data.now)}"
+							detail="Expires {timeOf(invite.expiresAt, data.now)}"
+						>
+							{#snippet end()}
+								<form method="POST" action="?/cancel" {@attach cancelLink()}>
+									<input type="hidden" name="id" value={invite.id} />
+									<Button
+										type="submit"
+										variant="outlined"
+										aria-label="Cancel the link made {timeOf(invite.createdAt, data.now)}"
+									>
+										Cancel
+									</Button>
+								</form>
+							{/snippet}
+						</ListRow>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p>There are no unused links.</p>
+		{/if}
+	</section>
+</Card>
 
 <Message {message} ondismiss={() => (message = null)} />
 
 <style>
 	section,
-	:global(.new-link) {
+	:global(.invite) {
 		display: flex;
 		flex-direction: column;
 		gap: var(--gap-cards);
+	}
+
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li:not(:last-child) {
+		border-bottom: 1px solid var(--color-line);
 	}
 
 	form {

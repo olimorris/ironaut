@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Card from '#lib/ui/Card.svelte';
 	import Screen from '../Screen.svelte';
 	import ProofForm from '../ProofForm.svelte';
 	import RecoveryCodes from '../RecoveryCodes.svelte';
@@ -15,10 +16,12 @@
 	back={{ href: '/settings/two-factor', label: 'Back to two-factor sign-in' }}
 >
 	{#if form?.recoveryCodes}
-		<p>Your old recovery codes no longer work.</p>
+		<Card><p>Your old recovery codes no longer work.</p></Card>
 		<RecoveryCodes codes={form.recoveryCodes} />
 	{:else}
-		<p>This makes a new set. None of your old recovery codes will work after it.</p>
-		<ProofForm submit="Make new codes" problems={form?.problems} />
+		<Card><p>This makes a new set. None of your old recovery codes will work after it.</p></Card>
+		<Card>
+			<ProofForm submit="Make new codes" problems={form?.problems} />
+		</Card>
 	{/if}
 </Screen>

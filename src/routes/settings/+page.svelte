@@ -51,23 +51,27 @@
 	{/snippet}
 </PageHeader>
 
-<section>
-	<h2>Weight unit</h2>
-	<form method="POST" action="?/weightUnit" bind:this={weightUnitForm} {@attach saveWeightUnit}>
-		<Switch
-			label="Weight unit"
-			name="weightUnit"
-			options={[kg, lb]}
-			bind:value={weightUnit}
-			onchange={() => weightUnitForm.requestSubmit()}
-		/>
-	</form>
-</section>
+<Card>
+	<section>
+		<h2>Weight unit</h2>
+		<form method="POST" action="?/weightUnit" bind:this={weightUnitForm} {@attach saveWeightUnit}>
+			<Switch
+				label="Weight unit"
+				name="weightUnit"
+				options={[kg, lb]}
+				bind:value={weightUnit}
+				onchange={() => weightUnitForm.requestSubmit()}
+			/>
+		</form>
+	</section>
+</Card>
 
-<section>
-	<h2>Appearance</h2>
-	<AppearanceSwitch />
-</section>
+<Card>
+	<section>
+		<h2>Appearance</h2>
+		<AppearanceSwitch />
+	</section>
+</Card>
 
 <Card rows>
 	<ListRow title="Equipment" href="/settings/equipment" />

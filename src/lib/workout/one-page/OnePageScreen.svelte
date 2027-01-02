@@ -123,11 +123,21 @@
 
 	/* A line down the side holds a superset's exercises together. */
 	.superset {
+		position: relative;
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-		padding-left: var(--space-2);
-		border-left: 3px solid var(--color-main);
+		gap: var(--gap-cards);
+	}
+
+	/* On a phone it's over the cards' own padding, at the edge they reach. */
+	.superset::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: calc(-1 * var(--section-bleed));
+		width: 3px;
+		background: var(--color-main);
 	}
 
 	.superset p {
@@ -142,7 +152,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
-		padding: var(--space-2) 0;
+		/* As wide as the sections that scroll under it. */
+		margin: 0 calc(-1 * var(--section-bleed));
+		padding: var(--space-2) var(--section-bleed);
 		background: var(--color-bg);
 	}
 
@@ -170,5 +182,11 @@
 		scroll-margin-bottom: calc(
 			var(--foot-height) + var(--space-7) + var(--room-message) + var(--space-2)
 		);
+	}
+
+	@media (min-width: 768px) {
+		:global(:where(:root:not([data-layout='split']))) .superset {
+			padding-left: var(--space-3);
+		}
 	}
 </style>

@@ -182,12 +182,15 @@
 
 	.panel {
 		--panel-top: 18px;
+		/* Sections in a panel reach its edges, on a desktop too. */
+		--section-bleed: var(--space-5);
+		--radius-section: 0px;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3-5);
 		max-height: calc(100% - var(--safe-top) - var(--space-5));
 		margin: 0 var(--room-right) 0 var(--room-left);
-		padding: var(--panel-top) var(--page-side)
+		padding: var(--panel-top) var(--section-bleed)
 			max(var(--space-5), calc(var(--safe-bottom) + var(--space-2)));
 		border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 		background: var(--color-card);

@@ -21,6 +21,15 @@ test('the shared components have no colours of their own', () => {
 	expect(own).toEqual([]);
 });
 
+test('no shared component draws a shadow or gradient', () => {
+	// An inset line marks an invalid field, and a ring goes round the navigation's dot.
+	const drawing = components.filter((file) =>
+		/box-shadow: (?!inset |0 0 0 )|(text|drop)-shadow|gradient\(/.test(read(file))
+	);
+
+	expect(drawing).toEqual([]);
+});
+
 test('every token a component uses is defined', () => {
 	const missing = components.flatMap((file) => {
 		const styles = read(file);

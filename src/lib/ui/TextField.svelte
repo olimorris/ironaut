@@ -4,7 +4,7 @@
 
 	type Props = Omit<HTMLInputAttributes, 'value'> & {
 		/**
-		 * `search` is the round box. `row` has its label on the left, for a list of values. `form` has its label above.
+		 * `search` is the box with a magnifying glass. `row` has its label on the left, for a list of values. `form` has its label above.
 		 */
 		variant: 'search' | 'row' | 'form';
 		/** Shown in a row or form. A search box only reads it to screen readers. */
@@ -65,7 +65,7 @@
 	input {
 		min-width: 0;
 		border: 1.5px solid var(--color-field);
-		background: var(--color-card);
+		background: var(--color-track);
 		color: var(--color-text);
 		font-size: var(--text-section);
 	}
@@ -88,8 +88,8 @@
 		min-height: var(--height-button);
 		padding: 0 var(--space-3-5);
 		border: 1.5px solid var(--color-field);
-		border-radius: var(--radius-button);
-		background: var(--color-card);
+		border-radius: var(--radius-input);
+		background: var(--color-track);
 		color: var(--color-quiet);
 	}
 

@@ -116,7 +116,7 @@
 		}
 
 		:global(:where(:root:not([data-layout='split']))) main {
-			padding: var(--space-5) 2rem calc(2rem + var(--safe-bottom));
+			padding: var(--space-5) var(--page-side) calc(2rem + var(--safe-bottom));
 		}
 	}
 </style>

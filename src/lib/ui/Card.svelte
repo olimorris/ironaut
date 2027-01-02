@@ -1,4 +1,7 @@
-<!-- A raised box for things that belong together. -->
+<!--
+	A section of a page, for things that belong together. On a phone it runs from edge to edge, and on a
+	desktop it's a flat panel inside the page's margins.
+-->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { SvelteHTMLElements } from 'svelte/elements';
@@ -20,16 +23,20 @@
 
 <style>
 	.card {
-		margin: 0;
-		padding: var(--space-3-5) var(--space-4);
-		border-radius: var(--radius-card);
+		margin: 0 calc(-1 * var(--section-bleed));
+		padding: var(--space-3-5) var(--space-5);
+		border-radius: var(--radius-section);
 		background: var(--color-card);
-		box-shadow: var(--color-shadow);
 		list-style: none;
 	}
 
 	.rows {
-		padding: var(--space-1) var(--space-4);
+		padding: var(--space-1) var(--space-5);
+	}
+
+	/* Cards next to each other are closer than the other parts of a page. */
+	:global(:is(main, .pane, .screen) > .card + .card) {
+		margin-top: calc(var(--gap-cards) - var(--gap-sections));
 	}
 
 	/* Each `li` holds one row, which would otherwise be the last in it and lose its line. */

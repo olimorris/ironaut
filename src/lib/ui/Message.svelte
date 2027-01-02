@@ -86,7 +86,6 @@
 		padding: var(--space-1) var(--space-1-5) var(--space-1) 18px;
 		border-radius: var(--radius-message);
 		background: var(--color-toast);
-		box-shadow: var(--shadow-toast);
 		color: var(--color-ontoast);
 		font-weight: 500;
 	}

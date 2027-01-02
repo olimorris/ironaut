@@ -12,7 +12,7 @@
 				 * with its bin. When a button isn't available, say why near it.
 				 */
 				variant?: 'filled' | 'soft' | 'outlined' | 'delete';
-				/** `large` is as tall as an input, for the button that finishes a screen. */
+				/** `large` is as tall as a form's input, for the button that finishes a screen. */
 				size?: 'regular' | 'large';
 				label?: never;
 		  }
@@ -78,7 +78,7 @@
 		min-height: var(--tap);
 		padding: var(--space-1) var(--space-4);
 		border: 1.5px solid transparent;
-		border-radius: var(--radius-button-short);
+		border-radius: var(--radius-button);
 		font-size: var(--text-body);
 		font-weight: 700;
 		text-align: center;
@@ -88,7 +88,6 @@
 
 	.large {
 		min-height: var(--height-button);
-		border-radius: var(--radius-button);
 		font-size: var(--text-button);
 	}
 

@@ -1,11 +1,14 @@
 // What the Workouts page shows: every workout in the setup, and a preview of each.
 
+import { DEFAULT_BAR_KG, platesPerSide, weightsOf, type Equipment } from '#lib/equipment/index.ts';
+import type { EquipmentType } from '#lib/exercises/index.ts';
 import type { WorkoutSet } from '#lib/history/index.ts';
 import { findSupersetPlaces } from '#lib/setup/edit/index.ts';
 import type { ExerciseInDay, Setup } from '#lib/setup/index.ts';
 import { fieldNumber, type WeightUnit } from '#lib/weight.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
 import { formatCountdown } from './components/countdown.ts';
+import type { Load } from './components/types.ts';
 import { findLastSets } from './last-results.ts';
 import { listOffers, type OfferSummary } from './offer.ts';
 import { localDate } from './rotation.ts';
@@ -40,6 +43,8 @@ export interface ExercisePreview {
 	mainMuscles: readonly string[];
 	/** In the person's unit. Null if a starting weight is needed. */
 	target: { weight: number; reps: number } | null;
+	/** What to draw for the target's weight. Null when there's no load to draw or describe. */
+	load: Load | null;
 	/** What was done last time on the same equipment. Null if it hasn't been done on it. */
 	lastResult: LastResult | null;
 	note?: string;
@@ -157,6 +162,12 @@ export function previewWorkout(
 				weight: fieldNumber(target.weightKg, data.weightUnit),
 				reps: target.aimReps
 			},
+			load: toTargetLoad(
+				data.equipment.find(({ id }) => id === equipment.id),
+				findExercise(exercise.exercise)?.equipment,
+				target?.weightKg ?? null,
+				data.platesKg
+			),
 			lastResult: toLastResult(
 				findLastSets(history, exercise.exercise, equipment.id).working,
 				data.weightUnit
@@ -166,6 +177,29 @@ export function previewWorkout(
 			superset: findSupersetPlace(exercises, index, nameInWorkout)
 		};
 	});
+}
+
+/**
+ * A bodyweight exercise has its load without a target. Any other exercise needs one, and a piece of
+ * equipment to load it on.
+ */
+function toTargetLoad(
+	piece: Equipment | undefined,
+	exerciseType: EquipmentType | undefined,
+	weightKg: number | null,
+	platesKg: readonly number[]
+): Load | null {
+	// Nobody needs equipment of their own for bodyweight, so the exercise says what it is.
+	const type = piece?.type ?? exerciseType;
+	if (type === 'bodyweight') return { equipment: type, weightKg: weightKg ?? 0 };
+	if (!piece || weightKg === null) return null;
+
+	if (piece.type !== 'barbell') {
+		return { equipment: piece.type, weightKg, weightsKg: weightsOf(piece) };
+	}
+	const barKg = piece.barKg ?? DEFAULT_BAR_KG;
+	const plates = platesPerSide({ weightKg, barKg, platesKg });
+	return { equipment: piece.type, weightKg, platesPerSide: plates };
 }
 
 function toLastResult(sets: readonly WorkoutSet[], unit: WeightUnit): LastResult | null {

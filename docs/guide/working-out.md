@@ -8,15 +8,17 @@ The navigation has **Today**, **History**, **Start**, **Exercises** and **Setup*
 
 ## Today
 
-**Today** opens on your **Next workout**, with when you last did it. Below are **Today's targets**: each exercise with its [target](#reading-targets) and what you did last time on the same equipment, such as `60 × 8, 7, 7`. That's your heaviest weight that day, with the reps of every working set at it. The weights are in your unit. An exercise with no history says **Needs a starting weight**.
+**Today** opens on your **Next workout**, with when you last did it. Beside its name is a picture of the load for its first exercise at its target weight, with words such as **Barbell Bench Press first, 20 + 10 each side**. A barbell shows the plates to put on each side of [your bar](equipment.md#bar-weight-and-plates), a dumbbell its weight, and a machine or cable where the pin goes. Bodyweight has words and no picture. With no target weight yet, or no equipment for the exercise, there's neither. If your plates or stack can't make the weight, Today says so instead.
 
-To train a different day, press its name above the **Start** button. This only changes what Today shows, and the label reads **Out of order, which is fine**. Then press the start button, such as **Start Legs**. The next workout follows on from the day you did. The **Start** in the navigation always starts the workout Today suggests.
+Below are **Today's targets**: each exercise with its [target](#reading-targets) and what you did last time on the same equipment, such as `60 × 8, 7, 7`. That's your heaviest weight that day, with the reps of every working set at it. The weights are in your unit. An exercise with no history says **Needs a starting weight**.
+
+To train a different day, press its name above the **Start** button. This only changes what Today shows, load included, and the line under the name reads **Out of order, which is fine**. Then press the start button, such as **Start Legs**. The next workout follows on from the day you did. The **Start** in the navigation always starts the workout Today suggests.
 
 To train something that isn't in your setup, press [**Start an empty workout**](#start-an-empty-workout).
 
 If your setup asks for rest days and you haven't had them, Today says so, but you can still start. While a change to your setup is waiting, a banner on Today opens **Setup**, where you review it.
 
-On a computer, Today also shows **Last week**, Monday to Sunday, with a circle on each day you worked out, and your three **Recent workouts**. Press one to open it in [History](#correct-history).
+On a computer, or a folding phone that's open on its side, Today also shows **Last week**, Monday to Sunday, with a circle on each day you worked out, and your three **Recent workouts**. Press one to open it in [History](#correct-history).
 
 ## Before your first workout
 

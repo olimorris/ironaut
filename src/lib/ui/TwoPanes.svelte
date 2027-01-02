@@ -37,6 +37,8 @@
 	}
 
 	:global(:root[data-layout='split']) .pane {
+		/* Or absolutely positioned content, such as hidden text, escapes it and stretches the page. */
+		position: relative;
 		padding: var(--space-3) var(--space-5)
 			calc(var(--space-7) + var(--room-bottom) + var(--room-message));
 		overflow-y: auto;

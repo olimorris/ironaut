@@ -69,6 +69,22 @@ test('unfolding with the keyboard up gives split, with the field still filled an
 	await person.finishEarly();
 });
 
+// Visually hidden text is absolutely positioned. Nothing on this screen leaves any without a
+// positioned element around it, so the test adds some, as a new component might. It needs the default
+// setup, whose Push workout makes a pane longer than the screen.
+test('open on its side, hidden text far down a pane does not make the page scroll', async () => {
+	await person.holdDuo('closed');
+	await person.startWorkout('Push', '40');
+	await person.holdDuo('split');
+	await person.addHiddenTextAtFootOfPanes();
+
+	await person.scrollToEnd('foot');
+
+	expect(await person.readScrollTop()).toBe(0);
+	await person.holdDuo('closed');
+	await person.finishEarly();
+});
+
 describe.each([
 	{ name: 'the default setup', setup: null, day: 'Push' },
 	{ name: 'Heavy Duty', setup: heavyDutyExampleSetup, day: 'Push' },

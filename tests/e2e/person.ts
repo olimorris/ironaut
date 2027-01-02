@@ -267,6 +267,19 @@ export class Person {
 		}, end);
 	}
 
+	/** Not something a person can do. Puts hidden text at the foot of each half of a folding phone. */
+	addHiddenTextAtFootOfPanes() {
+		return this.page.$$eval('.pane', (panes) => {
+			for (const pane of panes) {
+				const text = document.createElement('span');
+				text.className = 'visually-hidden';
+				text.textContent = 'Hidden text';
+				// Directly in the pane, a flex column, it would sit at the top.
+				pane.lastElementChild!.append(text);
+			}
+		});
+	}
+
 	/** Whether all of the first match can be seen, with nothing drawn over it. */
 	isInView(selector: string) {
 		return this.page.$eval(selector, (element) => {

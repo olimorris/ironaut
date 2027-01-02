@@ -1142,6 +1142,95 @@ describe('the load picture', () => {
 	});
 });
 
+describe('the Finish screen', () => {
+	test.each([
+		{ name: 'default', setup: defaultSetup },
+		{ name: 'Heavy Duty', setup: heavyDutyExampleSetup },
+		{ name: '5x5', setup: fiveByFiveExampleSetup }
+	])(
+		'with the $name setup, shows the targets that the next workout starts with',
+		async ({ setup }) => {
+			useSetup(setup, 2);
+			start(await today());
+			const workout = await openWorkout();
+			while (!workout.isFinished) {
+				if (workout.needsStartingWeight) giveStartingWeight(workout, '40');
+				await pressDone(workout);
+			}
+			const { rows } = workout.summary!;
+			const [day] = setup.programme.rotation;
+			expect(rows).toHaveLength(setup.programme.days[day].exercises.length);
+
+			start(await today(), day);
+			let next = await openWorkout();
+			for (const { name, next: target } of rows) {
+				expect(next.exerciseName).toBe(name);
+				const { targetWeight, aimReps } = next.values;
+				expect(target).toBe(`${targetWeight} × ${aimReps}`);
+				const position = next.currentSet!.position;
+				while (next.currentSet?.position === position) await pressDone(next);
+				if (!next.isFinished) next = await openWorkout();
+			}
+		}
+	);
+
+	test.each([
+		{ name: 'also done at its own place', placesDone: 3 },
+		{ name: 'not done at its own place', placesDone: 1 }
+	])(
+		'a swapped-in exercise $name gets the target its own place starts with next',
+		async ({ placesDone }) => {
+			const ownPosition = 3;
+			const { exercises } = defaultSetup.programme.days.push;
+			const swappedIn = exercises[ownPosition - 1];
+			// The top of the replaced exercise's range, but not of its own, so the two targets differ.
+			const reps = exercises[0].repRange[1];
+			expect(reps).toBeLessThan(swappedIn.repRange[1]);
+
+			start(await today());
+			const workout = await openWorkout();
+			workout.swapExercise(swappedIn.exercise);
+			while (workout.currentSet!.position <= placesDone) {
+				if (workout.needsStartingWeight) giveStartingWeight(workout, '20');
+				workout.changes.onRepsChange(reps);
+				await pressDone(workout);
+			}
+			workout.finishEarly();
+			await sending;
+			const row = workout.summary!.rows[0];
+			expect(row.name).toBe('Incline Dumbbell Bench Press');
+
+			start(await today(), 'push');
+			const next = await openWorkout();
+			while (next.currentSet!.position < ownPosition) {
+				if (next.needsStartingWeight) giveStartingWeight(next, '40');
+				await pressDone(next);
+			}
+			expect(next.exerciseName).toBe(row.name);
+			expect(row.next).toBe(`${next.values.targetWeight} × ${next.values.aimReps}`);
+		}
+	);
+
+	test('stays as it was once the device has forgotten the workout', async () => {
+		start(await today());
+		const workout = await openWorkout();
+		giveStartingWeight(workout, '60');
+		await pressDone(workout);
+		workout.finishEarly();
+		await sending;
+		const shown = workout.summary;
+		expect(shown!.rows).toHaveLength(1);
+
+		// Today, opening in another tab, drops the device's copy.
+		await today();
+		expect(deviceSets()).toEqual([]);
+		workout.refresh();
+
+		expect(workout.isFinished).toBe(true);
+		expect(workout.summary).toBe(shown);
+	});
+});
+
 describe('finishing early', () => {
 	test('keeps every set, sends those waiting, and moves on to the next day', async () => {
 		start(await today());
@@ -1156,13 +1245,15 @@ describe('finishing early', () => {
 		await sending;
 
 		expect(workout.isFinished).toBe(true);
-		expect(workoutHtml(workout)).toContain('Workout finished');
+		const html = workoutHtml(workout);
+		expect(html).toContain('Push done');
+		expect(html).toContain('Go to Today');
 		expect(storedSets()).toHaveLength(2);
 		expect(storageOf(ann).readWorkout()).toBeUndefined();
 		expect(await today()).toMatchObject({ dayInProgress: null, nextDay: { key: 'pull' } });
 	});
 
-	test('with nothing logged, the day is still next', async () => {
+	test('with nothing logged, the day is still next, and there is no Finish screen', async () => {
 		start(await today());
 		(await openWorkout()).finishEarly();
 		await sending;

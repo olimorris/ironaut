@@ -13,6 +13,7 @@ import {
 	type OpenExercise,
 	type OpenSet
 } from './open-workout.svelte.ts';
+import type { FinishSummary } from './finish-summary.ts';
 import type { SetType, WorkoutInProgress, WorkoutStorage } from './storage.ts';
 
 export interface SetRow {
@@ -200,8 +201,8 @@ export class OnePageWorkout {
 		return this.#open.isFinished;
 	}
 
-	get offerId(): string | undefined {
-		return this.#open.offerId;
+	get summary(): FinishSummary | null | undefined {
+		return this.#open.summary;
 	}
 
 	get unsentSetCount(): number {

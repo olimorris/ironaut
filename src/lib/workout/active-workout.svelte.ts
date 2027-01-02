@@ -22,6 +22,7 @@ import {
 	type WorkoutChanges,
 	type WorkoutValues
 } from './components/index.ts';
+import { summarizeWorkout, type FinishSummary } from './finish-summary.ts';
 import {
 	countSetsLeft,
 	dayNameOf,
@@ -65,6 +66,8 @@ export class ActiveWorkout {
 	#savedSets: readonly WorkoutSet[] = $state.raw([]);
 	/** Finished early, or in another tab. */
 	#isEnded = $state(false);
+	/** See `summary`. */
+	#summary = $state.raw<FinishSummary | null>();
 	/** Why the set or starting weight couldn't be used. */
 	problem = $state<string | null>(null);
 	unsentSetCount = $state(0);
@@ -210,6 +213,15 @@ export class ActiveWorkout {
 		this.#workout = workout;
 		this.#readSavedSets();
 		this.#endIfFinished();
+		this.#summarizeIfFinished();
+	}
+
+	/**
+	 * What the Finish screen says, as it was when the workout finished. Undefined until then, and null if
+	 * no working set was done.
+	 */
+	get summary(): FinishSummary | null | undefined {
+		return this.#summary;
 	}
 
 	get dayName(): string {
@@ -335,6 +347,7 @@ export class ActiveWorkout {
 	finishEarly() {
 		this.#storage.endWorkout();
 		this.#isEnded = true;
+		this.#summarizeIfFinished();
 		this.#sendWaitingSets();
 	}
 
@@ -346,6 +359,7 @@ export class ActiveWorkout {
 		this.#readSavedSets();
 		// This tab only ends a workout once its sets are done.
 		if (!isThisWorkout && this.currentSet !== null) this.#isEnded = true;
+		this.#summarizeIfFinished();
 	}
 
 	get #equipmentType() {
@@ -413,11 +427,31 @@ export class ActiveWorkout {
 		this.problem = null;
 		this.#readSavedSets();
 		this.#endIfFinished();
+		this.#summarizeIfFinished();
 		this.#sendWaitingSets();
 	}
 
 	#endIfFinished() {
 		if (isWorkoutComplete(this.#workout, this.#savedSets)) this.#storage.endWorkout();
+	}
+
+	/** Only the first time, because the device's copy of the workout can be removed later. */
+	#summarizeIfFinished() {
+		if (!this.isFinished || this.#summary !== undefined) return;
+		const programmedBeforeSwaps = exercisesOf({ ...this.#workout, swappedInExerciseIds: {} });
+		const done = this.#savedSets
+			.toSorted((a, b) => a.position - b.position)
+			.map((set) => ({
+				position: set.position,
+				programmed: programmedBeforeSwaps[set.position - 1],
+				sets: [set]
+			}));
+		this.#summary = summarizeWorkout(
+			{ ...this.#workout, dayName: this.dayName },
+			done,
+			historyForTargets(this.#data, this.#storage.readSessions()),
+			this.#data
+		);
 	}
 
 	#readSavedSets() {

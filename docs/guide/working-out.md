@@ -24,7 +24,7 @@ You start with a Push, Pull, Legs setup. **Today** shows your next workout and i
 
 The rest timer starts when you press **Done**. It counts down from 2 minutes, then says **Rest over**. It makes no sound and sends no notification.
 
-Carry on until the last set. The workout then ends by itself.
+Carry on until the last set. The workout then ends by itself, and [the Finish screen](#the-finish-screen) shows what changed.
 
 Ironaut asks for a starting weight whenever it has no history for an exercise on the equipment you're using.
 
@@ -86,7 +86,28 @@ To do the same exercise on different equipment, press **Equipment** and pick ano
 
 ## Finish early
 
-Press **Finish**, then **Finish workout**. The sets you've logged are kept, and you can't reopen the workout. If you logged none, it doesn't count as a workout.
+Press **Finish**, then **Finish workout**. The sets you've logged are kept, you can't reopen the workout, and [the Finish screen](#the-finish-screen) shows what changed. If you logged none, it doesn't count as a workout, and you go to Today.
+
+## The Finish screen
+
+When a workout ends, the Finish screen says how long it took, from when you started it to your last set. Below that is each exercise you did a working set of, including sets to failure. Warm-ups never count, so with only warm-ups done you go straight to Today.
+
+- **Today** is your best set: the heaviest, and of those the one with the most full reps. `100 × 5` is a weight and reps, in the unit the column names. With no weight, it's just the reps, such as `7 reps`
+- Under the exercise's name, that set is compared with the best set from your last earlier workout with the exercise on the same equipment
+- **Next time** is the [target](#reading-targets) for your next workout, from the setup this one started with
+
+| It says           | Your best set today                           |
+| ----------------- | --------------------------------------------- |
+| Beat last time    | Was heavier, or as heavy with more full reps  |
+| Same as last time | Had the same weight and full reps             |
+| Below last time   | Was lighter, or as heavy with fewer full reps |
+| No earlier result | Has nothing to be compared with               |
+
+Only the best set is compared, so this can differ from what counts as doing worse for [targets](#reading-targets), which adds up reps. Partial and rest-pause reps don't count.
+
+An exercise you did on two pieces of equipment has a row for each.
+
+Your sets are already saved, so there's nothing to save here. The screen works without a connection, and says if some sets aren't sent yet. Press **Go to Today** when you've read it. It isn't kept, so after a reload it's gone.
 
 ## The whole workout on one page
 
@@ -133,11 +154,11 @@ You can change the workout as you go. Your setup doesn't change unless you [save
 - Press **Equipment** to use another piece for the sets that are left
 - Press **Add exercise** at the end
 
-Press **Finish workout** when you're done. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and asks first. Only ticked sets go into your history.
+Press **Finish workout** when you're done. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and asks first. Only ticked sets go into your history, and [the Finish screen](#the-finish-screen) shows what changed.
 
 ## Save what you did to your setup
 
-After a workout on the one-page screen, Ironaut may offer to save it to your setup. Your workout is already in History, and saving, saying no or leaving the page doesn't change that. Nothing in your setup changes until you press the button to save.
+After a workout on the one-page screen, Ironaut may offer to save it to your setup. The [Finish screen](#the-finish-screen) then has a button to the offer, such as **Update Push** or **Save as a new workout**. Your workout is already in History, and saving, saying no or leaving the page doesn't change that. Nothing in your setup changes until you press the button to save.
 
 **After an empty workout**, give it a name and press **Save workout**. It's added last in your order, with the exercises you ticked a working set of, in the order on screen, and as many sets as you ticked. Rep ranges and the rest come from your setup. If an exercise isn't in your setup, it gets what [an exercise you add](changing-your-setup.md#edit-your-workouts) would.
 

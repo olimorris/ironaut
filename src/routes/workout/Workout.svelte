@@ -1,5 +1,6 @@
 <!-- A workout in progress. On a folding phone, what's being logged has the second half to itself. -->
 <script lang="ts">
+	import FinishScreen from './FinishScreen.svelte';
 	import type { WorkoutOnScreen } from '#lib/workout/in-progress.ts';
 	import OnePageScreen from '#lib/workout/one-page/OnePageScreen.svelte';
 	import { OnePageWorkout } from '#lib/workout/one-page.svelte.ts';
@@ -39,7 +40,10 @@
 {#if opened === null}
 	<PageHeader title="No workout in progress" />
 	<Button size="large" href="/">Go to Today</Button>
+{:else if finished?.summary}
+	<FinishScreen summary={finished.summary} unsentSetCount={finished.unsentSetCount} />
 {:else if finished}
+	<!-- No working set was done, and Today couldn't be loaded. -->
 	<div>
 		<PageHeader title="Workout finished" />
 		<UnsentSets count={finished.unsentSetCount} holdsPlace />

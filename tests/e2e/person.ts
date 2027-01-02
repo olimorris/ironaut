@@ -135,6 +135,11 @@ export class Person {
 		this.duo!.position = position;
 		await this.duo!.devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: size.insets });
 		await this.page.setViewport({ ...PHONE, width: size.width, height: height ?? size.height });
+		// The page handles a new size on its next frame. Moving the focus before then changes what it
+		// makes of it: with the keyboard up, it only keeps its layout while a field has the focus.
+		await this.page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
 	}
 
 	private async waitForLayout(layout: string, side: string) {

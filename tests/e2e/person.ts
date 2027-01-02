@@ -236,6 +236,27 @@ export class Person {
 		});
 	}
 
+	/** The kind of element with the focus, and its accessible label. */
+	readFocused() {
+		return this.page.evaluate(() => {
+			const focused = document.activeElement!;
+			return {
+				tag: focused.tagName.toLowerCase(),
+				label: focused.getAttribute('aria-label')
+			};
+		});
+	}
+
+	/** Gives the browser time to act on a change of layout. */
+	waitForTwoFrames() {
+		return this.page.evaluate(
+			() =>
+				new Promise<void>((done) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => done()))
+				)
+		);
+	}
+
 	/** What the first match says, or null if there's none. */
 	readText(selector: string) {
 		return this.page.evaluate(

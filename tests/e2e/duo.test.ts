@@ -39,13 +39,13 @@ afterAll(async () => {
 });
 
 /** Puts a built-in setup into effect, as someone would from a file. */
-async function useSetup(setup: Setup) {
+async function useSetup(setup: Setup, exercises: SetupExport['exercises'] = []) {
 	const path = join(filesFolder, 'setup.json');
 	const screens = { ...setup.screens, workoutStyle: 'one-set' as const };
 	const file: SetupExport = {
 		format: 'ironaut-export/1',
 		setup: { ...setup, screens },
-		exercises: []
+		exercises
 	};
 	writeFileSync(path, JSON.stringify(file));
 	await person.holdDuo('closed');
@@ -341,13 +341,31 @@ test('Today fits every position, and folding keeps the chosen workout', async ()
 	const more = Object.fromEntries(
 		names.map((name, index) => [`day${index}`, { ...days.push, name }])
 	);
-	await useSetup({
-		...defaultSetup,
-		programme: {
-			days: { ...days, ...more, long: { ...days.push, name: longName } },
-			rotation: ['push', 'pull', 'legs']
-		}
-	});
+	const exercise = {
+		id: 'custom-0123456789abcdef',
+		name: 'Paused close-grip board press with chains and a very long name',
+		equipment: 'barbell' as const,
+		mainMuscles: ['chest' as const],
+		secondaryMuscles: []
+	};
+	const [first, ...rest] = days.push.exercises;
+	const long = { name: longName, exercises: [{ ...first, exercise: exercise.id }, ...rest] };
+	await useSetup(
+		{
+			...defaultSetup,
+			programme: {
+				days: { ...days, ...more, long },
+				rotation: ['push', 'pull', 'legs']
+			}
+		},
+		[exercise]
+	);
+	// A set gives the long-named exercise a target, so that it has a load to show.
+	await person.open('/');
+	await person.tapButton(longName);
+	await person.tapStart(longName);
+	await person.logSet(90, 5);
+	await person.finishEarly();
 	await person.open('/');
 	await person.tapButton(longName);
 	await person.markPage();
@@ -356,7 +374,40 @@ test('Today fits every position, and folding keeps the chosen workout', async ()
 		await person.holdDuo(position);
 		expect(await person.readText('main h1'), position).toBe(longName);
 		expect(await person.findLayoutProblems(), position).toEqual([]);
+		expect(await person.readText('main .hero .load-picture p'), position).toBe(
+			`${exercise.name} first, 25 + 10 each side`
+		);
 	}
 	expect(await person.isPageStillMarked()).toBe(true);
 	await person.holdDuo('closed');
+});
+
+/** Open on its side, everything on Today is on one side of the fold or the other. */
+async function expectTwoColumns() {
+	const fold = 951 / 2;
+	const hero = await person.readBox('main .hero');
+	const side = await person.readBox('main .side');
+	expect(hero.right).toBeLessThanOrEqual(fold);
+	expect((await person.readBox('main .main')).left).toBeLessThan(fold);
+	expect(side.left).toBeGreaterThanOrEqual(fold);
+	expect(side.top).toBe(hero.top);
+	expect(await person.readScreen()).toContain('Last week');
+	expect(await person.readScreen()).toContain('Recent workouts');
+	expect(await person.findAcrossFold()).toEqual([]);
+}
+
+test('open on its side, Today has two columns that meet at the fold, also offline', async () => {
+	await person.holdDuo('split');
+	await person.open('/');
+	await expectTwoColumns();
+
+	await person.canWorkOffline();
+	server.connection.goDown();
+	await person.open('/');
+	await person.sees("There's no connection.");
+	await expectTwoColumns();
+
+	server.connection.comeBack();
+	await person.holdDuo('closed');
+	expect(await person.readScreen()).not.toMatch(/Last week|Recent workouts/);
 });

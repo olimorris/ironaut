@@ -5,6 +5,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import BrokenSetupWarning from './BrokenSetupWarning.svelte';
+	import LoadPicture from './load-picture/LoadPicture.svelte';
 	import RestDayWarning from './RestDayWarning.svelte';
 	import LastWeek from './today/LastWeek.svelte';
 	import RecentWorkouts from './today/RecentWorkouts.svelte';
@@ -35,6 +36,8 @@
 		chosen.lastDone === null ? 'Not done yet' : `Last done ${chosen.lastDone.toLowerCase()}`
 	);
 
+	let exercises = $derived(view.preview(chosen.key));
+
 	/** A problem is shown beside the button that was pressed. */
 	let wasEmptyPressed = $state(false);
 
@@ -50,39 +53,54 @@
 </script>
 
 <div class="today">
-	<div class="main">
-		<section class="hero">
-			<p class="date">{view.date}</p>
-			{#if view.dayInProgress !== null}
-				<p class="label">In progress</p>
-				<h1 class="type-day-name">{view.dayInProgress}</h1>
-				<!-- Not coral, because the navigation has the coral button. -->
-				<Button variant="soft" size="large" href="/workout">Continue workout</Button>
-			{:else}
-				<p class="label">{chosen.isNext ? 'Next workout' : 'Out of order, which is fine'}</p>
-				<h1 class="type-day-name">{chosen.name}</h1>
-				<p>{lastDone}</p>
-				{#if view.workouts.length > 1}
-					<div class="choices" role="group" aria-label="Choose a workout">
-						{#each view.workouts as workout (workout.key)}
-							<button
-								type="button"
-								aria-pressed={workout.key === chosen.key}
-								onclick={() => (chosenKey = workout.key)}
-							>
-								{workout.name}
-							</button>
-						{/each}
-					</div>
-				{/if}
-				<Button variant="soft" size="large" onclick={start}>Start {chosen.name}</Button>
+	<section class="hero">
+		<p class="date">{view.date}</p>
+		{#if view.dayInProgress !== null}
+			<p class="label">In progress</p>
+		{/if}
+		<!-- The name, with the load of the chosen workout's first exercise beside it. -->
+		<div class="heading">
+			<h1 class="type-day-name">{view.dayInProgress ?? chosen.name}</h1>
+			{#if view.dayInProgress === null && exercises[0].load}
+				<LoadPicture
+					{...exercises[0].load}
+					unit={view.unit}
+					size="large"
+					barRunsOffRight
+					captionLead="{exercises[0].name} first,"
+				/>
 			{/if}
-			<!-- Always here, because screen readers only announce changes to an alert they know about. -->
-			<div role="alert">
-				{#if problem && !wasEmptyPressed}<WarningBox title={problem} />{/if}
-			</div>
-		</section>
+		</div>
+		{#if view.dayInProgress !== null}
+			<!-- Not coral, because the navigation has the coral button. -->
+			<Button variant="soft" size="large" href="/workout">Continue workout</Button>
+		{:else}
+			<p class="last-done">
+				{chosen.isNext ? 'Next workout' : 'Out of order, which is fine'}. {lastDone}
+			</p>
+			{#if view.workouts.length > 1}
+				<div class="choices" role="group" aria-label="Choose a workout">
+					{#each view.workouts as workout (workout.key)}
+						<button
+							type="button"
+							aria-pressed={workout.key === chosen.key}
+							onclick={() => (chosenKey = workout.key)}
+						>
+							{workout.name}
+						</button>
+					{/each}
+				</div>
+			{/if}
+			<!-- Not coral either. -->
+			<Button variant="soft" size="large" onclick={start}>Start {chosen.name}</Button>
+		{/if}
+		<!-- Always here, because screen readers only announce changes to an alert they know about. -->
+		<div role="alert">
+			{#if problem && !wasEmptyPressed}<WarningBox title={problem} />{/if}
+		</div>
+	</section>
 
+	<div class="main">
 		{#if view.dayInProgress === null}
 			{#if view.isReceivedSetupBroken}
 				<BrokenSetupWarning setupName={view.setupForNewWorkouts.setup.name} />
@@ -100,7 +118,7 @@
 		{/if}
 
 		{#if view.dayInProgress === null}
-			<Targets exercises={view.preview(chosen.key)} unit={view.unit} />
+			<Targets {exercises} unit={view.unit} />
 			<Button variant="outlined" size="large" onclick={startEmpty}>Start an empty workout</Button>
 			<div role="alert">
 				{#if problem && wasEmptyPressed}<WarningBox title={problem} />{/if}
@@ -110,7 +128,10 @@
 		<UnsentSets count={view.unsentSetCount} />
 	</div>
 
-	<!-- Only a desktop shows these. CSS hides them elsewhere, so that folding remounts nothing. -->
+	<!--
+		Only a desktop and an open folding phone show these. CSS hides them elsewhere, so that folding
+		remounts nothing.
+	-->
 	<div class="side">
 		<LastWeek days={view.lastWeek} />
 		<RecentWorkouts workouts={view.recent} />
@@ -126,6 +147,7 @@
 		min-width: 0;
 	}
 
+	.today,
 	.main {
 		gap: var(--gap-cards);
 	}
@@ -164,8 +186,43 @@
 		font-size: var(--text-label);
 	}
 
+	/* The picture goes under the name when there isn't room beside it. */
+	.heading {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		align-self: stretch;
+		column-gap: var(--space-4);
+		margin-top: var(--space-3);
+	}
+
 	h1 {
+		min-width: 0;
 		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+
+	/* The picture and its caption take their own places beside and under the name. */
+	.heading > :global(.load-picture) {
+		display: contents;
+	}
+
+	.heading :global(.barbell) {
+		flex: 1 1 10rem;
+		/* The bar runs off the hero's edge. */
+		margin-right: calc(-1 * var(--space-5));
+	}
+
+	.heading :global(:is(.dumbbell, .stack)) {
+		margin-left: auto;
+	}
+
+	.hero :global(.load-picture p) {
+		flex-basis: 100%;
+		margin-top: var(--space-2);
+		color: var(--color-text);
+		font-size: var(--text-body);
+		font-weight: 700;
 		overflow-wrap: anywhere;
 	}
 
@@ -235,6 +292,47 @@
 		text-decoration: none;
 	}
 
+	/* Two columns that meet at the fold, and scroll as one page. */
+	:global(:root[data-layout='split']) .today {
+		display: grid;
+		/* The first column's cards reach the middle of the screen, and the second's start there. */
+		grid-template-columns:
+			calc(50vw - var(--room-left) - 2 * var(--page-side))
+			minmax(0, 1fr);
+		grid-template-areas:
+			'hero side'
+			'main side';
+		grid-template-rows: auto 1fr;
+		column-gap: calc(2 * var(--page-side));
+	}
+
+	:global(:root[data-layout='split']) .hero {
+		grid-area: hero;
+	}
+
+	:global(:root[data-layout='split']) .main {
+		grid-area: main;
+	}
+
+	:global(:root[data-layout='split']) .side {
+		grid-area: side;
+		display: flex;
+		gap: var(--gap-cards);
+	}
+
+	:global(:root[data-layout='split'] main) > .today:first-child .side {
+		margin-top: calc(-1 * var(--space-3));
+	}
+
+	/* Whatever else is on the page stays left of the fold too. */
+	:global(:root[data-layout='split'] main:has(> .today) > :not(.today)) {
+		max-width: calc(50vw - var(--room-left) - 2 * var(--page-side));
+	}
+
+	:global(:root[data-layout='split'] .column:has(.today) > [role='status'] p) {
+		text-align: left;
+	}
+
 	@media (min-width: 768px) {
 		:global(:where(:root:not([data-layout='split'])) main) > .today:first-child .hero {
 			margin-top: 0;
@@ -242,18 +340,90 @@
 
 		:global(:where(:root:not([data-layout='split']))) .side {
 			display: flex;
-		}
-
-		:global(:where(:root:not([data-layout='split']))) .today {
-			gap: var(--space-4);
+			margin-top: calc(var(--space-4) - var(--gap-cards));
 		}
 	}
 
+	/* The hero runs across both columns and to the edges of the page, with the load on its right. */
 	@media (min-width: 1000px) {
 		:global(:where(:root:not([data-layout='split']))) .today {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr) 20rem;
+			grid-template-areas:
+				'hero hero'
+				'main side';
 			align-items: start;
+			gap: var(--space-5) var(--space-4);
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .hero {
+			grid-area: hero;
+			margin: 0 calc(-1 * var(--page-side));
+			padding: var(--space-5) calc(var(--page-side) + var(--space-5));
+			border-radius: 0;
+		}
+
+		:global(:where(:root:not([data-layout='split'])) main) > .today:first-child .hero {
+			margin-top: calc(-1 * var(--space-5));
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .main {
+			grid-area: main;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .side {
+			grid-area: side;
+			margin-top: 0;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .hero:has(:global(.load-picture)) {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: var(--space-5);
+			justify-items: start;
+			align-content: start;
+		}
+
+		/* The name goes in the first column, and the picture beside everything in it. */
+		:global(:where(:root:not([data-layout='split']))) .hero:has(:global(.load-picture)) > * {
+			grid-column: 1;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .hero:has(:global(.load-picture)) .heading {
+			display: contents;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .hero [role='alert'] {
+			justify-self: stretch;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .heading h1 {
+			grid-column: 1;
+			margin-top: var(--space-3);
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .heading > :global(.load-picture) {
+			display: block;
+			grid-column: 2;
+			/* As many rows as the first column has. */
+			grid-row: 1 / span 6;
+			align-self: center;
+			justify-self: stretch;
+			min-width: 0;
+			text-align: center;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .heading :global(.barbell) {
+			margin-right: calc(-1 * (var(--page-side) + var(--space-5)));
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .heading :global(.after-plates) {
+			width: 10rem;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .heading :global(:is(.dumbbell, .stack)) {
+			justify-content: center;
+			margin: 0 auto;
 		}
 	}
 </style>

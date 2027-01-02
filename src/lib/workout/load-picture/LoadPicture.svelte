@@ -10,6 +10,9 @@
 	- Anything else: a caption alone.
 
 	Only the barbell has a small version. The others look the same at either `size`.
+
+	A screen can turn the barbell round with `barRunsOffRight`, and have the caption name the exercise
+	with `captionLead`.
 -->
 <script lang="ts">
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -27,7 +30,9 @@
 		size,
 		equipment,
 		platesPerSide,
-		weightsKg = []
+		weightsKg = [],
+		barRunsOffRight = false,
+		captionLead
 	}: {
 		/** The whole weight, bar included. For a dumbbell, the weight of one. */
 		weightKg: number;
@@ -39,6 +44,13 @@
 		platesPerSide?: PlatesPerSide;
 		/** Every weight a machine or cable can be set to, lightest first, as `weightsOf` gives them. */
 		weightsKg?: readonly number[];
+		/**
+		 * Mirrors the barbell, so that the bar runs to the component's right edge, with the heaviest
+		 * plate still next to the collar.
+		 */
+		barRunsOffRight?: boolean;
+		/** Starts the caption, such as "Deadlift first,". A message about the load stays as it is. */
+		captionLead?: string;
 	} = $props();
 
 	const SLIDE_MS = 220;
@@ -70,16 +82,22 @@
 		return `${plates.map((plate) => plate.number).join(' + ')} each side`;
 	});
 
+	/** The load in words, after the `captionLead` if there is one. */
+	function writeCaption(load: string): string {
+		if (captionLead === undefined) return load;
+		return `${captionLead} ${load.charAt(0).toLowerCase()}${load.slice(1)}`;
+	}
+
 	/** Brings a plate in from the end of the bar. Svelte skips it when the picture is first drawn. */
 	const slideOn: (plate: Element) => TransitionConfig = () => ({
 		duration: prefersReducedMotion.current ? 0 : SLIDE_MS,
-		css: (_, left) => `translate: calc(var(--end-length) * ${left})`
+		css: (_, left) => `translate: calc(var(--end-length) * ${barRunsOffRight ? -left : left})`
 	});
 </script>
 
 <div class="load-picture {size}">
 	{#if type === 'barbell' && plates}
-		<div class="barbell" aria-hidden="true">
+		<div class={['barbell', { mirrored: barRunsOffRight }]} aria-hidden="true">
 			<span class="bar before-collar"></span>
 			<span class="collar"></span>
 			{#each plates as plate (plate.key)}
@@ -103,21 +121,21 @@
 			{/each}
 			<span class="bar after-plates"></span>
 		</div>
-		<p class="caption">{barbellCaption}</p>
+		<p class="caption">{writeCaption(barbellCaption)}</p>
 	{:else if type === 'barbell' && platesPerSide}
 		<p class="cannot-be-made">Your plates can't make {formatKg(weightKg, unit)}</p>
 	{:else if type === 'dumbbell'}
 		<Dumbbell number={String(fieldNumber(weightKg, unit))} />
-		<p class="caption">{formatKg(weightKg, unit)} in each hand</p>
+		<p class="caption">{writeCaption(`${formatKg(weightKg, unit)} in each hand`)}</p>
 	{:else if type === 'bodyweight'}
-		<p class="caption">Bodyweight</p>
+		<p class="caption">{writeCaption('Bodyweight')}</p>
 	{:else if hasStack && pinnedIndex >= 0}
 		<WeightStack plateCount={weightsKg.length} {pinnedIndex} />
-		<p class="caption">Pin at {formatKg(weightKg, unit)}</p>
+		<p class="caption">{writeCaption(`Pin at ${formatKg(weightKg, unit)}`)}</p>
 	{:else if hasStack}
 		<p class="cannot-be-made">This stack can't be set to {formatKg(weightKg, unit)}</p>
 	{:else}
-		<p class="caption">{formatKg(weightKg, unit)}</p>
+		<p class="caption">{writeCaption(formatKg(weightKg, unit))}</p>
 	{/if}
 </div>
 
@@ -175,6 +193,23 @@
 		width: var(--collar-width);
 		height: var(--collar-height);
 		background: var(--color-steel);
+	}
+
+	/* The same parts from right to left. The numbers on the plates aren't turned round. */
+	.mirrored {
+		flex-direction: row-reverse;
+	}
+
+	.mirrored .collar,
+	.mirrored .plate {
+		margin: 0 0 0 var(--plate-gap);
+	}
+
+	/* The bar takes whatever room there is up to the right edge. */
+	.mirrored .before-collar {
+		flex: 1 1 0;
+		width: auto;
+		min-width: 1.5rem;
 	}
 
 	.plate {

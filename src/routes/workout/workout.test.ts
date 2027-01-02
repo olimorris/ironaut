@@ -1671,7 +1671,13 @@ describe('what Today shows', () => {
 	});
 
 	test('an exercise with no added weight shows reps only', () => {
-		const exercise = { sets: 3, repRange: [6, 10], mainMuscles: [], superset: null } as const;
+		const exercise = {
+			sets: 3,
+			repRange: [6, 10],
+			mainMuscles: [],
+			superset: null,
+			load: null
+		} as const;
 		const { body } = render(Targets, {
 			props: {
 				unit: 'kg',

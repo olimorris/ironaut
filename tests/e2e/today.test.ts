@@ -71,6 +71,31 @@ test('another workout can be chosen, which starts nothing until Start is pressed
 	expect(screen).not.toMatch(new RegExp("Start an empty workout|Start Push|Today's targets"));
 });
 
+const CAPTION = 'main .hero .load-picture p';
+const FIRST_TARGET = 'main ol li:first-child .type-list-target';
+
+test('the load is the first exercise’s at its target, and follows the choice of workout', async () => {
+	await doPush();
+	await person.open('/');
+	await person.tapButton('Legs');
+	await person.tapStart('Legs');
+	await person.logSet(90, 5);
+	await person.finishEarly();
+
+	await person.tapButton('Push');
+	expect(await person.readText(CAPTION)).toBe('Barbell Bench Press first, 20 each side');
+	expect(await person.readText(FIRST_TARGET)).toMatch(/60 × /);
+
+	await person.tapButton('Legs');
+	expect(await person.readText(CAPTION)).toBe('Barbell Squat first, 25 + 10 each side');
+	expect(await person.readText(FIRST_TARGET)).toMatch(/90 × /);
+
+	// Nothing has been done in Pull, so there's no target weight to draw.
+	await person.tapButton('Pull');
+	await person.sees('Needs a starting weight');
+	expect(await person.readText('main .hero .load-picture')).toBeNull();
+});
+
 test('the targets and past workouts are the same without a connection', async () => {
 	await doPush();
 	await person.useDesktop();
@@ -79,6 +104,7 @@ test('the targets and past workouts are the same without a connection', async ()
 		await person.tapButton('Push');
 		await person.sees("Today's targets");
 		return {
+			hero: await person.readText('main .hero'),
 			targets: await person.readText('main .main > section.card'),
 			side: await person.readText('main .today > :last-child')
 		};
@@ -88,6 +114,7 @@ test('the targets and past workouts are the same without a connection', async ()
 		new RegExp('Barbell Bench Press.*×.*last\\s*60 × 8', 's')
 	);
 	expect(await person.readScreen()).toContain('Last week');
+	expect(online.hero).toContain('Barbell Bench Press first, 20 each side');
 	expect(online.side).toMatch(new RegExp('Recent workouts\\s+Push'));
 
 	await reopenOffline();
@@ -102,11 +129,24 @@ test('last week and recent workouts are only on a desktop', async () => {
 	expect(await person.readScreen()).not.toMatch(new RegExp('Last week|Recent workouts'));
 });
 
-test('the hero lines up with the side column on a desktop', async () => {
+test('on a wide desktop the hero runs across both columns, to the edges of the page', async () => {
 	await person.useDesktop();
 	await person.open('/');
 	await person.sees("Today's targets");
-	expect(await person.readTop('main .hero')).toBe(await person.readTop('main .side > section'));
+
+	const hero = await person.readBox('main .hero');
+	const sidebar = await person.readBox('.sidebar');
+	expect(hero).toMatchObject({ top: 0, left: sidebar.right, right: 1280 });
+	const targets = await person.readBox('main .main');
+	const side = await person.readBox('main .side');
+	expect(targets.top).toBeGreaterThan(hero.bottom);
+	expect(side.top).toBe(targets.top);
+	expect(side.left).toBeGreaterThan(targets.right);
+
+	await person.resize(900, 800);
+	expect((await person.readBox('main .side')).top).toBeGreaterThan(
+		(await person.readBox('main .main')).bottom
+	);
 });
 
 test('a banner leads to a waiting change, and is left out without a connection', async () => {

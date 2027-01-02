@@ -7,7 +7,7 @@ Open Ironaut once on each device while you're online and signed in, so that it c
 ## What works offline
 
 - Starting your next workout, another day or an empty workout. **Start** in the navigation works from every page
-- Seeing [Today](working-out.md#today)'s targets and last results, and on a computer last week and recent workouts. The banner about a waiting change is left out
+- Seeing [Today](working-out.md#today)'s load, targets and last results, and on a computer, or a folding phone that's open on its side, last week and recent workouts. The banner about a waiting change is left out
 - Looking through your workouts and previewing them in **Workouts**, which you open from **Setup**
 - Logging sets, with targets, warm-ups and timers, on either workout screen
 - **Undo**, **Swap**, **Equipment** and **Finish**

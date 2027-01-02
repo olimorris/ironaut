@@ -300,6 +300,31 @@ export class Person {
 		return this.page.$eval(selector, (element) => element.getBoundingClientRect().top);
 	}
 
+	/** Words and controls that lie across the middle of the screen, where a folding phone folds. */
+	findAcrossFold() {
+		return this.page.evaluate(() => {
+			const fold = innerWidth / 2;
+			const crosses = ({ left, right, width }: DOMRect) =>
+				width >= 2 && left < fold - 0.5 && right > fold + 0.5;
+			const found: string[] = [];
+			const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+			while (texts.nextNode()) {
+				const text = texts.currentNode;
+				if (!text.textContent!.trim()) continue;
+				if (text.parentElement!.closest('.visually-hidden, #svelte-announcer')) continue;
+				const words = document.createRange();
+				words.selectNodeContents(text);
+				if ([...words.getClientRects()].some((box) => crosses(box as DOMRect))) {
+					found.push(text.textContent!.trim());
+				}
+			}
+			for (const control of document.querySelectorAll('a, button, input')) {
+				if (crosses(control.getBoundingClientRect())) found.push(control.textContent.trim());
+			}
+			return found;
+		});
+	}
+
 	/** Scrolls to the top or the foot of the page, and of each half of a folding phone. */
 	scrollToEnd(end: 'top' | 'foot') {
 		return this.page.evaluate((end) => {

@@ -22,10 +22,18 @@ const HOST = `
 	let platesPerSideKg = $state([25, 15]);
 
 	window.load = (plates) => (platesPerSideKg = plates);
+
+	let weightsKg = $state([]);
+
+	window.stack = (weights) => (weightsKg = weights);
 </script>
 
 <div style="width: 350px">
 	<LoadPicture weightKg={100} unit="kg" {size} platesPerSide={{ platesPerSideKg }} />
+	{#if weightsKg.length}
+		<LoadPicture weightKg={weightsKg.at(-2)} unit="kg" {size} equipment="cable" {weightsKg} />
+		<LoadPicture weightKg={26} unit="kg" {size} equipment="dumbbell" />
+	{/if}
 </div>
 `;
 
@@ -153,3 +161,41 @@ test('numbers are drawn in Archivo, at 12px or more', async () => {
 	expect(fonts.every((font) => font.px >= 12)).toBe(true);
 	await page.close();
 });
+
+/** Draws a cable stack of this many plates, and measures it from the top down. */
+const stackOf = (page: Page, count: number) =>
+	page.evaluate(async (plateCount) => {
+		const weights = Array.from({ length: plateCount }, (_, index) => (index + 1) * 2.5);
+		(window as unknown as { stack: (weights: number[]) => void }).stack(weights);
+		await new Promise(requestAnimationFrame);
+		const { width, height } = document.querySelector('.stack')!.getBoundingClientRect();
+		const plates = [...document.querySelectorAll('.stack-plate')].map((plate) => {
+			const { top, bottom } = plate.getBoundingClientRect();
+			return { top, bottom, colour: getComputedStyle(plate).backgroundColor };
+		});
+		return { width, height, plates };
+	}, count);
+
+test.each(['light', 'dark'])(
+	'a stack keeps its size, and 40 plates stay apart, in the %s theme',
+	async (theme) => {
+		const page = await open('large', 'reduce');
+		await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]);
+
+		const short = await stackOf(page, 7);
+		const tall = await stackOf(page, 40);
+		if (process.env.SHOTS) {
+			await page.addStyleTag({ content: 'body { background: var(--color-card) }' });
+			await page.screenshot({ path: `${process.env.SHOTS}/${theme}.png` });
+		}
+
+		expect([tall.width, tall.height]).toEqual([short.width, short.height]);
+		expect(tall.plates).toHaveLength(40);
+		expect(tall.plates.every((plate) => plate.bottom - plate.top >= 2)).toBe(true);
+		const gaps = tall.plates.slice(1).map((plate, index) => plate.top - tall.plates[index].bottom);
+		expect(Math.min(...gaps)).toBeGreaterThanOrEqual(1);
+		// Every plate but the last is down to the pin, so there are two colours.
+		expect(new Set(tall.plates.map((plate) => plate.colour)).size).toBe(2);
+		await page.close();
+	}
+);

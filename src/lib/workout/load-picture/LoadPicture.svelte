@@ -1,34 +1,53 @@
 <!--
-	One end of a loaded barbell, with the plates on each side written under it. It only draws the load
-	it's given: the caller works out the plates with `platesPerSide` (see the ADR for T136).
+	The load for a weight, drawn to suit the equipment, with a caption under it. It only draws the load
+	it's given: for a barbell, the caller works out the plates with `platesPerSide` (see the ADR for
+	T136).
 
-	The bar starts at the component's left edge, so a screen can run it off its own edge.
+	- Barbell: one end of the bar, with the plates on each side written under it. The bar starts at the
+	  component's left edge, so a screen can run it off its own edge.
+	- Dumbbell: one dumbbell.
+	- Machine or cable: the weight stack.
+	- Anything else: a caption alone.
+
+	Only the barbell has a small version. The others look the same at either `size`.
 -->
 <script lang="ts">
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { TransitionConfig } from 'svelte/transition';
 	import type { PlatesPerSide } from '#lib/equipment/plates.ts';
+	import { isSameWeight } from '#lib/rules/available-weights.ts';
 	import { fieldNumber, formatKg, type WeightUnit } from '#lib/weight.ts';
+	import Dumbbell from './Dumbbell.svelte';
 	import { plateLook, type PictureSize } from './plate-looks.ts';
+	import WeightStack from './WeightStack.svelte';
 
 	let {
 		weightKg,
 		unit,
 		size,
-		platesPerSide
+		equipment,
+		platesPerSide,
+		weightsKg = []
 	}: {
-		/** The whole weight, bar included. */
+		/** The whole weight, bar included. For a dumbbell, the weight of one. */
 		weightKg: number;
 		unit: WeightUnit;
 		size: PictureSize;
-		platesPerSide: PlatesPerSide;
+		/** An `EquipmentType`. Left out, it's a barbell if there are `platesPerSide`. */
+		equipment?: string;
+		/** For a barbell. */
+		platesPerSide?: PlatesPerSide;
+		/** Every weight a machine or cable can be set to, lightest first, as `weightsOf` gives them. */
+		weightsKg?: readonly number[];
 	} = $props();
 
 	const SLIDE_MS = 220;
 
-	/** Null when the plates can't make the weight. */
+	let type = $derived(equipment ?? (platesPerSide ? 'barbell' : undefined));
+
+	/** Null when there are no plates to draw: none were given, or they can't make the weight. */
 	let plates = $derived.by(() => {
-		if ('cannotBeMade' in platesPerSide) return null;
+		if (!platesPerSide || 'cannotBeMade' in platesPerSide) return null;
 
 		const { platesPerSideKg } = platesPerSide;
 		return platesPerSideKg.map((kg, index) => {
@@ -42,7 +61,11 @@
 		});
 	});
 
-	let caption = $derived.by(() => {
+	let hasStack = $derived((type === 'machine' || type === 'cable') && weightsKg.length > 0);
+	/** -1 when the stack can't be set to the weight. */
+	let pinnedIndex = $derived(weightsKg.findIndex((kg) => isSameWeight(kg, weightKg)));
+
+	let barbellCaption = $derived.by(() => {
 		if (!plates?.length) return 'Empty bar';
 		return `${plates.map((plate) => plate.number).join(' + ')} each side`;
 	});
@@ -55,7 +78,7 @@
 </script>
 
 <div class="load-picture {size}">
-	{#if plates}
+	{#if type === 'barbell' && plates}
 		<div class="barbell" aria-hidden="true">
 			<span class="bar before-collar"></span>
 			<span class="collar"></span>
@@ -80,9 +103,21 @@
 			{/each}
 			<span class="bar after-plates"></span>
 		</div>
-		<p class="caption">{caption}</p>
-	{:else}
+		<p class="caption">{barbellCaption}</p>
+	{:else if type === 'barbell' && platesPerSide}
 		<p class="cannot-be-made">Your plates can't make {formatKg(weightKg, unit)}</p>
+	{:else if type === 'dumbbell'}
+		<Dumbbell number={String(fieldNumber(weightKg, unit))} />
+		<p class="caption">{formatKg(weightKg, unit)} in each hand</p>
+	{:else if type === 'bodyweight'}
+		<p class="caption">Bodyweight</p>
+	{:else if hasStack && pinnedIndex >= 0}
+		<WeightStack plateCount={weightsKg.length} {pinnedIndex} />
+		<p class="caption">Pin at {formatKg(weightKg, unit)}</p>
+	{:else if hasStack}
+		<p class="cannot-be-made">This stack can't be set to {formatKg(weightKg, unit)}</p>
+	{:else}
+		<p class="caption">{formatKg(weightKg, unit)}</p>
 	{/if}
 </div>
 

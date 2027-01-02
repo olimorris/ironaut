@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import {
 	ann,
@@ -117,6 +118,16 @@ test('only built files, static files and the empty page are cached', async () =>
 		}
 		return files;
 	});
+	// Titles are drawn offline too, in any alphabet Archivo has.
+	const archivo = readFileSync('node_modules/@fontsource-variable/archivo/wdth.css', 'utf8');
+	const fonts = [...archivo.matchAll(/files\/([\w-]+)\.woff2/g)].map(([, name]) => name);
+	expect(fonts).toContain('archivo-latin-wdth-normal');
+	for (const font of fonts) {
+		// The build adds a hash to each file's name.
+		expect(stored.map(({ path }) => path)).toContainEqual(
+			expect.stringMatching(`^/_app/immutable/.*/${font}\\.[\\w-]+\\.woff2$`)
+		);
+	}
 	const notBuilt = stored
 		.map(({ path }) => path)
 		.filter((path) => !path.startsWith('/_app/immutable/'));

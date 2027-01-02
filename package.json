@@ -26,6 +26,7 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
+		"@fontsource-variable/archivo": "^6.0.3",
 		"@fontsource-variable/dm-sans": "^6.0.2",
 		"@modelcontextprotocol/client": "^2.6.0",
 		"@sveltejs/adapter-node": "^6.0.8",

@@ -275,6 +275,26 @@ export class Person {
 		return point;
 	}
 
+	/**
+	 * The controls on the workout screen that end up behind its bottom bar when they're scrolled only
+	 * as far as it takes to show them, as Tab and the keyboard do.
+	 */
+	async findControlsBehindBottomBar() {
+		await this.scrollToTop();
+		return this.page.$eval('.workout-screen > .bottom', (bar) => {
+			const controls = bar.parentElement!.querySelectorAll(
+				':scope > .part :is(input, button, summary)'
+			);
+			const shown = [...controls].filter((control) => control.checkVisibility());
+			if (shown.length === 0) throw new Error('No controls above the bottom bar');
+			const covered = shown.filter((control) => {
+				control.scrollIntoView({ block: 'nearest' });
+				return control.getBoundingClientRect().bottom > bar.getBoundingClientRect().top;
+			});
+			return covered.map((control) => control.getAttribute('aria-label') ?? control.textContent);
+		});
+	}
+
 	/** Taps whatever is at this point now, as a finger that's already on its way would. */
 	tapPoint({ x, y }: { x: number; y: number }) {
 		return this.page.touchscreen.tap(x, y);

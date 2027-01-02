@@ -16,6 +16,7 @@ const nothingToShow: WorkoutValues = {
 	targetWeight: null,
 	aimReps: null,
 	weight: null,
+	load: null,
 	nextWeightDown: null,
 	nextWeightUp: 20,
 	reps: null,

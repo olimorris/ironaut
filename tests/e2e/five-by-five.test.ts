@@ -66,6 +66,7 @@ test('the running app switches to 5x5, with its own screen, days and rules', asy
 		'Up next',
 		'Done'
 	]);
+	expect(await person.findControlsBehindBottomBar()).toEqual([]);
 	await person.finishEarly();
 
 	await switchToFiveByFive();

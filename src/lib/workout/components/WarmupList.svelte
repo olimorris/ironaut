@@ -20,8 +20,7 @@
 <style>
 	/* The summary supplies the height, so the whole box above and below it can be tapped. */
 	details.warmup-list {
-		padding-top: 0;
-		padding-bottom: 0;
+		margin-block: calc(-1 * var(--space-3));
 	}
 
 	summary {

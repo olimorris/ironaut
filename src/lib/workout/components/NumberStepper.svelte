@@ -94,6 +94,7 @@
 			<input
 				bind:this={field}
 				id={uid}
+				class="type-stepper-number"
 				type="text"
 				inputmode={allowDecimals ? 'decimal' : 'numeric'}
 				autocomplete="off"
@@ -124,21 +125,21 @@
 		flex-direction: column;
 		gap: var(--space-1-5);
 		min-width: 0;
-		padding: var(--space-3);
-		border-radius: var(--radius-card);
-		background: var(--part-surface);
-		color: var(--part-text);
 	}
 
 	label {
 		color: var(--part-quiet);
 		font-size: var(--text-label);
 		font-weight: 600;
+		text-align: center;
 	}
 
 	.controls {
 		display: flex;
-		gap: var(--space-2);
+		gap: var(--space-1);
+		padding: var(--space-1);
+		border-radius: var(--radius-stepper);
+		background: var(--part-strip);
 	}
 
 	button {
@@ -148,7 +149,7 @@
 		width: max(var(--part-control), 3.5rem);
 		height: var(--part-control);
 		padding: 0;
-		border: 1.5px solid var(--part-edge);
+		border: 0;
 		border-radius: var(--radius-tile);
 		background: var(--part-button);
 		color: var(--part-icon);
@@ -157,9 +158,8 @@
 	}
 
 	button[aria-disabled='true'] {
-		border-style: dashed;
 		background: transparent;
-		color: var(--part-quiet);
+		opacity: 0.4;
 		cursor: default;
 	}
 
@@ -172,14 +172,13 @@
 		gap: 5px;
 		min-width: 0;
 		padding: 0 var(--space-1);
-		border: 1.5px solid var(--part-edge);
 		border-radius: var(--radius-tile);
 		cursor: text;
 	}
 
 	.middle:focus-within {
 		outline: 3px solid var(--color-main);
-		outline-offset: 2px;
+		outline-offset: -3px;
 	}
 
 	/* The box around it shows the focus. */
@@ -195,9 +194,11 @@
 		outline: 0;
 		background: transparent;
 		color: var(--part-text);
-		/* Shrinks to fit a long number beside its unit. A digit is about 0.6 of the font size wide. */
-		font-size: min(var(--part-number), calc((100cqi - 2rem) / (max(var(--characters), 1) * 0.6)));
-		font-weight: 700;
+		/*
+		 * The setup's size, not the role's. It shrinks to fit a long number beside its unit. A digit is
+		 * about 0.72 of the font size wide.
+		 */
+		font-size: min(var(--part-number), calc((100cqi - 2rem) / (max(var(--characters), 1) * 0.72)));
 		text-align: center;
 	}
 

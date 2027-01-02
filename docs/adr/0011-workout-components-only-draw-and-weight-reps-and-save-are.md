@@ -2,6 +2,7 @@
 date: 2026-12-31
 topics: ["layout", "setup"]
 paths: ["src/lib/workout/components/**"]
+amended_by: [T141]
 ---
 
 # Workout components only draw, and weight, reps and save are always available

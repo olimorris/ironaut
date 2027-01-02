@@ -15,6 +15,16 @@
 </div>
 
 <style>
+	.up-next {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-3);
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--color-line);
+	}
+
 	.exercise {
 		margin: 0;
 		font-size: var(--text-section);

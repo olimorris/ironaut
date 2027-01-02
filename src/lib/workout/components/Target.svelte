@@ -37,7 +37,7 @@
 			aria-controls="{uid}-weight"
 			onclick={() => (opened = !isOpen)}
 		>
-			<span class="words">{text}</span>
+			<span class="words type-list-target">{text}</span>
 			{#if wordingHidesWeight && values.weight !== null}
 				<span class="hint">{formatWeight(values.weight, values.unit)}</span>
 			{/if}
@@ -50,7 +50,7 @@
 		</div>
 	</div>
 {:else}
-	<p class="target words">{text}</p>
+	<p class="target words type-list-target">{text}</p>
 {/if}
 
 <style>
@@ -68,24 +68,26 @@
 		width: 100%;
 		min-height: var(--part-control);
 		margin: 0;
-		padding: var(--space-3);
-		border-radius: var(--radius-card);
-		background: var(--part-surface);
+		padding: 0;
 		color: var(--part-text);
 		text-align: center;
 	}
 
 	button.target {
-		border: 1.5px solid var(--part-edge);
+		border: 0;
+		background: transparent;
 		touch-action: manipulation;
 	}
 
 	.words {
 		max-width: 100%;
+		/* The setup's size, not the role's. */
 		font-size: var(--part-words);
-		font-weight: 700;
-		line-height: 1.2;
 		overflow-wrap: anywhere;
+	}
+
+	button .hint:last-child {
+		color: var(--part-icon);
 	}
 
 	.hint {

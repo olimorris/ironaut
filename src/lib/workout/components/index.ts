@@ -1,5 +1,6 @@
 export { startingReps } from './screen-plan.ts';
 export type {
+	Load,
 	PreviousSession,
 	PreviousSet,
 	TimerKind,

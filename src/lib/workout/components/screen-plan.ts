@@ -45,6 +45,19 @@ export function planScreen(workout: unknown): ScreenPlan {
 }
 
 /**
+ * The key of the part the load picture is drawn above: the first weight control that hasn't thrown,
+ * or else the one drawn in place of those that did.
+ */
+export function loadPictureKey(
+	plan: ScreenPlan,
+	allThrownKeys: readonly string[]
+): string | undefined {
+	const controls = controlsFor('weight', plan);
+	const working = controls.find(({ key }) => !allThrownKeys.includes(key));
+	return working?.key ?? (controls[0] && replacementKey(controls[0].key));
+}
+
+/**
  * The control to draw in place of one that threw, or undefined when the person can manage without:
  * it wasn't needed to log a set, or another on the screen does the same.
  */
@@ -57,9 +70,7 @@ export function replacementFor(
 	if (!essential) {
 		return undefined;
 	}
-	const sameJob = [...plan.top, ...plan.inline, ...plan.bottom].filter(
-		({ entry }) => essentialOf(entry, plan.targetEditsWeight) === essential
-	);
+	const sameJob = controlsFor(essential, plan);
 	const anotherWorks = sameJob.some(
 		({ key }) => key !== thrown.key && !allThrownKeys.includes(key)
 	);
@@ -67,8 +78,17 @@ export function replacementFor(
 	if (anotherWorks || sameJob[0].key !== thrown.key) {
 		return undefined;
 	}
-	return { key: `${thrown.key} replacement`, entry: DEFAULT_CONTROLS[essential] };
+	return { key: replacementKey(thrown.key), entry: DEFAULT_CONTROLS[essential] };
 }
+
+/** The controls on the screen that do this job, in the order they're drawn. */
+function controlsFor(essential: Essential, plan: ScreenPlan): PlannedComponent[] {
+	return [...plan.top, ...plan.inline, ...plan.bottom].filter(
+		({ entry }) => essentialOf(entry, plan.targetEditsWeight) === essential
+	);
+}
+
+const replacementKey = (thrownKey: string) => `${thrownKey} replacement`;
 
 /**
  * The full reps a set starts at, for the caller to put in `values.reps`. Null when the setup starts

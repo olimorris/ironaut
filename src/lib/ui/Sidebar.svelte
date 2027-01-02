@@ -83,7 +83,11 @@
 			box-shadow: 0 0 0 1.5px var(--color-actionedge);
 			color: var(--color-onaction);
 			font-weight: 700;
-			overflow-wrap: anywhere;
+		}
+
+		/* Lets a long workout name be cut short, and not widen the button. */
+		> a.start > :not(.icon) {
+			min-width: 0;
 		}
 
 		> a.start[aria-current='page'] {
@@ -94,8 +98,12 @@
 			display: none;
 		}
 
+		/* One line, so the button keeps its height. Screen readers get the whole name from its label. */
 		> a.start .full {
-			display: inline;
+			display: block;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 	}
 </style>

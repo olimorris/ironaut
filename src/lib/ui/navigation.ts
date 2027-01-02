@@ -19,6 +19,17 @@ export const navLinks: NavLink[] = [
 ];
 
 /**
+ * Whether a link is marked as the current page. History also is while a past workout is open.
+ * `current` is the route of the open page, which is null if it couldn't be loaded, and `path` then
+ * says which page it is.
+ */
+export function isCurrentLink(href: PageRouteId, current: string | null, path: () => string) {
+	if (href === current) return true;
+	if (href !== '/history') return false;
+	return current === null ? /^\/history\/[^/]+$/.test(path()) : current === '/history/[session]';
+}
+
+/**
  * Pages that can ask before they're left, because something on them isn't saved. Start waits for the
  * answer on these before it starts a workout. A page that uses `askBeforeLeaving` belongs here.
  */

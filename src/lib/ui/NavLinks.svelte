@@ -6,13 +6,14 @@
 
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import {
 		START_FROM_NAVIGATION,
 		type StartFromNavigation
 	} from '#lib/offline/start-from-navigation.svelte.ts';
 	import { getContext } from 'svelte';
 	import Icon from './Icon.svelte';
-	import { navLinks } from './navigation.ts';
+	import { isCurrentLink, navLinks } from './navigation.ts';
 
 	interface Props {
 		/** The route of the page that's open. */
@@ -37,7 +38,7 @@
 
 {#each navLinks as link (link.href)}
 	{const isMarked = $derived(link.href === '/setups' && isProposalWaiting?.())}
-	{const isCurrent = $derived(link.href === current)}
+	{const isCurrent = $derived(isCurrentLink(link.href, current, () => page.url.pathname))}
 	{#if link.isStart}
 		<a
 			class="start"

@@ -123,7 +123,6 @@
 		flex: none;
 		flex-direction: column-reverse;
 		gap: var(--space-3);
-		margin-top: auto;
 	}
 
 	:global(:root:is([data-layout='column'], [data-layout='split'])) .control {

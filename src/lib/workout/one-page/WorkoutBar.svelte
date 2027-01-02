@@ -13,17 +13,19 @@
 
 <!-- Nothing that removes is in here, so nothing like that is ever beside Finish. -->
 <div class="workout-bar">
-	<RestTimer {workout} />
-	<Button
-		variant={workout.isEverySetDone ? 'filled' : 'outlined'}
-		size="large"
-		class="finish"
-		aria-label="Finish workout"
-		onclick={() => workout.finish()}
-	>
-		<span class="icon"><Icon name="finish" /></span>
-		<span class="words">Finish</span>
-	</Button>
+	<div class="controls">
+		<RestTimer {workout} />
+		<Button
+			variant={workout.isEverySetDone ? 'filled' : 'outlined'}
+			size="large"
+			class="finish"
+			aria-label="Finish workout"
+			onclick={() => workout.finish()}
+		>
+			<span class="icon"><Icon name="finish" /></span>
+			<span class="words">Finish</span>
+		</Button>
+	</div>
 </div>
 
 <style>
@@ -42,7 +44,12 @@
 		background: var(--color-card);
 	}
 
-	.workout-bar > :global(.finish.filled) {
+	/* Only the side strip needs this as a box of its own. */
+	.controls {
+		display: contents;
+	}
+
+	.controls > :global(.finish.filled) {
 		box-shadow: 0 0 0 1.5px var(--color-actionedge);
 	}
 
@@ -56,12 +63,26 @@
 		right: 0;
 		left: auto;
 		flex-direction: column;
-		gap: var(--space-3);
 		width: var(--room-right);
 		height: auto;
 		padding: var(--strip-top) 0 max(2.625rem, calc(var(--safe-bottom) + var(--space-2)));
 		border-top: 0;
 		border-left: 1px solid var(--color-line);
+	}
+
+	/*
+	 * With the keyboard up there may not be room for every control, so they scroll below the clock and
+	 * camera.
+	 */
+	:global(:root:is([data-layout='column'], [data-layout='split'])) .controls {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 0;
+		margin-top: auto;
+		/* Room for the focus outline, which scrolling would otherwise cut off. */
+		padding: 5px;
 		overflow-y: auto;
 	}
 
@@ -73,7 +94,7 @@
 		border-left: 0;
 	}
 
-	:global(:root:is([data-layout='column'], [data-layout='split'])) .workout-bar > :global(.finish) {
+	:global(:root:is([data-layout='column'], [data-layout='split'])) .controls > :global(.finish) {
 		flex: none;
 		width: 4.25rem;
 		height: 4.25rem;

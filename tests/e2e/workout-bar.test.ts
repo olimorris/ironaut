@@ -46,10 +46,14 @@ async function startPush() {
 	await person.open('/');
 	await person.tapButton('Start Push');
 	await person.sees('Add exercise');
-	await person.retype(`Starting weight for ${BENCH} (kg)`, '60');
+	await enterStartingWeight(BENCH, '60');
+}
+
+async function enterStartingWeight(exercise: string, weight: string) {
+	await person.retype(`Starting weight for ${exercise} (kg)`, weight);
 	await person.tap(`section.exercise:has(input:focus) button[type="submit"]`);
 	await vi.waitFor(async () =>
-		expect(await person.readScreen()).not.toContain(`Starting weight for ${BENCH}`)
+		expect(await person.readScreen()).not.toContain(`Starting weight for ${exercise}`)
 	);
 }
 
@@ -67,6 +71,9 @@ const expectBarsInView = async (where: string) => {
 		expect(await person.isInView(FINISH), `${where}, ${end}`).toBe(true);
 	}
 };
+
+const isFinishFilled = async () =>
+	(await person.readAttribute(FINISH, 'class'))!.split(' ').includes('filled');
 
 const topBarText = () => person.readText(`${TOP_BAR} p`);
 
@@ -107,8 +114,6 @@ test('the workout bar takes the navigation’s place until the workout is finish
 test('the rest control and Finish change with the workout', async () => {
 	await switchToOnePage();
 	await startPush();
-	const isFinishFilled = async () =>
-		(await person.readAttribute(FINISH, 'class'))!.split(' ').includes('filled');
 	const readRest = () => person.readText(`${BAR} .control`);
 
 	expect(await readRest()).toMatch(/2:00\s*Start rest/);
@@ -145,6 +150,25 @@ test('the rest control and Finish change with the workout', async () => {
 		expect(width).toBeGreaterThanOrEqual(44);
 		expect(height).toBeGreaterThanOrEqual(44);
 	}
+});
+
+test('Finish is coral only while every set is ticked', async () => {
+	await switchToOnePage();
+	await startPush();
+	const [, ...otherExercises] = await person.readExerciseNames();
+	for (const exercise of otherExercises) await enterStartingWeight(exercise, '20');
+
+	const unticked = 'button.tick[aria-pressed="false"]';
+	while (await person.isShown(unticked)) {
+		expect(await isFinishFilled()).toBe(false);
+		await person.tap(unticked);
+	}
+	expect(await topBarText()).toContain('All sets done');
+	expect(await isFinishFilled()).toBe(true);
+
+	await person.tapButton('Undo last set');
+	expect(await topBarText()).toContain('1 set to go');
+	expect(await isFinishFilled()).toBe(false);
 });
 
 test('the top bar counts the sets, undoes the last tick, and adds an exercise', async () => {
@@ -263,6 +287,27 @@ test('both bars stay in view and in place in every position of a folding phone',
 		);
 	}
 	expect(await person.isPageStillMarked()).toBe(true);
+});
+
+test('with the keyboard up, the side strip’s controls scroll below the clock and camera', async () => {
+	await switchToOnePage();
+	await person.useDuo();
+	await startPush();
+	await person.tapButton('Start rest');
+	// The keyboard comes up for a field.
+	await person.retype(`Starting weight for ${PRESS} (kg)`, '7');
+	await person.holdDuoWithKeyboard('closed', 380);
+	const more = `${BAR} [aria-label="15 seconds more"]`;
+
+	await person.focusAtFoot(more);
+	expect(await person.isInView(more)).toBe(true);
+	expect((await person.readBox(more)).top).toBeGreaterThanOrEqual(182);
+
+	await person.focusAtFoot(FINISH);
+	expect(await person.isInView(FINISH)).toBe(true);
+	// Scrolled past, so it's cut off where the clock starts.
+	expect((await person.readBox(more)).top).toBeLessThan(182);
+	expect(await person.isInView(more)).toBe(false);
 });
 
 test.each([

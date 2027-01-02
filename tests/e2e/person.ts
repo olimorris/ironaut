@@ -440,6 +440,15 @@ export class Person {
 		return this.tap(`::-p-aria([name="${name}"][role="button"])`);
 	}
 
+	/** An attribute of the first match, or null if there's no match. */
+	readAttribute(selector: string, attribute: string) {
+		return this.page.evaluate(
+			(selector, attribute) => document.querySelector(selector)?.getAttribute(attribute) ?? null,
+			selector,
+			attribute
+		);
+	}
+
 	/** The names of the page's buttons that can be pressed now. */
 	readUsableButtons() {
 		return this.page.$$eval('main button:enabled', (buttons) =>

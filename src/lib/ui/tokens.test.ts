@@ -86,6 +86,7 @@ const pairs = [
 	['text', 'done'],
 	['quiet', 'done'],
 	['ondone', 'done'],
+	['danger', 'done'],
 	['text', 'note'],
 	['onnote', 'note'],
 	['onnote', 'card']

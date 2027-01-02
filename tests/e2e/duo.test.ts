@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { fiveByFiveExampleSetup } from '#lib/setup/built-in/five-by-five.ts';
+import { defaultSetup } from '#lib/setup/built-in/default.ts';
 import { heavyDutyExampleSetup } from '#lib/setup/built-in/heavy-duty.ts';
 import type { Setup, SetupExport } from '#lib/setup/index.ts';
 import { ALL_DUO_POSITIONS } from './duo.ts';
@@ -258,4 +259,31 @@ test('open on its side, the panes leave room for a message above them', async ()
 	expect(await person.isUncovered("There's no connection.")).toBe(true);
 	expect(await person.findLayoutProblems()).toEqual([]);
 	server.connection.comeBack();
+});
+
+test('Today fits every position, and folding keeps the chosen workout', async () => {
+	const { days } = defaultSetup.programme;
+	const names = ['Arms', 'Shoulders', 'Conditioning', 'Back', 'Chest', 'Grip'];
+	const longName = 'Posteriorchainandaccessories for the second heavy day';
+	const more = Object.fromEntries(
+		names.map((name, index) => [`day${index}`, { ...days.push, name }])
+	);
+	await useSetup({
+		...defaultSetup,
+		programme: {
+			days: { ...days, ...more, long: { ...days.push, name: longName } },
+			rotation: ['push', 'pull', 'legs']
+		}
+	});
+	await person.open('/');
+	await person.tapButton(longName);
+	await person.markPage();
+
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await person.readText('main h1'), position).toBe(longName);
+		expect(await person.findLayoutProblems(), position).toEqual([]);
+	}
+	expect(await person.isPageStillMarked()).toBe(true);
+	await person.holdDuo('closed');
 });

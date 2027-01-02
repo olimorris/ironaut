@@ -11,7 +11,10 @@ const data = {
 	hasWaitingProposal: false,
 	received: { revision: 1, setup: defaultSetup },
 	exercises: [],
-	sessions: []
+	weightUnit: 'kg' as const,
+	equipment: [],
+	platesKg: [],
+	history: []
 };
 const props = { data, params: {}, form: null };
 

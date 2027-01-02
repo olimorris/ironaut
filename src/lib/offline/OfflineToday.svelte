@@ -14,8 +14,10 @@
 		WorkoutStorage
 	} from '#lib/workout/storage.ts';
 	import Today from '#lib/workout/Today.svelte';
-	import { openToday, savedTodayData, tryToStartWorkout } from '#lib/workout/today.ts';
+	import { savedTodayData, tryToStartEmptyWorkout, tryToStartWorkout } from '#lib/workout/today.ts';
+	import { openTodayScreen } from '#lib/workout/today/screen.ts';
 	import UnsentSets from '#lib/workout/UnsentSets.svelte';
+	import { savedHistoryList } from '../../routes/history/history-view.ts';
 	import { isFormAction, openAgain } from './connection.svelte.ts';
 
 	let device = $state.raw(readDevice());
@@ -29,27 +31,44 @@
 		const account = accountToShowOffline();
 		if (account === null) return null;
 		const storage = new WorkoutStorage(account);
-		const data = savedTodayData(storage);
 		return {
 			storage,
 			/** Null when nothing has been downloaded yet. */
-			view: data ? openToday(storage, data, new Date()) : null,
+			view: readView(storage),
 			hasWorkout: storage.readWorkout() !== undefined,
 			unsentSetCount: storage.countWaitingSets()
 		};
 	}
 
-	async function start(dayKey: string) {
+	function readView(storage: WorkoutStorage) {
+		const saved = storage.readSavedData();
+		const todayData = savedTodayData(storage);
+		if (!saved || !todayData) return null;
+		const data = { ...todayData, ...saved, accountId: storage.accountId };
+		return openTodayScreen(storage, data, savedHistoryList(storage, null), new Date());
+	}
+
+	async function startWith(start: () => string | null) {
+		problem = start();
+		if (problem !== null || !device) return;
+		await device.storage.savedOrWaitingForServer();
+		await goto(resolve('/workout'));
+	}
+
+	function start(dayKey: string) {
 		if (!device?.view) return;
 		const { storage, view } = device;
-		problem = tryToStartWorkout(storage, view.setupForNewWorkouts, dayKey, new Date());
-		if (problem !== null) return;
-		await storage.savedOrWaitingForServer();
-		await goto(resolve('/workout'));
+		startWith(() => tryToStartWorkout(storage, view.setupForNewWorkouts, dayKey, new Date()));
+	}
+
+	function startEmpty() {
+		if (!device?.view) return;
+		const { storage, view } = device;
+		startWith(() => tryToStartEmptyWorkout(storage, view.setupForNewWorkouts, new Date()));
 	}
 </script>
 
-<PageHeader title="Today" />
+<svelte:document onvisibilitychange={() => (device = readDevice())} />
 
 {#if couldNotSignOut}
 	<WarningBox title="You're still signed in">
@@ -58,8 +77,11 @@
 {/if}
 
 {#if device?.view}
-	<Today view={device.view} {problem} onstart={start} />
+	{#key device.storage.accountId}
+		<Today view={device.view} {problem} onstart={start} onstartempty={startEmpty} />
+	{/key}
 {:else}
+	<PageHeader title="Today" />
 	<Card as="section">
 		<h2>{device?.hasWorkout ? 'Workout in progress' : 'No workout in progress'}</h2>
 		<p>Ironaut needs a connection once before you can do a workout on this device.</p>

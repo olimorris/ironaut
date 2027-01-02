@@ -29,6 +29,8 @@ const tick = (row: string) => person.tapButton(`${row} done`);
 
 async function startOnePagePush() {
 	await person.open('/');
+	// After a Push workout it's no longer the next one.
+	await person.tapButton('Push');
 	await person.tapButton('Start Push');
 	await person.sees('Finish workout');
 }

@@ -37,10 +37,16 @@ import {
 	receiveTodayData,
 	startWorkout,
 	type TodayData,
-	type TodayView,
 	toTodaySessions,
 	tryToStartWorkout
 } from '#lib/workout/today.ts';
+import {
+	openTodayScreen,
+	toPastList,
+	toTodayData,
+	type TodayPageData,
+	type TodayScreen
+} from '#lib/workout/today/screen.ts';
 import { openWorkouts, previewWorkout, type WorkoutsView } from '#lib/workout/workouts.ts';
 import Workouts from '#lib/workout/Workouts.svelte';
 import WorkoutPreview from '#lib/workout/WorkoutPreview.svelte';
@@ -49,6 +55,7 @@ import { POST as postSession } from '../api/v1/sessions/+server.ts';
 import { POST as postSet } from '../api/v1/sets/+server.ts';
 import { POST as postSetEdit } from '../api/v1/sets/edits/+server.ts';
 import Today from '#lib/workout/Today.svelte';
+import Targets from '#lib/workout/today/Targets.svelte';
 import { load as loadWorkoutsPage } from '../workouts/+page.server.ts';
 import { load as loadWorkout } from './+page.server.ts';
 import { GET as getAccount } from './account/+server.ts';
@@ -148,15 +155,15 @@ const storageOf = (user: User) => new WorkoutStorage(user.id);
 /** Loads Today, as opening the page does. */
 async function today() {
 	await reopenApp();
-	const data = await pageData<TodayData>(loadToday);
-	receiveTodayData(storageOf(signedIn), data);
-	return openToday(storageOf(signedIn), data, new Date());
+	const data = await pageData<TodayPageData>(loadToday);
+	receiveTodayData(storageOf(signedIn), toTodayData(data));
+	return openTodayScreen(storageOf(signedIn), data, toPastList(data), new Date());
 }
 
-const todayHtml = (view: TodayView) =>
-	render(Today, { props: { view, problem: null, onstart: () => {} } }).body;
+const todayHtml = (view: TodayScreen) =>
+	render(Today, { props: { view, problem: null, onstart: () => {}, onstartempty: () => {} } }).body;
 
-const start = (view: TodayView, day = view.nextDay.key) =>
+const start = (view: TodayScreen, day = view.nextDay.key) =>
 	startWorkout(storageOf(signedIn), view.setupForNewWorkouts, day, new Date());
 
 /** Opens the workout page, which is also what a reload does. */
@@ -366,7 +373,11 @@ describe('Today', () => {
 		expect(view.shortRest).toEqual({ fullDaysRested: 1, minRestDays: 2 });
 		const html = todayHtml(view);
 		expect(html).toContain('1 full day of rest');
-		for (const name of ['Push', 'Pull', 'Legs']) expect(html).toContain(`Start ${name}`);
+		// The next workout can be started, and the others can be chosen.
+		expect(html).toContain('Start Pull');
+		for (const name of ['Push', 'Pull', 'Legs']) {
+			expect(html).toMatch(new RegExp(`<button[^>]*aria-pressed[^>]*>\\s*${name}\\s*<`));
+		}
 
 		start(view, 'legs');
 		expect((await openWorkout()).dayName).toBe('Legs');
@@ -418,12 +429,12 @@ describe('Today', () => {
 		});
 
 		test('it still counts when its sets are confirmed while Today is open', async () => {
-			const data = await pageData<TodayData>(loadToday);
-			receiveTodayData(storageOf(ann), data);
+			const data = await pageData<TodayPageData>(loadToday);
+			receiveTodayData(storageOf(ann), toTodayData(data));
 			intercept = () => undefined;
 			await sendWaitingSets(storageOf(ann), connection);
 
-			const view = openToday(storageOf(ann), data, new Date());
+			const view = openToday(storageOf(ann), toTodayData(data), new Date());
 			expect(view.unsentSetCount).toBe(0);
 			expect(view.nextDay.key).toBe('pull');
 		});
@@ -442,16 +453,17 @@ describe('Today', () => {
 
 	test('two tabs with different revisions leave the newer one on the device', async () => {
 		useSetup(defaultSetup, 1);
-		const olderTab = await pageData<TodayData>(loadToday);
+		const olderTab = await pageData<TodayPageData>(loadToday);
 		useSetup(fiveByFiveExampleSetup, 2);
-		const newerTab = await pageData<TodayData>(loadToday);
-		receiveTodayData(storageOf(ann), newerTab);
-		receiveTodayData(storageOf(ann), olderTab);
+		const newerTab = await pageData<TodayPageData>(loadToday);
+		receiveTodayData(storageOf(ann), toTodayData(newerTab));
+		receiveTodayData(storageOf(ann), toTodayData(olderTab));
 		expect(storageOf(ann).readLastWorkingSetup()?.revision).toBe(2);
 
 		// Both tabs draw again when storage changes. Saving anything then would set off the other.
 		const save = vi.spyOn(localStorage, 'setItem');
-		for (const data of [olderTab, newerTab]) openToday(storageOf(ann), data, new Date());
+		for (const data of [olderTab, newerTab])
+			openToday(storageOf(ann), toTodayData(data), new Date());
 		expect(save).not.toHaveBeenCalled();
 	});
 
@@ -1521,5 +1533,164 @@ describe('Workouts', () => {
 		expect(previewed).toEqual(shown);
 		expect(previewed[0]).not.toBeNull();
 		expect(previewed.at(-1)).toBeNull();
+	});
+});
+
+describe('what Today shows', () => {
+	/** Today is Thursday 31 December 2026, so last week is 21 to 27 December. */
+	const storePastWorkouts = () => {
+		storeWorkout(1, 'legs', '2026-12-20');
+		storeWorkout(2, 'push', '2026-12-22');
+		storeWorkout(3, 'pull', '2026-12-27');
+		storeWorkout(4, 'legs', '2026-12-28');
+	};
+
+	/** One past Push workout, with these sets of the bench press on the barbell. */
+	function storeBench(...sets: [weightKg: number, fullReps: number, isWarmup?: boolean][]) {
+		const session = { ...uuidSession('2026-12-24', 'push'), id: uuid(1) };
+		addSession(db, ann.id, session);
+		const barbell = listEquipment(db, ann.id).find(({ type }) => type === 'barbell')!;
+		sets.forEach(([weightKg, fullReps, isWarmup = false], index) => {
+			addSet(db, ann.id, {
+				id: uuid(100 + index),
+				sessionId: session.id,
+				exercise: 'barbell-bench-press',
+				equipment: barbell.id,
+				position: 1,
+				weightKg,
+				fullReps,
+				partialReps: 0,
+				restPauseReps: 0,
+				isWarmup,
+				reachedFailure: false,
+				setupRevision: 1,
+				completedAt: `2026-12-24T12:0${index}:00.000Z`
+			});
+		});
+	}
+
+	const benchOf = (view: TodayScreen) => view.preview('push')[0];
+
+	test("the last result is the heaviest weight, with every working set's reps at it", async () => {
+		storeBench([20, 10, true], [60, 8], [60, 7], [55, 12]);
+
+		const view = await today();
+
+		expect(benchOf(view).lastResult).toEqual({ weight: 60, reps: [8, 7] });
+		expect(benchOf(view)).toEqual((await workoutsPage()).preview('push')[0]);
+	});
+
+	test('targets and last results are in the unit the person uses, which is named', async () => {
+		storeBench([60, 8]);
+		setWeightUnit(db, ann.id, 'lb');
+		storeWorkout(2, 'legs', '2026-12-28');
+
+		const view = await today();
+
+		expect(view.nextDay.key).toBe('push');
+		expect(benchOf(view).lastResult).toEqual({ weight: 132.28, reps: [8] });
+		const html = todayHtml(view);
+		expect(html).toContain('weights in lb');
+		expect(html).toContain('132.28 × 8');
+	});
+
+	test('each workout says when it was last done', async () => {
+		storeWorkout(1, 'legs', '2026-12-24');
+
+		const view = await today();
+
+		expect(view.nextDay.key).toBe('push');
+		expect(todayHtml(view)).toContain('Not done yet');
+		expect(view.workouts.find(({ key }) => key === 'legs')!.lastDone).toBe('7 days ago');
+	});
+
+	test('last week runs from Monday to Sunday, before this week', async () => {
+		storePastWorkouts();
+
+		const { lastWeek } = await today();
+
+		expect(lastWeek.map(({ date, shownName }) => [date, shownName])).toEqual([
+			['2026-12-21', null],
+			['2026-12-22', 'Push'],
+			['2026-12-23', null],
+			['2026-12-24', null],
+			['2026-12-25', null],
+			['2026-12-26', null],
+			['2026-12-27', 'Pull']
+		]);
+	});
+
+	test('recent workouts are the latest three, each linking to it in History', async () => {
+		storePastWorkouts();
+
+		const view = await today();
+
+		expect(view.recent).toEqual([
+			{ id: uuid(4), dayName: 'Legs', date: '28 December' },
+			{ id: uuid(3), dayName: 'Pull', date: '27 December' },
+			{ id: uuid(2), dayName: 'Push', date: '22 December' }
+		]);
+		expect(todayHtml(view)).toContain(`href="/history/${uuid(4)}"`);
+	});
+
+	test('a workout that is only on this device is a recent one, but not while in progress', async () => {
+		intercept = () => new Response('', { status: 503 });
+		start(await today());
+		const workout = await openWorkout();
+		giveStartingWeight(workout, '40');
+		await pressDone(workout);
+
+		expect((await today()).recent).toEqual([]);
+
+		await finish();
+		expect(storedSets()).toEqual([]);
+		expect((await today()).recent).toMatchObject([{ dayName: 'Push', date: '31 December' }]);
+	});
+
+	test('while a workout is in progress, nothing offers to start another', async () => {
+		start(await today());
+
+		const html = todayHtml(await today());
+
+		expect(html).toContain('In progress');
+		expect(html).toContain('Continue workout');
+		expect(html).not.toMatch(new RegExp('Start (Push|Pull|Legs|an empty)|Choose a workout'));
+	});
+
+	test.each([
+		[true, 1],
+		[false, 0]
+	])('links to Setup while a change is waiting: %s', async (isChangeWaiting, links) => {
+		const view = await today();
+
+		const { body } = render(Today, {
+			props: { view, problem: null, isChangeWaiting, onstart: () => {}, onstartempty: () => {} }
+		});
+
+		expect(body.split('href="/setups"')).toHaveLength(links + 1);
+	});
+
+	test('an exercise with no added weight shows reps only', () => {
+		const exercise = { sets: 3, repRange: [6, 10], mainMuscles: [], superset: null } as const;
+		const { body } = render(Targets, {
+			props: {
+				unit: 'kg',
+				exercises: [
+					{
+						...exercise,
+						name: 'Hanging Leg Raise',
+						target: { weight: 0, reps: 8 },
+						lastResult: { weight: 0, reps: [7, 6] }
+					},
+					{ ...exercise, name: 'Pull-Up', target: null, lastResult: null }
+				]
+			}
+		});
+		const tag = new RegExp('<[^>]*>', 'g');
+		const words = body.replace(tag, ' ').replace(new RegExp('\\s+', 'g'), ' ');
+
+		expect(words).toContain('target 8 reps last 7, 6 reps');
+		expect(words).toContain('Pull-Up Needs a starting weight');
+		expect(words).not.toContain('×');
 	});
 });

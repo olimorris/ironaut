@@ -12,10 +12,10 @@ export interface NavLink {
 /** Every navigation link, in the order that the bottom bar, side strip and sidebar all show them. */
 export const navLinks: NavLink[] = [
 	{ href: '/', label: 'Today', icon: 'today' },
-	{ href: '/history', label: 'History', icon: 'check' },
-	{ href: '/workout', label: 'Start', icon: 'start', isStart: true },
-	{ href: '/exercises', label: 'Exercises', icon: 'search' },
-	{ href: '/setups', label: 'Setup', icon: 'setup' }
+	{ href: '/history', label: 'History', icon: 'clock' },
+	{ href: '/workout', label: 'Start', icon: 'barbell', isStart: true },
+	{ href: '/exercises', label: 'Exercises', icon: 'lines' },
+	{ href: '/setups', label: 'Setup', icon: 'sliders' }
 ];
 
 /**

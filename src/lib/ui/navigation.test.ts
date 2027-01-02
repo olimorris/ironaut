@@ -57,6 +57,16 @@ test('the list is Today, History, Start, Exercises and Setup', () => {
 	]);
 });
 
+test('the links have the icons of the mockups', () => {
+	expect(navLinks.map(({ icon }) => icon)).toEqual([
+		'today',
+		'clock',
+		'barbell',
+		'lines',
+		'sliders'
+	]);
+});
+
 test.each(places)('Start is marked in the %s on the workout page', (place) => {
 	expect(linksOf(place, '/workout').filter(({ current }) => current)).toMatchObject([
 		{ name: 'Start' }

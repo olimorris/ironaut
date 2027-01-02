@@ -4,9 +4,11 @@
 	const PATHS = {
 		today:
 			'M7 5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM8 3v4M16 3v4M4 10h16',
-		start: 'M8 5.5v13l11-6.5Z',
-		setup:
-			'M9 5.5H6.5A1.5 1.5 0 0 0 5 7v12a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V7a1.5 1.5 0 0 0-1.5-1.5H15M9 3.5h6v4H9ZM9 12h6M9 16h6',
+		clock: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0ZM12 7.5V12l3 2',
+		barbell: 'M2 12h20M6 7v10M9 5v14M15 5v14M18 7v10',
+		lines: 'M5 7h14M5 12h14M5 17h9',
+		sliders:
+			'M4 7h9M18 7h2M4 17h2M11 17h9M18 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM11 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
 		plus: 'M12 5v14M5 12h14',
 		minus: 'M5 12h14',
 		check: 'm5 12.5 4.5 4.5L19 7.5',
@@ -27,6 +29,7 @@
 
 	/** The ones drawn heavier than the rest. */
 	const WEIGHTS: Partial<Record<IconName, number>> = {
+		barbell: 2.2,
 		plus: 2.4,
 		minus: 2.4,
 		check: 2.6,

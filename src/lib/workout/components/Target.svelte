@@ -37,7 +37,7 @@
 			aria-controls="{uid}-weight"
 			onclick={() => (opened = !isOpen)}
 		>
-			<span class="words">{text}</span>
+			<span class="words type-list-target">{text}</span>
 			{#if wordingHidesWeight && values.weight !== null}
 				<span class="hint">{formatWeight(values.weight, values.unit)}</span>
 			{/if}
@@ -50,7 +50,7 @@
 		</div>
 	</div>
 {:else}
-	<p class="target words">{text}</p>
+	<p class="target words type-list-target">{text}</p>
 {/if}
 
 <style>
@@ -81,12 +81,8 @@
 
 	.words {
 		max-width: 100%;
-		font-family: var(--font-title);
+		/* The setup's size, not the role's. */
 		font-size: var(--part-words);
-		font-stretch: 116%;
-		font-variant-numeric: tabular-nums;
-		font-weight: 700;
-		line-height: 1.2;
 		overflow-wrap: anywhere;
 	}
 

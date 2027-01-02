@@ -148,8 +148,11 @@
 		bottom: calc(-1 * (var(--space-7) + var(--room-bottom)));
 	}
 
-	/* A field scrolled into view, or reached with Tab, doesn't stop behind what's at the bottom. */
+	/*
+	 * A field scrolled into view, or reached with Tab, doesn't stop behind what's at the bottom: a
+	 * button, the padding of its section, and the padding of the bar with a little to spare.
+	 */
 	.has-bottom > .part :global(:is(input, button, summary)) {
-		scroll-margin-bottom: calc(var(--workout-large-control) + var(--space-7));
+		scroll-margin-bottom: calc(var(--workout-large-control) + 2 * var(--space-3) + var(--space-7));
 	}
 </style>

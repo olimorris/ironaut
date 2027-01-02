@@ -94,6 +94,7 @@
 			<input
 				bind:this={field}
 				id={uid}
+				class="type-stepper-number"
 				type="text"
 				inputmode={allowDecimals ? 'decimal' : 'numeric'}
 				autocomplete="off"
@@ -193,13 +194,11 @@
 		outline: 0;
 		background: transparent;
 		color: var(--part-text);
-		font-family: var(--font-title);
-		/* Shrinks to fit a long number beside its unit. A digit is about 0.72 of the font size wide. */
+		/*
+		 * The setup's size, not the role's. It shrinks to fit a long number beside its unit. A digit is
+		 * about 0.72 of the font size wide.
+		 */
 		font-size: min(var(--part-number), calc((100cqi - 2rem) / (max(var(--characters), 1) * 0.72)));
-		font-stretch: 116%;
-		font-variant-numeric: tabular-nums;
-		font-weight: 800;
-		letter-spacing: -0.02em;
 		text-align: center;
 	}
 

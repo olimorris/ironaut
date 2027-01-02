@@ -44,7 +44,7 @@
 <div class="panel timer">
 	<div>
 		<p class="panel-label">{LABELS[kind]}</p>
-		<p class="time" role="timer">{formatCountdown(left)}</p>
+		<p class="time type-stepper-number" role="timer">{formatCountdown(left)}</p>
 		<p class="panel-label" role="status">{left === 0 ? `${LABELS[kind]} over` : ''}</p>
 	</div>
 	<button type="button" onclick={() => changes.onTimerStart(kind, Date.now())}>
@@ -63,12 +63,8 @@
 
 	.time {
 		margin: 0;
-		font-family: var(--font-title);
+		/* The setup's size, not the role's. */
 		font-size: var(--part-number);
-		font-stretch: 116%;
-		font-variant-numeric: tabular-nums;
-		font-weight: 800;
-		line-height: 1.2;
 	}
 
 	button {

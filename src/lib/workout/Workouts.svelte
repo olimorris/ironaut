@@ -1,4 +1,4 @@
-<!-- The Workouts page: a card for each workout, and a preview of the one pressed. It only draws. -->
+<!-- The Workouts page: a row for each workout, and a preview of the one pressed. It only draws. -->
 <script lang="ts" module>
 	export interface WorkoutEditing {
 		/** The workouts in the setup that would be edited. */
@@ -62,7 +62,7 @@
 
 	let isOffline = $derived(isWithoutConnection || (editing?.isOffline ?? false));
 
-	/** How many exercise names a card has room for. */
+	/** How many exercise names a row has room for. */
 	const NAMES_SHOWN = 3;
 
 	const SCREEN_NAMES = {
@@ -103,46 +103,53 @@
 </PageHeader>
 
 {#if view}
-	{#if view.dayInProgress !== null}
-		<Card as="section">
-			<p class="label">In progress</p>
-			<h2>{view.dayInProgress}</h2>
-			<Button size="large" href="/workout">Continue workout</Button>
+	<div class="sections">
+		{#if view.dayInProgress !== null}
+			<Card as="section" class="in-progress">
+				<p class="label type-secondary">In progress</p>
+				<h2 class="type-section-heading">{view.dayInProgress}</h2>
+				<Button size="large" href="/workout">Continue workout</Button>
+			</Card>
+		{/if}
+		{#if view.isReceivedSetupBroken}
+			<BrokenSetupWarning setupName={view.setupForNewWorkouts.setup.name} />
+		{/if}
+
+		{#if view.offers.length > 0}
+			<Card as="section" rows>
+				<h2 class="label type-secondary">Not saved to your setup yet</h2>
+				{#each view.offers as offer (offer.id)}
+					<ListRow
+						title={offer.title}
+						detail={offer.detail}
+						href="/workouts/offer"
+						query="?id={offer.id}"
+					/>
+				{/each}
+			</Card>
+		{/if}
+
+		<Card as="section" class="start-empty">
+			<Button
+				variant="soft"
+				size="large"
+				disabled={view.dayInProgress !== null}
+				onclick={onstartempty}
+			>
+				Start empty workout
+			</Button>
+			{#if view.dayInProgress !== null}
+				<p class="quiet type-secondary">Finish the workout in progress before you start another.</p>
+			{/if}
+			<!-- Always here, because screen readers only announce changes to an alert they know about. -->
+			<div class="problem" role="alert">
+				{#if problem && !isOpen}<WarningBox title={problem} />{/if}
+			</div>
 		</Card>
-	{/if}
-	{#if view.isReceivedSetupBroken}
-		<BrokenSetupWarning setupName={view.setupForNewWorkouts.setup.name} />
-	{/if}
 
-	{#if view.offers.length > 0}
-		<Card as="section" rows>
-			<h2 class="label">Not saved to your setup yet</h2>
-			{#each view.offers as offer (offer.id)}
-				<ListRow
-					title={offer.title}
-					detail={offer.detail}
-					href="/workouts/offer"
-					query="?id={offer.id}"
-				/>
-			{/each}
-		</Card>
-	{/if}
-
-	<Button variant="soft" size="large" disabled={view.dayInProgress !== null} onclick={onstartempty}>
-		Start empty workout
-	</Button>
-	{#if view.dayInProgress !== null}
-		<p class="quiet">Finish the workout in progress before you start another.</p>
-	{/if}
-	<!-- Always here, because screen readers only announce changes to an alert they know about. -->
-	<div class="problem" role="alert">
-		{#if problem && !isOpen}<WarningBox title={problem} />{/if}
-	</div>
-
-	<ul class="workouts">
-		{#each view.workouts as workout (workout.key)}
-			<li>
-				<Card rows>
+		<Card as="ul" rows class="workouts">
+			{#each view.workouts as workout (workout.key)}
+				<li>
 					<ListRow
 						title={workout.name}
 						detail={shorten(workout.exerciseNames)}
@@ -152,64 +159,64 @@
 						]}
 						onclick={() => open(workout.key)}
 					/>
-				</Card>
-			</li>
-		{/each}
-	</ul>
+				</li>
+			{/each}
+		</Card>
 
-	{#if editing}
-		{#if editing.isOffline}
-			<p class="quiet">Editing your workouts needs a connection.</p>
-		{/if}
-		<div class="edits">
-			<!-- A link can't be disabled, so without a connection these are buttons. -->
-			<Button
-				variant="soft"
-				size="large"
-				href={editing.isOffline ? undefined : '/workouts/edit'}
-				query="?add"
-				disabled={editing.isOffline}
-			>
-				Add workout
-			</Button>
-			<Button
-				variant="outlined"
-				size="large"
-				href={editing.isOffline ? undefined : '/workouts/edit'}
-				query="?order"
-				disabled={editing.isOffline}
-			>
-				Change order
-			</Button>
-		</div>
-	{:else}
-		<p class="quiet">{whyNotEditable}</p>
-	{/if}
+		<Card class="edits">
+			{#if editing}
+				{#if editing.isOffline}
+					<p class="quiet type-secondary">Editing your workouts needs a connection.</p>
+				{/if}
+				<!-- A link can't be disabled, so without a connection these are buttons. -->
+				<Button
+					variant="soft"
+					size="large"
+					href={editing.isOffline ? undefined : '/workouts/edit'}
+					query="?add"
+					disabled={editing.isOffline}
+				>
+					Add workout
+				</Button>
+				<Button
+					variant="outlined"
+					size="large"
+					href={editing.isOffline ? undefined : '/workouts/edit'}
+					query="?order"
+					disabled={editing.isOffline}
+				>
+					Change order
+				</Button>
+			{:else}
+				<p class="quiet type-secondary">{whyNotEditable}</p>
+			{/if}
+		</Card>
 
-	<Card as="section" class="screen-choice">
-		<p class="label">Workout screen</p>
-		<h2>{SCREEN_NAMES[screenStyle]}</h2>
-		<!-- Without a connection it's shown, but can't be used. A setup that can't be read has none. -->
-		{#if editing || isOffline}
-			{#if editing?.hasWaitingProposal && !isOffline}
-				<p class="quiet">
-					A change is waiting for you on Setup. It can't be accepted after you switch.
-				</p>
+		<Card as="section" class="screen-choice">
+			<p class="label type-secondary">Workout screen</p>
+			<h2 class="type-section-heading">{SCREEN_NAMES[screenStyle]}</h2>
+			<!-- Without a connection it's shown, but can't be used. A setup that can't be read has none. -->
+			{#if editing || isOffline}
+				{#if editing?.hasWaitingProposal && !isOffline}
+					<p class="quiet type-secondary">
+						A change is waiting for you on Setup. It can't be accepted after you switch.
+					</p>
+				{/if}
+				{#if isOffline}
+					<p class="quiet type-secondary">Switching screens needs a connection.</p>
+				{/if}
+				<Button
+					variant="soft"
+					size="large"
+					disabled={isOffline || editing?.isSwitching}
+					onclick={() => editing?.switchScreen(otherStyle)}
+				>
+					Switch to {SCREEN_NAMES[otherStyle].toLowerCase()}
+				</Button>
 			{/if}
-			{#if isOffline}
-				<p class="quiet">Switching screens needs a connection.</p>
-			{/if}
-			<Button
-				variant="soft"
-				size="large"
-				disabled={isOffline || editing?.isSwitching}
-				onclick={() => editing?.switchScreen(otherStyle)}
-			>
-				Switch to {SCREEN_NAMES[otherStyle].toLowerCase()}
-			</Button>
-		{/if}
-		<p class="quiet">A workout in progress keeps the screen it started with.</p>
-	</Card>
+			<p class="quiet type-secondary">A workout in progress keeps the screen it started with.</p>
+		</Card>
+	</div>
 
 	<WorkoutPreview
 		bind:open={isOpen}
@@ -239,47 +246,38 @@
 		margin: 0;
 	}
 
-	.label {
-		color: var(--color-quiet);
-		font-size: var(--text-label);
-		font-weight: 600;
-	}
-
 	h2 {
 		overflow-wrap: anywhere;
 	}
 
+	.label {
+		color: var(--color-quiet);
+		font-weight: 600;
+	}
+
+	h2.label {
+		padding: var(--space-3) 0 var(--space-1);
+	}
+
 	.quiet {
 		color: var(--color-quiet);
-		font-size: var(--text-second);
 	}
 
 	.problem:empty {
 		position: absolute;
 	}
 
-	.edits {
+	.sections,
+	.sections > :global(.in-progress),
+	.sections > :global(.start-empty),
+	.sections > :global(.edits),
+	.sections > :global(.screen-choice) {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
 	}
 
-	:global(.screen-choice) {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
-	h2 + :global(a) {
-		margin-top: var(--space-3);
-	}
-
-	.workouts {
-		display: flex;
-		flex-direction: column;
+	.sections {
 		gap: var(--gap-cards);
-		margin: 0;
-		padding: 0;
-		list-style: none;
 	}
 </style>

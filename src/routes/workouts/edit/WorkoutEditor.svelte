@@ -13,6 +13,7 @@
 	} from '#lib/setup/edit/index.ts';
 	import type { SetupToEdit } from '#lib/server/setups/index.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import ExercisePicker, { type PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -170,85 +171,97 @@
 </PageHeader>
 
 {#if isMissing}
-	<p>That workout isn't in your setup any more.</p>
+	<Card>
+		<p>That workout isn't in your setup any more.</p>
+	</Card>
 {:else}
-	<!-- Anything changed while it's sending wouldn't be saved. -->
-	<div class="fields" inert={isSending} bind:this={fields}>
-		<TextField variant="form" label="Name" autocomplete="off" bind:value={draft.name} />
-		<p class="quiet">
-			An AI app you connect can change the rules for adding weight, warm-ups, messages and the
-			workout screen's layout.
-		</p>
+	<div class="sections">
+		<!-- Anything changed while it's sending wouldn't be saved. -->
+		<div class="sections" inert={isSending} bind:this={fields}>
+			<Card>
+				<TextField variant="form" label="Name" autocomplete="off" bind:value={draft.name} />
+				<p class="quiet type-secondary">
+					An AI app you connect can change the rules for adding weight, warm-ups, messages and the
+					workout screen's layout.
+				</p>
+			</Card>
 
-		<h2 bind:this={exercisesHeading} tabindex="-1">Exercises</h2>
-		{#if draft.exercises.length === 0}
-			<p class="quiet">None yet. A workout needs at least one.</p>
-		{/if}
-		<ReorderList
-			items={draft.exercises}
-			nameOf={nameInList}
-			onmove={move}
-			canMove={(from, to) => canMoveOnePlace(draft.exercises, from, (to - from) as Step)}
-			groupOf={supersetOf}
-		>
-			{#snippet row(exercise, index)}
-				{const name = $derived(nameInList(exercise, index))}
-				{const superset = $derived(supersetOf(index))}
-				<h3>{nameOfExercise(exercise.exerciseId)}</h3>
-				{#if superset}
-					<p class="superset">{labelSuperset(superset)}</p>
-				{/if}
-				<div class="field" role="group" aria-label="Sets of {name}">
-					<span aria-hidden="true">Sets</span>
-					<Stepper whole label="Sets of {name}" bind:value={exercise.sets} />
+			<Card as="section">
+				<div class="exercises">
+					<h2 class="type-section-heading" bind:this={exercisesHeading} tabindex="-1">Exercises</h2>
+					{#if draft.exercises.length === 0}
+						<p class="quiet type-secondary">None yet. A workout needs at least one.</p>
+					{/if}
+					<ReorderList
+						items={draft.exercises}
+						nameOf={nameInList}
+						onmove={move}
+						canMove={(from, to) => canMoveOnePlace(draft.exercises, from, (to - from) as Step)}
+						groupOf={supersetOf}
+					>
+						{#snippet row(exercise, index)}
+							{const name = $derived(nameInList(exercise, index))}
+							{const superset = $derived(supersetOf(index))}
+							<h3 class="type-section-heading">{nameOfExercise(exercise.exerciseId)}</h3>
+							{#if superset}
+								<p class="superset type-secondary">{labelSuperset(superset)}</p>
+							{/if}
+							<div class="field" role="group" aria-label="Sets of {name}">
+								<span aria-hidden="true">Sets</span>
+								<Stepper whole label="Sets of {name}" bind:value={exercise.sets} />
+							</div>
+							<div class="field" role="group" aria-label="Fewest reps of {name}">
+								<span aria-hidden="true">Fewest reps</span>
+								<Stepper whole label="Fewest reps of {name}" bind:value={exercise.minReps} />
+							</div>
+							<div class="field" role="group" aria-label="Most reps of {name}">
+								<span aria-hidden="true">Most reps</span>
+								<Stepper whole label="Most reps of {name}" bind:value={exercise.maxReps} />
+							</div>
+							<label class="failure">
+								<input
+									type="checkbox"
+									aria-label="Go to failure: {name}"
+									bind:checked={exercise.toFailure}
+								/>
+								Go to failure
+							</label>
+							<ExerciseExtras
+								{exercise}
+								{name}
+								{restTimerLength}
+								canGroup={index < draft.exercises.length - 1 && (!superset || superset.isLast)}
+								ongroup={() => regroup(exercise.id, groupWithNext)}
+								ontakeout={() => regroup(exercise.id, takeOutOfSuperset)}
+							/>
+						{/snippet}
+						{#snippet actions(exercise, index)}
+							<Button
+								variant="round"
+								label="Remove {nameInList(exercise, index)}"
+								onclick={() => remove(index)}
+							>
+								<Icon name="bin" />
+							</Button>
+						{/snippet}
+					</ReorderList>
+					<p class="visually-hidden" role="status">{announcement}</p>
+					<Button variant="soft" size="large" onclick={() => (isPicking = true)}>
+						Add exercise
+					</Button>
 				</div>
-				<div class="field" role="group" aria-label="Fewest reps of {name}">
-					<span aria-hidden="true">Fewest reps</span>
-					<Stepper whole label="Fewest reps of {name}" bind:value={exercise.minReps} />
-				</div>
-				<div class="field" role="group" aria-label="Most reps of {name}">
-					<span aria-hidden="true">Most reps</span>
-					<Stepper whole label="Most reps of {name}" bind:value={exercise.maxReps} />
-				</div>
-				<label class="failure">
-					<input
-						type="checkbox"
-						aria-label="Go to failure: {name}"
-						bind:checked={exercise.toFailure}
-					/>
-					Go to failure
-				</label>
-				<ExerciseExtras
-					{exercise}
-					{name}
-					{restTimerLength}
-					canGroup={index < draft.exercises.length - 1 && (!superset || superset.isLast)}
-					ongroup={() => regroup(exercise.id, groupWithNext)}
-					ontakeout={() => regroup(exercise.id, takeOutOfSuperset)}
-				/>
-			{/snippet}
-			{#snippet actions(exercise, index)}
-				<Button
-					variant="round"
-					label="Remove {nameInList(exercise, index)}"
-					onclick={() => remove(index)}
-				>
-					<Icon name="bin" />
-				</Button>
-			{/snippet}
-		</ReorderList>
-		<p class="visually-hidden" role="status">{announcement}</p>
-		<Button variant="soft" size="large" onclick={() => (isPicking = true)}>Add exercise</Button>
+			</Card>
+		</div>
+
+		<SaveBar
+			hasWaitingProposal={editing.hasWaitingProposal}
+			{hasWorkoutInProgress}
+			{problems}
+			{refusal}
+			{isSending}
+			onsave={save}
+		/>
 	</div>
-
-	<SaveBar
-		hasWaitingProposal={editing.hasWaitingProposal}
-		{hasWorkoutInProgress}
-		{problems}
-		{refusal}
-		{isSending}
-		onsave={save}
-	/>
 
 	<Panel bind:open={isPicking} title="Add exercise">
 		<ExercisePicker {exercises} onpick={({ id }) => add(id)} />
@@ -256,10 +269,15 @@
 {/if}
 
 <style>
-	.fields {
+	.sections,
+	.exercises {
 		display: flex;
 		flex-direction: column;
-		gap: var(--gap-sections);
+		gap: var(--gap-cards);
+	}
+
+	.exercises {
+		gap: var(--space-3);
 	}
 
 	p {
@@ -268,20 +286,22 @@
 	}
 
 	.quiet {
+		margin-top: var(--space-2);
 		color: var(--color-quiet);
-		font-size: var(--text-second);
+	}
+
+	.exercises .quiet {
+		margin-top: 0;
 	}
 
 	h3 {
 		margin: 0 0 var(--space-2);
-		font-size: var(--text-body);
 		overflow-wrap: anywhere;
 	}
 
 	.superset {
 		margin-bottom: var(--space-2);
 		color: var(--color-main);
-		font-size: var(--text-second);
 		font-weight: 700;
 	}
 
@@ -296,6 +316,15 @@
 
 	.field > :global(.stepper) {
 		width: 13rem;
+	}
+
+	/* The guide's "Stepper number", which the shared stepper can't be given as a class. */
+	.field :global(.stepper input) {
+		font-family: var(--font-title);
+		font-size: 2.5rem;
+		font-stretch: 116%;
+		font-weight: 800;
+		letter-spacing: -0.02em;
 	}
 
 	.failure {

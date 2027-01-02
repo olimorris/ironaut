@@ -4,6 +4,7 @@
 	import { moveInRotation } from '#lib/setup/edit/index.ts';
 	import type { SetupToEdit } from '#lib/server/setups/index.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import { askBeforeLeaving } from './leaving.ts';
@@ -77,31 +78,40 @@
 	{/snippet}
 </PageHeader>
 
-<p>Workouts come round in this order, then start again.</p>
-<!-- A move made while it's sending wouldn't be saved. -->
-<div inert={isSending}>
-	<ReorderList items={places} nameOf={nameInList} onmove={move}>
-		{#snippet row(place)}
-			<h2>{workoutName(place.key)}</h2>
-		{/snippet}
-	</ReorderList>
+<div class="sections">
+	<Card>
+		<p>Workouts come round in this order, then start again.</p>
+		<!-- A move made while it's sending wouldn't be saved. -->
+		<div inert={isSending}>
+			<ReorderList items={places} nameOf={nameInList} onmove={move}>
+				{#snippet row(place)}
+					<h2 class="type-section-heading">{workoutName(place.key)}</h2>
+				{/snippet}
+			</ReorderList>
+		</div>
+	</Card>
+
+	<SaveBar
+		hasWaitingProposal={editing.hasWaitingProposal}
+		{hasWorkoutInProgress}
+		{refusal}
+		{isSending}
+		onsave={save}
+	/>
 </div>
 
-<SaveBar
-	hasWaitingProposal={editing.hasWaitingProposal}
-	{hasWorkoutInProgress}
-	{refusal}
-	{isSending}
-	onsave={save}
-/>
-
 <style>
+	.sections {
+		display: flex;
+		flex-direction: column;
+		gap: var(--gap-cards);
+	}
+
 	p {
 		margin: 0;
 	}
 
 	h2 {
-		font-size: var(--text-body);
 		overflow-wrap: anywhere;
 	}
 </style>

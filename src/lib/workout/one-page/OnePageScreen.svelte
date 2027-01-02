@@ -1,4 +1,7 @@
-<!-- The whole workout on one scrolling page. It only draws what `OnePageWorkout` gives it. -->
+<!--
+	The whole workout on one scrolling page, with the current set beside it on a wide screen. It only
+	draws what `OnePageWorkout` gives it.
+-->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -6,6 +9,7 @@
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import { FOCUS, type OnePageWorkout } from '../one-page.svelte.ts';
 	import UnsentSets from '../UnsentSets.svelte';
+	import CurrentSetPane from './CurrentSetPane.svelte';
 	import ExerciseSets from './ExerciseSets.svelte';
 	import Panels from './Panels.svelte';
 	import TopBar from './TopBar.svelte';
@@ -46,15 +50,20 @@
 <!-- An on-screen keyboard can make the page shorter. -->
 <svelte:window onresize={keepFocusedSetClear} />
 
+<!--
+	The current set is the first pane and the list, with its header, the second. Every layout has both,
+	and CSS hides the first where there's no room beside or above the list.
+-->
 <TwoPanes>
 	{#snippet first()}
+		<CurrentSetPane {workout} />
+	{/snippet}
+	{#snippet second()}
 		<TopBar {workout} bind:height={topHeight} />
 		<!-- No gap below the top bar, so the place kept for the line adds only its own height. -->
 		<div>
 			<UnsentSets count={workout.unsentSetCount} holdsPlace />
 		</div>
-	{/snippet}
-	{#snippet second()}
 		<div
 			class="sets"
 			bind:this={screen}
@@ -128,8 +137,75 @@
 		scroll-margin-bottom: calc(var(--room-message) + var(--space-2));
 	}
 
-	/* The top bar is in the other pane. */
-	:global(:root[data-layout='split']) .sets :global(:is(li, input, button)) {
-		scroll-margin-top: var(--space-2);
+	/* A phone, the closed folding phone and upright have the list alone. */
+	:global(.two-panes:has(.current-set) > .pane:first-child) {
+		display: none;
+	}
+
+	/* A folding phone open on its side: the current set ends at the fold, and fills its half. */
+	:global(:root[data-layout='split'] .two-panes:has(.current-set) > .pane:first-child) {
+		display: flex;
+		padding: 0;
+	}
+
+	/* The list's header stays at the very top of its half. */
+	:global(:root[data-layout='split'] .two-panes:has(.current-set) > .pane:last-child) {
+		padding-top: 0;
+	}
+
+	/* A desktop too narrow for two columns: the current set is above the list, edge to edge. */
+	@media (min-width: 768px) {
+		:global(:root:not([data-layout='split']) .two-panes:has(.current-set) > .pane:first-child) {
+			display: flex;
+			margin: calc(-1 * var(--space-5)) calc(-1 * var(--page-side)) 0;
+		}
+
+		/* Rest and Finish are along the bottom here, unless the next rules move them. */
+		:global(:root:not([data-layout='split']) main:has(.current-set)) {
+			padding-bottom: calc(var(--room-bottom) + var(--space-5) + var(--room-message));
+		}
+	}
+
+	/*
+	 * A wider one: two halves that scroll by themselves, as on the open folding phone, so the current set
+	 * stays in view. The frame is as tall as the screen.
+	 */
+	@media (min-width: 1000px) {
+		:global(:root:not([data-layout='split']) .frame:has(.current-set)) {
+			height: 100dvh;
+		}
+
+		:global(:root:not([data-layout='split']) .column:has(.current-set)) {
+			min-height: 0;
+		}
+
+		:global(:root:not([data-layout='split']) main:has(.current-set)) {
+			min-height: 0;
+			padding: 0;
+		}
+
+		:global(:root:not([data-layout='split']) .two-panes:has(.current-set)) {
+			display: grid;
+			flex: 1;
+			grid-template-columns: 50% minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr);
+			gap: 0;
+			min-height: 0;
+		}
+
+		:global(:root:not([data-layout='split']) .two-panes:has(.current-set) > .pane) {
+			/* Or hidden text escapes it and stretches the page. */
+			position: relative;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+
+		:global(:root:not([data-layout='split']) .two-panes:has(.current-set) > .pane:first-child) {
+			margin: 0;
+		}
+
+		:global(:root:not([data-layout='split']) .two-panes:has(.current-set) > .pane:last-child) {
+			padding: 0 var(--page-side) calc(2rem + var(--safe-bottom) + var(--room-message));
+		}
 	}
 </style>

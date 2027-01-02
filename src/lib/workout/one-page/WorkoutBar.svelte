@@ -29,7 +29,7 @@
 </div>
 
 <style>
-	/* A phone, and a folding phone upright: along the bottom. */
+	/* A phone, a folding phone upright and a narrow desktop: along the bottom. */
 	.workout-bar {
 		position: fixed;
 		right: var(--room-right);
@@ -110,13 +110,20 @@
 		display: none;
 	}
 
-	/* A desktop: at the right of the top bar, which it's inside. */
-	@media (min-width: 768px) {
+	/* A desktop too narrow for two columns: along the bottom, as on a phone. */
+	@media (min-width: 768px) and (max-width: 999.98px) {
+		:global(:root:not([data-layout='split']):has(.workout-bar)) {
+			--room-bottom: calc(var(--height-workout-bar) + var(--safe-bottom));
+		}
+	}
+
+	/* A wide desktop: at the right of the list's header, which it's inside. */
+	@media (min-width: 1000px) {
 		:global(:where(:root:not([data-layout='split']))) .workout-bar {
 			position: static;
 			flex: none;
 			height: auto;
-			margin-left: var(--space-3);
+			margin-left: auto;
 			padding: 0;
 			border: 0;
 			background: transparent;

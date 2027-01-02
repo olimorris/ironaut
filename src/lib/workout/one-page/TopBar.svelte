@@ -1,6 +1,6 @@
 <!--
 	How the workout is going, which stays in view while the sets scroll. It holds the workout bar, which
-	CSS puts at its right on a desktop, and at the foot or side of the screen elsewhere.
+	CSS puts at its right on a wide desktop, and at the foot or side of the screen elsewhere.
 -->
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
@@ -68,14 +68,6 @@
 		top: 0;
 	}
 
-	/*
-	 * Stacked, the first pane gives up its box, so that the top bar stays in view over the second one
-	 * too.
-	 */
-	:global(:root:not([data-layout='split']) .two-panes:has(.top-bar) > .pane:first-child) {
-		display: contents;
-	}
-
 	/* The icon lines up with the page's edge, not the space around it that can be tapped. */
 	.top-bar > :global(.back) {
 		margin-left: calc(-1 * var(--space-2));
@@ -95,5 +87,20 @@
 	p {
 		margin: 0;
 		color: var(--color-quiet);
+	}
+
+	/*
+	 * Beside the current set: rest and Finish are in this half of the page, and go under the name when
+	 * there isn't room for both. The half scrolls, not the page.
+	 */
+	@media (min-width: 1000px) {
+		:global(:where(:root:not([data-layout='split']))) .top-bar {
+			top: 0;
+			flex-wrap: wrap;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .title {
+			flex-basis: 6rem;
+		}
 	}
 </style>

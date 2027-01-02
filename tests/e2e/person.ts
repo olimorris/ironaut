@@ -998,6 +998,11 @@ export class Person {
 		}
 	}
 
+	/** Whether a screen reader can find a button with this name. */
+	async isNamedButton(name: string) {
+		return (await this.page.$(`::-p-aria([name="${name}"][role="button"])`)) !== null;
+	}
+
 	/** What each element matching the selector says. */
 	readTexts(selector: string) {
 		return this.page.$$eval(selector, (elements) =>

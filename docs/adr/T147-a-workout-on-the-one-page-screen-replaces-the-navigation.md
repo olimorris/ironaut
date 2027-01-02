@@ -3,6 +3,7 @@ date: 2027-01-02
 topics: ["layout"]
 paths: ["src/routes/+layout.svelte", "src/app.css", "src/lib/workout/one-page/**"]
 amends: [6]
+amended_by: [T152]
 ---
 
 # A workout on the one-page screen replaces the navigation, which the frame tells by the workout bar being on the page

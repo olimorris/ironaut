@@ -189,7 +189,7 @@
 		padding: var(--space-3) var(--space-3-5);
 		border: 1.5px solid var(--color-field);
 		border-radius: var(--radius-input);
-		background: var(--color-card);
+		background: var(--color-track);
 		color: var(--color-text);
 		font: inherit;
 		font-size: var(--text-section);

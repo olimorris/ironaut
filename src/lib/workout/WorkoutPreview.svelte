@@ -16,7 +16,6 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import { toLabel } from '#lib/ui/ExercisePicker.svelte';
-	import ListRow from '#lib/ui/ListRow.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import { formatConverted, type WeightUnit } from '#lib/weight.ts';
@@ -85,14 +84,6 @@
 		target
 			? `Next target: ${formatConverted(target.weight, unit)} x ${target.reps}`
 			: 'Needs a starting weight';
-
-	const describeExercise = (exercise: ExercisePreview) => [
-		...(exercise.mainMuscles.length > 0 ? [exercise.mainMuscles.map(toLabel).join(', ')] : []),
-		describeTarget(exercise),
-		...(exercise.superset ? [labelSuperset(exercise.superset)] : []),
-		...(exercise.restSeconds === undefined ? [] : [describeRestTime(exercise.restSeconds)]),
-		...(exercise.note === undefined ? [] : [`Note: ${exercise.note}`])
-	];
 </script>
 
 <Panel bind:open {title} detail={lastDone} onclose={closed}>
@@ -108,11 +99,25 @@
 					last: exercise.superset?.isLast
 				}}
 			>
-				<ListRow
-					title={exercise.name}
-					detail={describeSets(exercise)}
-					lines={describeExercise(exercise)}
-				/>
+				<div class="words">
+					<span class="name">{exercise.name}</span>
+					<span class="type-secondary">{describeSets(exercise)}</span>
+					{#if exercise.mainMuscles.length > 0}
+						<span class="type-secondary">{exercise.mainMuscles.map(toLabel).join(', ')}</span>
+					{/if}
+					<span class={exercise.target ? 'target type-list-target' : 'type-secondary'}>
+						{describeTarget(exercise)}
+					</span>
+					{#if exercise.superset}
+						<span class="type-secondary">{labelSuperset(exercise.superset)}</span>
+					{/if}
+					{#if exercise.restSeconds !== undefined}
+						<span class="type-secondary">{describeRestTime(exercise.restSeconds)}</span>
+					{/if}
+					{#if exercise.note !== undefined}
+						<span class="type-secondary">Note: {exercise.note}</span>
+					{/if}
+				</div>
 			</li>
 		{/each}
 	</Card>
@@ -126,60 +131,62 @@
 		<Button size="large" onclick={onstart}>Start {title}</Button>
 	{/if}
 	{#if edit}
-		{#if edit.isOffline}
-			<p>Editing needs a connection.</p>
-		{/if}
-		{#if isConfirming}
-			<WarningBox title="Remove {title}?" role="alert">
-				Past workouts stay in History.
-				{#if edit.hasWaitingProposal}
-					The change that's waiting for you on Setup can't be accepted afterwards.
-				{/if}
-				{#if isInProgress}
-					The workout in progress on this device keeps the version it started with.
-				{/if}
-			</WarningBox>
-			<div role="alert">
-				{#if removeProblem}<WarningBox title={removeProblem} />{/if}
-			</div>
-			<Button
-				variant="delete"
-				size="large"
-				disabled={edit.isOffline || isRemoving}
-				onclick={remove}
-			>
-				Remove {title}
-			</Button>
-			<Button
-				variant="outlined"
-				size="large"
-				{@attach takeFocus}
-				onclick={() => (isConfirming = false)}
-			>
-				Keep it
-			</Button>
-		{:else}
-			<Button
-				variant="outlined"
-				size="large"
-				href={edit.isOffline ? undefined : '/workouts/edit'}
-				query={edit.query}
-				disabled={edit.isOffline}
-			>
-				Edit
-			</Button>
-			<Button
-				variant="delete"
-				size="large"
-				disabled={edit.isOffline || edit.whyKept !== null}
-				onclick={() => (isConfirming = true)}
-			>
-				Remove workout
-			</Button>
-			{#if edit.whyKept}
-				<p>{edit.whyKept}</p>
+		<div class="edit">
+			{#if edit.isOffline}
+				<p class="type-secondary">Editing needs a connection.</p>
 			{/if}
-		{/if}
+			{#if isConfirming}
+				<WarningBox title="Remove {title}?" role="alert">
+					Past workouts stay in History.
+					{#if edit.hasWaitingProposal}
+						The change that's waiting for you on Setup can't be accepted afterwards.
+					{/if}
+					{#if isInProgress}
+						The workout in progress on this device keeps the version it started with.
+					{/if}
+				</WarningBox>
+				<div role="alert">
+					{#if removeProblem}<WarningBox title={removeProblem} />{/if}
+				</div>
+				<Button
+					variant="delete"
+					size="large"
+					disabled={edit.isOffline || isRemoving}
+					onclick={remove}
+				>
+					Remove {title}
+				</Button>
+				<Button
+					variant="outlined"
+					size="large"
+					{@attach takeFocus}
+					onclick={() => (isConfirming = false)}
+				>
+					Keep it
+				</Button>
+			{:else}
+				<Button
+					variant="outlined"
+					size="large"
+					href={edit.isOffline ? undefined : '/workouts/edit'}
+					query={edit.query}
+					disabled={edit.isOffline}
+				>
+					Edit
+				</Button>
+				<Button
+					variant="delete"
+					size="large"
+					disabled={edit.isOffline || edit.whyKept !== null}
+					onclick={() => (isConfirming = true)}
+				>
+					Remove workout
+				</Button>
+				{#if edit.whyKept}
+					<p class="type-secondary">{edit.whyKept}</p>
+				{/if}
+			{/if}
+		</div>
 	{/if}
 </Panel>
 
@@ -214,9 +221,38 @@
 		position: absolute;
 	}
 
+	.words {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		min-height: var(--height-row);
+		padding: var(--space-2) 0;
+		overflow-wrap: anywhere;
+	}
+
+	.words span:not(.name, .target) {
+		color: var(--color-quiet);
+	}
+
+	.name {
+		font-weight: 600;
+	}
+
+	.target {
+		margin: var(--space-1) 0;
+	}
+
+	/* A rule parts starting the workout from changing it. */
+	.edit {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3-5);
+		padding-top: var(--space-3-5);
+		border-top: 1px solid var(--color-line);
+	}
+
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-second);
 	}
 </style>

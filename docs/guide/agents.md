@@ -69,22 +69,24 @@ The agent should then tell you what would change, and that you have to accept it
 
 ### 3. Read the proposal
 
-In Ironaut, open **Setup**. Under **Proposed change** you'll see:
+In Ironaut, open **Setup**. The proposal is at the top, and you'll see:
 
-- A list of what would change, written by Ironaut and not by the agent
-- **Custom exercises it would add**, if the proposal came from an [imported file](changing-your-setup.md#export-and-import). Exercises your agent created are already in **Exercises**
-- **What it would have done**: how targets would have differed over your last 10 workouts. With no workouts yet, it says there's nothing to replay
-- **Workout screen**: pictures of the current and proposed layouts, if the layout changes
+- A heading and what would change, written by Ironaut and not by the agent. If the only change is one exercise's rep range or number of sets, the heading says it, with the **Now** and **After** values. Otherwise every change is listed
+- Under **What you'd notice**:
+  - **What it would have done**: how targets would have differed over your last 10 workouts. With no workouts yet, it says there's nothing to replay
+  - **Workout screen**: pictures of the current and proposed layouts, if the layout changes
+  - **Custom exercises it would add**, if the proposal came from an [imported file](changing-your-setup.md#export-and-import). Exercises your agent created are already in **Exercises**
+- On a computer, **In your setup file**: the lines of your setup that would change
 
-Read the list against what you asked for: the days, the exercises, the sets and rep ranges, and the rules for targets.
+Read the changes against what you asked for: the days, the exercises, the sets and rep ranges, and the rules for targets.
 
 ### 4. Ask for changes, if you want any
 
-Tell your agent what's wrong: "Swap the deadlift for a Romanian deadlift, and rest two days between workouts." It sends a new proposal. The old one stays on the Setup page until you **Reject** it.
+Tell your agent what's wrong: "Swap the deadlift for a Romanian deadlift, and rest two days between workouts." It sends a new proposal. The old one stays on the Setup page until you press **Keep as is**.
 
 ### 5. Accept it
 
-Press **Accept**. Your next workout uses the new setup. A workout in progress keeps the old one.
+Press **Accept change**. Your next workout uses the new setup. A workout in progress keeps the old one.
 
 If you accept one of several waiting proposals, the others can then only be rejected.
 

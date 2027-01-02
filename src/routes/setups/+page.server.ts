@@ -16,6 +16,7 @@ import {
 } from '#lib/server/setups/index.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
 import type { Setup } from '#lib/setup/index.ts';
+import { diffSetupFiles, findShortChange } from './change-review.ts';
 import { describeDays } from './describe-setup.ts';
 import { previewProposal } from './preview.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -42,12 +43,21 @@ export const load: PageServerLoad = ({ locals }) => {
 			const { changes, exercisesToAdd } = proposal;
 			const pendingIds = exercisesToAdd.map((exercise) => exercise.id);
 			const setup = toCurrentFormat(db, userId, proposal.setup, pendingIds);
+			// One that's out of date was made against an earlier setup than the current one.
+			const both =
+				!isOutOfDate && currentSetup.ok && setup.ok
+					? ([currentSetup.setup, setup.setup] as const)
+					: null;
 			return {
 				id,
 				createdAt,
 				isOutOfDate,
 				changes,
 				exercisesToAdd,
+				// An exercise to add is a second change, which a short heading would leave out.
+				shortChange:
+					both && exercisesToAdd.length === 0 ? findShortChange(...both, exerciseNames) : null,
+				fileLines: both ? diffSetupFiles(...both) : null,
 				// One that's out of date can't be accepted, and its base is no longer the current setup.
 				preview: isOutOfDate ? null : previewProposal(db, userId, id, currentSetup, setup)
 			};

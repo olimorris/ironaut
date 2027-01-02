@@ -515,13 +515,13 @@ export class Person {
 
 	/** What the Setup screen says the waiting proposal would change. */
 	readProposedChanges() {
-		return this.page.$$eval('.proposal > ul:first-of-type > li', (items) =>
+		return this.page.$$eval('.proposal .changes > ul > li', (items) =>
 			items.map((item) => item.textContent)
 		);
 	}
 
 	async acceptProposal() {
-		await this.tapButton('Accept');
+		await this.tapButton('Accept change');
 		await this.sees('Accepted. Your setup is updated.');
 	}
 
@@ -758,7 +758,7 @@ export class Person {
 		const input = await this.page.waitForSelector('input#setup-file');
 		await input!.uploadFile(path);
 		await this.tapButton('Import setup');
-		await this.sees('Proposed change');
+		await this.sees('Keep as is');
 	}
 
 	/** Downloads the setup file. Returns its path and what's in it. */

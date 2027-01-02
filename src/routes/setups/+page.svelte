@@ -9,7 +9,7 @@
 	import TwoPanes from '#lib/ui/TwoPanes.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import ChangeList from './ChangeList.svelte';
-	import ProposalPreview from './ProposalPreview.svelte';
+	import ChangeReview from './ChangeReview.svelte';
 	import SetupLinks from './SetupLinks.svelte';
 	import type { PageProps } from './$types';
 
@@ -50,15 +50,8 @@
 		};
 	});
 
-	/** Such as "Zercher carry: barbell. Works abs, and also traps". */
-	function describeExercise(
-		exercise: PageProps['data']['waitingProposals'][number]['exercisesToAdd'][number]
-	) {
-		const main = exercise.mainMuscles.join(', ').replaceAll('-', ' ');
-		const secondary = exercise.secondaryMuscles.join(', ').replaceAll('-', ' ');
-		const also = secondary ? `, and also ${secondary}` : '';
-		return `${exercise.name}: ${exercise.equipment}. Works ${main}${also}`;
-	}
+	/** A screen has one coral button, so only this proposal's accept button is. */
+	let firstAcceptable = $derived(data.waitingProposals.find(({ isOutOfDate }) => !isOutOfDate));
 
 	let undoForm: HTMLFormElement;
 
@@ -89,46 +82,15 @@
 		<PageHeader title="Setup" />
 		<SetupLinks />
 
-		{#each data.waitingProposals as proposal, i (proposal.id)}
-			<section id="proposal-{proposal.id}">
-				<h2>Proposed change</h2>
-				<Card class="proposal">
-					<p class="quiet">Proposed {dateFormat.format(proposal.createdAt)}</p>
-					{#if proposal.isOutOfDate}
-						<WarningBox
-							title="Your setup or Ironaut's setup format has changed since this was proposed"
-						>
-							It can't be accepted. The list shows what it would have changed at the time.
-						</WarningBox>
-					{/if}
-					{#if proposal.changes.length > 0}
-						<ChangeList changes={proposal.changes} />
-					{:else}
-						<p>Nothing would change.</p>
-					{/if}
-					{#if !proposal.isOutOfDate && proposal.exercisesToAdd.length > 0}
-						<h3>Custom exercises it would add</h3>
-						<ChangeList changes={proposal.exercisesToAdd.map(describeExercise)} />
-					{/if}
-					{#if proposal.preview}
-						<ProposalPreview preview={proposal.preview} unit={data.unit} />
-					{/if}
-					<div class="decisions">
-						{#if !proposal.isOutOfDate}
-							<form method="POST" action="?/accept" {@attach send}>
-								<input type="hidden" name="proposalId" value={proposal.id} />
-								<Button type="submit" variant={i === 0 ? 'filled' : 'soft'} disabled={isSending}>
-									Accept
-								</Button>
-							</form>
-						{/if}
-						<form method="POST" action="?/reject" {@attach send}>
-							<input type="hidden" name="proposalId" value={proposal.id} />
-							<Button type="submit" variant="outlined" disabled={isSending}>Reject</Button>
-						</form>
-					</div>
-				</Card>
-			</section>
+		{#each data.waitingProposals as proposal (proposal.id)}
+			<ChangeReview
+				{proposal}
+				proposedOn={dateFormat.format(proposal.createdAt)}
+				unit={data.unit}
+				isMainChoice={proposal.id === firstAcceptable?.id}
+				{isSending}
+				{send}
+			/>
 		{/each}
 
 		<section>
@@ -246,7 +208,6 @@
 
 <style>
 	section,
-	section :global(.proposal),
 	section :global(.revision) {
 		display: flex;
 		flex-direction: column;
@@ -283,12 +244,6 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: var(--space-2);
-	}
-
-	.decisions {
-		display: flex;
-		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
 

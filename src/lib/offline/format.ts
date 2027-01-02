@@ -17,4 +17,4 @@ export const LOGGED_BY_HEADER = 'x-ironaut-logged-by';
  * The format of what's downloaded for doing workouts offline. Raise it whenever `SavedData` changes, so
  * that a copy saved by another version is ignored instead of being read wrongly.
  */
-export const SAVED_DATA_FORMAT = 2;
+export const SAVED_DATA_FORMAT = 3;

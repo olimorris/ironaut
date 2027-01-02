@@ -2,7 +2,7 @@
 date: 2026-12-31
 topics: ["database", "setup", "sign-in", "api"]
 paths: ["src/lib/equipment/**", "src/lib/server/equipment/**", "src/routes/api/**"]
-amended_by: [T131]
+amended_by: [T131, T134]
 ---
 
 # Equipment is stored per person and never in a setup, and the /api/v1 routes share one set of rules

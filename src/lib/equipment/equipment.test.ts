@@ -65,11 +65,20 @@ describe('input', () => {
 		['weights.listKg', { ...piece, weights: { listKg: [] } }],
 		['weights.listKg', { ...piece, weights: { listKg: [5, '10'] } }],
 		['weights.stepKg', { ...piece, weights: { listKg: [5], stepKg: 1 } }],
+		['barKg', { ...piece, barKg: -1 }],
+		['barKg', { ...piece, barKg: 2001 }],
+		['barKg', { ...piece, barKg: null }],
+		['barKg', { ...piece, type: 'cable', barKg: 20 }],
 		['userId', { ...piece, userId: 2 }]
 	])('names %s when it is wrong', (field, input) => {
 		expect(readNewEquipment(input)).toEqual({
 			problem: { field, message: expect.any(String) }
 		});
+	});
+
+	test('takes a bar weight for a barbell', () => {
+		expect(readNewEquipment({ ...piece, barKg: 0 })).toEqual({ value: { ...piece, barKg: 0 } });
+		expect(readEquipmentChange({ barKg: 15 })).toEqual({ value: { barKg: 15 } });
 	});
 
 	test("can't change the type", () => {

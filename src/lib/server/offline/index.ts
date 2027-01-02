@@ -1,6 +1,7 @@
 import type { OfflineDownload } from '../../offline/download.ts';
 import type { Db } from '../db/index.ts';
 import { listEquipment } from '../equipment/index.ts';
+import { readPlates } from '../equipment/plates.ts';
 import { listUserExercises } from '../exercises/index.ts';
 import { workoutsClearedAt } from '../history/cleared-at.ts';
 import { readHistory } from '../history/index.ts';
@@ -20,6 +21,7 @@ export function readOfflineDownload(db: Db, userId: number): OfflineDownload {
 		currentSetup: { revision, setup },
 		exercises: listUserExercises(db, userId),
 		equipment: listEquipment(db, userId),
+		platesKg: readPlates(db, userId),
 		weightUnit: weightUnit(db, userId),
 		history: neededHistory(history, rotationLength(setup)),
 		workoutsClearedAt: workoutsClearedAt(db, userId)?.toISOString() ?? null

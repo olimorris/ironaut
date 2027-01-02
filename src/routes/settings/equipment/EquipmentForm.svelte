@@ -12,6 +12,7 @@
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import type { WeightUnit } from '#lib/weight.ts';
 	import {
+		barFieldFor,
 		describeEvery,
 		fieldsFor,
 		readForm,
@@ -39,18 +40,22 @@
 
 	let name = $state(opened.piece?.name ?? '');
 	let types = $state<string[]>(opened.piece ? [opened.piece.type] : []);
-	let fields = $state(fieldsFor(opened.piece?.weights, opened.unit));
+	let fields = $state({
+		...fieldsFor(opened.piece?.weights, opened.unit),
+		bar: barFieldFor(opened.piece?.barKg, opened.unit)
+	});
 
 	let result = $derived(
-		readForm({ ...fields, name, type: types[0] ?? '' }, opened.unit, opened.piece?.weights)
+		readForm({ ...fields, name, type: types[0] ?? '' }, opened.unit, opened.piece)
 	);
 	/** The weights as they'd be saved, once the weight fields make sense. */
 	let preview = $derived.by(() => {
-		// The name and type don't change the weights, so stand-ins let them show before those are filled in.
+		// The name, type and bar don't change the weights, so stand-ins let them show before those are
+		// filled in. A machine has no bar.
 		const read = readForm(
-			{ ...fields, name: 'Preview', type: EQUIPMENT_TYPES[0] },
+			{ ...fields, name: 'Preview', type: 'machine' },
 			opened.unit,
-			opened.piece?.weights
+			opened.piece
 		);
 		return read.value?.weights;
 	});
@@ -138,6 +143,19 @@
 			options={EQUIPMENT_TYPES}
 			bind:chosen={types}
 			error={problems.type}
+		/>
+	{/if}
+
+	{#if types[0] === 'barbell'}
+		<TextField
+			variant="form"
+			label="Bar weight ({opened.unit})"
+			name="bar"
+			hint="What the bar weighs on its own, without plates."
+			bind:value={fields.bar}
+			inputmode="decimal"
+			autocomplete="off"
+			error={problems.bar}
 		/>
 	{/if}
 

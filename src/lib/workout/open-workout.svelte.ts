@@ -143,6 +143,7 @@ export class OpenWorkout {
 	#pastSessions: readonly SessionWithSets[] = $state.raw([]);
 
 	#isFinished = $state(false);
+	#isCancelled = $state(false);
 	/** See `summary`. */
 	#summary = $state.raw<FinishSummary | null>();
 	/** Why the last change wasn't saved. */
@@ -174,9 +175,14 @@ export class OpenWorkout {
 		this.#readSavedSets();
 	}
 
-	/** True once the person has finished it, here or in another tab. Nothing can be changed then. */
+	/** True once the person has ended it, here or in another tab. Nothing can be changed then. */
 	get isFinished(): boolean {
 		return this.#isFinished;
+	}
+
+	/** Whether it was cancelled here. In another tab it's only known to have ended. */
+	get isCancelled(): boolean {
+		return this.#isCancelled;
 	}
 
 	/**
@@ -520,6 +526,19 @@ export class OpenWorkout {
 		this.#isFinished = true;
 		this.#summarizeIfFinished();
 		this.#sendWaitingSets();
+	}
+
+	/** Deletes every done set and ends the workout. Returns false if the device can't save that. */
+	cancel(): boolean {
+		if (this.isFinished) return true;
+		const isSaved = this.#tryToSave('cancel the workout', 'try again', () =>
+			this.#storage.cancelWorkout(this.#now())
+		);
+		if (!isSaved) return false;
+		this.#isCancelled = true;
+		this.refresh();
+		this.#sendWaitingSets();
+		return true;
 	}
 
 	/** Resolves once what has been done so far is on the device. See `WorkoutStorage`. */

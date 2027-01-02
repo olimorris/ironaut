@@ -6,7 +6,10 @@ import {
 	changeOwner,
 	db,
 	holdStorage,
+	inPage,
+	newPage,
 	onDevice,
+	open,
 	page,
 	press,
 	pressNamed,
@@ -20,7 +23,7 @@ import {
 	use
 } from './testing.ts';
 
-/** Leaving a finished workout on a device that's slow to save that it ended. */
+/** Leaving a finished or cancelled workout on a device that's slow to save that it ended. */
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 startApp();
@@ -68,6 +71,14 @@ async function finishWithStorageHeld() {
 	await holdStorage();
 	await pressNamed('Finish workout');
 	await press('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+}
+
+/** Cancels the workout, from the panel that Finish opens. */
+async function cancelWorkout() {
+	await pressNamed('Finish workout');
+	await pressNamed('Cancel workout');
+	await see('Cancel this workout?');
+	await pressNamed('Cancel workout');
 }
 
 const path = () => new URL(page.url()).pathname;
@@ -148,6 +159,56 @@ test.each(cases)(
 
 		await todayOffers('Push');
 		await staysFinished('Push');
+	}
+);
+
+test.each(cases)(
+	'a workout cancelled on the $screen screen goes to Today and stays gone, $connection',
+	async ({ username, connection }) => {
+		await startPush(username, connection);
+		await doFirstSet(username);
+
+		await holdStorage();
+		await cancelWorkout();
+		await see('Workout cancelled');
+		expect(await text()).not.toContain('Push done');
+		await releaseOnceReplaced();
+
+		await todayOffers('Push');
+		await staysFinished('Push');
+	}
+);
+
+test.each(usernames)(
+	'cancelling in one of two tabs, as %s, ends it in the other',
+	async (username) => {
+		await startPush(username, 'online');
+		await doFirstSet(username);
+		const otherTab = await newPage();
+		await inPage(otherTab, async () => {
+			await open('/workout');
+			await see('Barbell Bench Press');
+			await otherTab.evaluate(() => {
+				const noteFinishScreen = () => {
+					if (document.body.innerText.includes('Push done')) {
+						Object.assign(window, { hasShownFinishScreen: true });
+					}
+				};
+				new MutationObserver(noteFinishScreen).observe(document.body, {
+					childList: true,
+					subtree: true
+				});
+			});
+		});
+
+		await page.bringToFront();
+		await cancelWorkout();
+		await todayOffers('Push');
+
+		await inPage(otherTab, async () => {
+			await todayOffers('Push');
+			expect(await otherTab.evaluate(() => 'hasShownFinishScreen' in window)).toBe(false);
+		});
 	}
 );
 

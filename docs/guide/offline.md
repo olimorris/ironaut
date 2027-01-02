@@ -11,6 +11,7 @@ Open Ironaut once on each device while you're online and signed in, so that it c
 - Looking through your workouts and previewing them in **Workouts**, which you open from **Setup**
 - Logging sets, with targets, warm-ups and timers, on either workout screen
 - **Undo**, **Swap**, **Equipment** and **Finish**
+- [Cancelling a workout](working-out.md#cancel-a-workout). Sets that had reached the server are removed there when the connection returns
 - Deciding not to [save what you did to your setup](working-out.md#save-what-you-did-to-your-setup), or leaving it for later
 - Looking through recent workouts in **History**, and editing or removing their sets. The device saves at least your last 30, and older ones need a connection
 

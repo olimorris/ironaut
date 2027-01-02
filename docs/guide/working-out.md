@@ -98,6 +98,17 @@ To do the same exercise on different equipment, press **Equipment** and pick ano
 
 Press **Finish**, then **Finish workout**. The sets you've logged are kept, you can't reopen the workout, and [the Finish screen](#the-finish-screen) shows what changed. If you logged none, it doesn't count as a workout, and you go to Today.
 
+## Cancel a workout
+
+Cancel a workout to delete it, as if you had never started it:
+
+- On the screen that shows one set at a time, press **Finish**, then **Cancel workout**
+- On [the one-page screen](#the-whole-workout-on-one-page), press **Workout options** at the top, then **Cancel workout**. It's also under **Finish** while some sets aren't ticked
+
+Ironaut says how many done sets will be deleted, ticked warm-ups included, and asks first. Press **Cancel workout** again to delete them and go to Today, or **Keep workout** to carry on. You can't undo it.
+
+The workout's sets go from History, last results and targets, and the next workout stays the same. This also works [without a connection](offline.md). Sets that had already reached the server are removed there once you're back online. A workout that has ended can't be cancelled, but you can [remove its sets in History](#correct-history).
+
 ## The Finish screen
 
 When a workout ends, the Finish screen says how long it took, from when you started it to your last set. Below that is each exercise you did a working set of, including sets to failure. Warm-ups never count, so with only warm-ups done you go straight to Today.
@@ -155,13 +166,13 @@ To change a set you've ticked, take its tick back first.
 
 ### During the workout
 
-The navigation is gone until you finish. A bar with the [rest timer](#rest-timer) and **Finish** takes its place: at the foot of a phone's screen, in the strip at the side of a folding phone that's closed, open on its side or in Split View, and at the top right on a computer.
+The navigation is gone until you finish or cancel. A bar with the [rest timer](#rest-timer) and **Finish** takes its place: at the foot of a phone's screen, in the strip at the side of a folding phone that's closed, open on its side or in Split View, and at the top right on a computer.
 
 A bar at the top stays in view as you scroll. It shows the workout's name, how long it has been since you started, and how many sets are left to tick, warm-ups included. It also has three buttons:
 
 - The down arrow (**Back to Today**) opens **Today** and leaves the workout running. Press **Continue workout** to come back
 - **Undo last set** takes back your latest tick, in whichever exercise it was. The set keeps its values. Press it again to take back the one before. If that tick started the rest that's running, the rest stops
-- **Workout options** has **Add exercise**
+- **Workout options** has **Add exercise** and [**Cancel workout**](#cancel-a-workout)
 
 ### Rest timer
 

@@ -57,6 +57,13 @@ interface Target {
 	flag?: string;
 }
 
+/** What someone is told before they cancel a workout. Warm-ups that are ticked count as done. */
+export function describeSetsToDelete(doneSetCount: number): string {
+	if (doneSetCount === 0) return 'No sets are done, so none will be deleted.';
+	const sets = doneSetCount === 1 ? '1 done set' : `${doneSetCount} done sets`;
+	return `This deletes ${sets}. You can't undo it.`;
+}
+
 export class ActiveWorkout {
 	readonly #storage: WorkoutStorage;
 	readonly #data: WorkoutData;
@@ -70,6 +77,9 @@ export class ActiveWorkout {
 	#summary = $state.raw<FinishSummary | null>();
 	/** Why the set or starting weight couldn't be used. */
 	problem = $state<string | null>(null);
+	/** Why the workout couldn't be cancelled. */
+	cancelProblem = $state<string | null>(null);
+	#isCancelled = $state(false);
 	unsentSetCount = $state(0);
 
 	readonly loggedSetCount = $derived.by(() => this.#savedSets.length);
@@ -224,6 +234,11 @@ export class ActiveWorkout {
 		return this.#summary;
 	}
 
+	/** Whether it was cancelled here. In another tab it's only known to have ended. */
+	get isCancelled(): boolean {
+		return this.#isCancelled;
+	}
+
 	get dayName(): string {
 		return dayNameOf(this.#workout);
 	}
@@ -348,6 +363,24 @@ export class ActiveWorkout {
 		this.#storage.endWorkout();
 		this.#isEnded = true;
 		this.#summarizeIfFinished();
+		this.#sendWaitingSets();
+	}
+
+	/** Deletes every done set and ends the workout. If the device can't, `cancelProblem` says so. */
+	cancel() {
+		if (this.isFinished) return;
+		this.cancelProblem = null;
+		try {
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
+			this.#storage.cancelWorkout(new Date());
+		} catch (error) {
+			console.error("Couldn't cancel the workout on this device", error);
+			this.cancelProblem =
+				"This device couldn't cancel the workout. Free up some space on it, then try again.";
+			return;
+		}
+		this.#isCancelled = true;
+		this.refresh();
 		this.#sendWaitingSets();
 	}
 

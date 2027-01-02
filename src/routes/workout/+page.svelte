@@ -37,12 +37,17 @@
 
 	$effect(() => {
 		// A workout with a working set done has the Finish screen to show instead.
-		if (workout?.isFinished && workout.summary === null) void showToday();
+		if (workout?.isFinished && workout.summary === null) void showToday(workout);
 	});
 
-	/** Without a connection Today can't load, so this page stays and says that the workout is done. */
-	async function showToday() {
+	/**
+	 * Without a connection Today can't load here, so this page stays and says that the workout is done. A
+	 * cancelled workout leaves nothing to say, so it goes anyway, and the offline page shows Today.
+	 */
+	async function showToday({ isCancelled }: WorkoutOnScreen) {
 		const today = resolve('/');
+		// `Workout` holds this back until the device has saved that the workout ended.
+		if (isCancelled) return goto(today);
 		const { type } = await preloadData(today);
 		if (type === 'loaded') await goto(today);
 	}

@@ -38,7 +38,7 @@ import {
 import { dayNameReader } from '../../routes/history/names.server.ts';
 import { load as loadWorkout } from '../../routes/workout/+page.server.ts';
 import { GET as getAccount } from '../../routes/workout/account/+server.ts';
-import { ActiveWorkout, type WorkoutData } from './active-workout.svelte.ts';
+import { ActiveWorkout, describeSetsToDelete, type WorkoutData } from './active-workout.svelte.ts';
 import { OnePageWorkout, type ExerciseBlock } from './one-page.svelte.ts';
 import { OpenWorkout } from './open-workout.svelte.ts';
 import { UNPLANNED_WORKOUT_DAY } from './rotation.ts';
@@ -74,6 +74,8 @@ let ann: User;
 let localEntries: Map<string, string>;
 /** Runs before the server gets a request. It can hold it up, or throw as a lost connection does. */
 let beforeRequest: (path: string) => unknown;
+/** Runs once the server has answered. It can throw, as when the reply is lost on its way back. */
+let beforeReply: (path: string) => unknown;
 let sentPaths: string[];
 let sending: Promise<void>;
 let stopListening: () => void;
@@ -91,6 +93,7 @@ beforeEach(async () => {
 	localEntries = new Map();
 	sentPaths = [];
 	beforeRequest = () => {};
+	beforeReply = () => {};
 	sending = Promise.resolve();
 	stopListening = () => {};
 	vi.stubGlobal('localStorage', {
@@ -132,6 +135,7 @@ const connection = (async (path: string, init: RequestInit = {}) => {
 	const request = new Request(`http://localhost${path}`, init);
 	const reply = (await routes[path]({ locals: { user: ann }, request } as never)) as Response;
 	reply.headers.set(ACCOUNT_HEADER, String(ann.id));
+	await beforeReply(path);
 	return reply;
 }) as typeof fetch;
 
@@ -1588,6 +1592,222 @@ describe('ending', () => {
 
 		expect(storage().readWorkout()).toBeDefined();
 	});
+});
+
+describe.each(['one-set', 'one-page'])('cancelling on the %s screen', (screen) => {
+	type Workout = ActiveWorkout | OnePageWorkout;
+
+	function openOnScreen(data: WorkoutData): Workout {
+		stopListening();
+		const Screen = screen === 'one-set' ? ActiveWorkout : OnePageWorkout;
+		const workout = new Screen(storage(), storage().readWorkout()!, data, () => {
+			sending = sendWaitingSets(storage(), connection);
+		});
+		stopListening = onWorkoutStorageChange(() => workout.refresh());
+		return workout;
+	}
+
+	/** Starts Push, with a weight to begin at because of an earlier workout. */
+	async function startPush(): Promise<Workout> {
+		storeWorkout(1, '2026-12-28', [{}], 'legs');
+		await download();
+		const startOnScreen = screen === 'one-set' ? startWorkout : startOpenWorkout;
+		startOnScreen(storage(), { setup: defaultSetup, revision: 2 }, 'push', new Date());
+		await workoutsSaved();
+		return openOnScreen(storage().readSavedData()!);
+	}
+
+	/** Does the next working set of the bench press, without waiting for it to be sent. */
+	function doSet(workout: Workout) {
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+		if (workout instanceof ActiveWorkout) {
+			workout.changes.onDone();
+			return;
+		}
+		const isLeft = (row: { type: SetType; isDone: boolean }) =>
+			row.type === 'working' && !row.isDone;
+		workout.toggleDone(workout.exercises[0].rows.find(isLeft)!.id);
+	}
+
+	function cancel(workout: Workout) {
+		vi.setSystemTime(Date.now() + MINUTE_MS);
+		if (workout instanceof ActiveWorkout) {
+			workout.cancel();
+			return;
+		}
+		workout.showPanel({ kind: 'cancel' });
+		workout.cancelWorkout();
+	}
+
+	const doneIds = () => storage().readSets(storage().readWorkout()!.session.id).map(idOf);
+	const idOf = ({ set }: { set: WorkoutSet }) => set.id;
+	const pushSetsOnServer = () =>
+		history()
+			.filter(({ setupDay }) => setupDay === 'push')
+			.flatMap(({ sets }) => sets);
+
+	/** Nothing on the device shows the workout: not Today, History, last results or the next day. */
+	function expectNoTrace() {
+		expect(storage().readWorkout()).toBeUndefined();
+		expect(storage().readOffers()).toEqual([]);
+		const view = openToday(storage(), savedTodayData(storage())!, new Date());
+		expect(view).toMatchObject({ dayInProgress: null, nextDay: { key: 'push' } });
+		const { workouts } = listWorkouts(
+			savedHistoryList(storage(), null)!,
+			storage().readSessions(),
+			storage()
+		);
+		expect(workouts.map(({ id }) => id)).toEqual([uuid(1)]);
+	}
+
+	test('removes sent sets from the server, and ends the workout without a Finish screen', async () => {
+		const workout = await startPush();
+		doSet(workout);
+		await sending;
+		doSet(workout);
+		await sending;
+		expect(pushSetsOnServer()).toHaveLength(2);
+
+		cancel(workout);
+		expect(workout).toMatchObject({ isFinished: true, isCancelled: true, summary: null });
+		expectNoTrace();
+		await sending;
+
+		expect(pushSetsOnServer()).toEqual([]);
+		await reopenApp();
+		expectNoTrace();
+		expect(await today()).toMatchObject({ dayInProgress: null, nextDay: { key: 'push' } });
+	});
+
+	test('works with no set done, and sends nothing', async () => {
+		const workout = await startPush();
+		cancel(workout);
+		await sending;
+
+		expect(workout).toMatchObject({ isFinished: true, summary: null });
+		expectNoTrace();
+		expect(sentPaths).toEqual([]);
+	});
+
+	test('with no connection, stays cancelled when the app is reopened, and is sent later', async () => {
+		const workout = await startPush();
+		doSet(workout);
+		await sending;
+		loseConnection();
+		doSet(workout);
+		await sending;
+		const [sentId, unsentId] = doneIds();
+		cancel(workout);
+		await sending;
+
+		await reopenApp();
+		expectNoTrace();
+		expect(pushSetsOnServer().map(({ id }) => id)).toEqual([sentId]);
+		expect(storage().countWaitingSets()).toBe(1);
+
+		reconnect();
+		sentPaths = [];
+		const bodies: string[] = [];
+		await sendWaitingSets(storage(), (async (path: string, init: RequestInit = {}) => {
+			bodies.push(String(init.body));
+			return connection(path, init);
+		}) as typeof fetch);
+		expect(pushSetsOnServer()).toEqual([]);
+		expect(sentPaths.at(-1)).toBe('/api/v1/sets/edits');
+		expect(sentPaths).not.toContain('/api/v1/sets');
+		expect(bodies.join()).not.toContain(unsentId);
+		await reopenApp();
+		expectNoTrace();
+	});
+
+	test('removes a set whose reply was lost', async () => {
+		const workout = await startPush();
+		beforeReply = (path) => {
+			if (path === '/api/v1/sets') throw new TypeError('Failed to fetch');
+		};
+		doSet(workout);
+		await sending;
+		expect(pushSetsOnServer()).toHaveLength(1);
+		expect(storage().countWaitingSets()).toBe(1);
+
+		beforeReply = () => {};
+		cancel(workout);
+		await sending;
+		expect(pushSetsOnServer()).toEqual([]);
+		expectNoTrace();
+	});
+
+	test('removes a set that is being sent', async () => {
+		const workout = await startPush();
+		const isCancelled = new Promise<void>((done) => {
+			beforeReply = (path) => {
+				if (path !== '/api/v1/sets') return;
+				beforeReply = () => {};
+				cancel(workout);
+				done();
+			};
+		});
+		doSet(workout);
+		await isCancelled;
+		await sending;
+
+		expect(sentPaths.at(-1)).toBe('/api/v1/sets/edits');
+		expect(pushSetsOnServer()).toEqual([]);
+		expectNoTrace();
+	});
+
+	test('changes nothing if the device cannot save all of it, and can be tried again', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const workout = await startPush();
+		loseConnection();
+		doSet(workout);
+		doSet(workout);
+		await sending;
+		await workoutsSaved();
+		const before = { ids: doneIds(), local: new Map(localEntries) };
+		// Room for the first set's removal, and not for the second's.
+		const save = localStorage.setItem.bind(localStorage);
+		const full = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+			if (key.endsWith(before.ids[1])) throw new DOMException('Full', 'QuotaExceededError');
+			save(key, value);
+		});
+
+		cancel(workout);
+		await sending;
+		expect(workout.cancelProblem).toContain("couldn't cancel the workout");
+		expect(workout).toMatchObject({ isFinished: false, isCancelled: false });
+		if (workout instanceof OnePageWorkout) expect(workout.isPanelOpen).toBe(true);
+		expect(localEntries).toEqual(before.local);
+		await reopenApp();
+		expect(doneIds()).toEqual(before.ids);
+
+		full.mockRestore();
+		cancel(workout);
+		expect(workout).toMatchObject({ isFinished: true, cancelProblem: null });
+		await sending;
+		expectNoTrace();
+	});
+});
+
+test('the one-page screen counts ticked warm-ups among the sets that cancelling deletes', async () => {
+	storeWorkout(1, '2026-12-29');
+	await startDay();
+	const data = await pageData<WorkoutData>(loadWorkout);
+	const page = new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
+	const [warmup] = page.exercises[0].rows;
+	expect(warmup.type).toBe('warmup');
+	expect(describeSetsToDelete(page.doneSetCount)).toBe(
+		'No sets are done, so none will be deleted.'
+	);
+
+	page.toggleDone(warmup.id);
+	expect(describeSetsToDelete(page.doneSetCount)).toContain('deletes 1 done set.');
+	page.toggleDone(page.exercises[0].rows.at(-1)!.id);
+	expect(describeSetsToDelete(page.doneSetCount)).toContain('deletes 2 done sets.');
+
+	page.showPanel({ kind: 'cancel' });
+	page.closePanel();
+	expect(page).toMatchObject({ isFinished: false, doneSetCount: 2 });
 });
 
 describe('with no connection', () => {

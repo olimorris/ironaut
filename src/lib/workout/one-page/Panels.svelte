@@ -1,4 +1,4 @@
-<!-- The panels over the one-page screen: a set's type and numbers, the options of an exercise or the workout, and finishing. -->
+<!-- The panels over the one-page screen: a set's type and numbers, the options of an exercise or the workout, and finishing or cancelling. -->
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -7,6 +7,7 @@
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
+	import { describeSetsToDelete } from '../active-workout.svelte.ts';
 	import { SET_TYPES, type OnePageWorkout } from '../one-page.svelte.ts';
 	import SetNumbers from './SetNumbers.svelte';
 
@@ -23,6 +24,7 @@
 		if (panel.kind === 'swap') return 'Swap exercise';
 		if (panel.kind === 'add') return 'Add exercise';
 		if (panel.kind === 'options') return 'Workout options';
+		if (panel.kind === 'cancel') return 'Cancel this workout?';
 		return 'Finish this workout?';
 	});
 
@@ -62,6 +64,12 @@
 	{:else}
 		<Button variant="delete" size="large" onclick={() => workout.remove()}>Remove {what}</Button>
 	{/if}
+{/snippet}
+
+{#snippet askToCancel()}
+	<Button variant="delete" size="large" onclick={() => workout.showPanel({ kind: 'cancel' })}>
+		Cancel workout
+	</Button>
 {/snippet}
 
 <Panel
@@ -143,6 +151,7 @@
 		<Button variant="outlined" size="large" onclick={() => workout.showPanel({ kind: 'add' })}>
 			Add exercise
 		</Button>
+		{@render askToCancel()}
 	{:else if panel.kind === 'add'}
 		<ExercisePicker
 			exercises={workout.exercisesToPick}
@@ -151,11 +160,34 @@
 	{:else if panel.kind === 'finish'}
 		<Button size="large" onclick={() => workout.finishAnyway()}>Finish workout</Button>
 		<Button variant="outlined" size="large" onclick={() => workout.closePanel()}>Keep going</Button>
+		{@render askToCancel()}
+	{:else if panel.kind === 'cancel'}
+		<WarningBox title={describeSetsToDelete(workout.doneSetCount)} role="alert" />
+		<!-- Always here, because screen readers only announce changes to an alert they know. -->
+		<div class="problem" role="alert">
+			{#if workout.cancelProblem}<WarningBox title={workout.cancelProblem} />{/if}
+		</div>
+		<Button variant="delete" size="large" onclick={() => workout.cancelWorkout()}>
+			Cancel workout
+		</Button>
+		<Button
+			variant="outlined"
+			size="large"
+			{@attach takeFocus}
+			onclick={() => workout.closePanel()}
+		>
+			Keep workout
+		</Button>
 	{/if}
 </Panel>
 
 <style>
 	p {
 		margin: 0;
+	}
+
+	/* Leaves no gap in the panel, and stays where screen readers can find it. */
+	.problem:empty {
+		position: absolute;
 	}
 </style>

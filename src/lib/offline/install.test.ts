@@ -143,6 +143,23 @@ test('only built files, static files and the empty page are cached', async () =>
 	expect(emptyPage).not.toMatch(/\bAnn\b|@example\.com|accountId|Push|Bench/);
 });
 
+test('offline, the side navigation still has its mark and name', async () => {
+	await use();
+	await site.set('stopped');
+	await reopen();
+	await page.setViewport({ width: 1280, height: 800 });
+	await see('Next workout');
+
+	const brand = await page.waitForSelector('nav.sidebar .brand', { visible: true });
+	expect(await brand!.evaluate((element) => element.textContent!.trim())).toBe('Ironaut');
+	await vi.waitFor(async () => {
+		const drawn = await brand!.$$eval('img', (images) =>
+			images.map((image) => image.complete && image.naturalWidth > 0)
+		);
+		expect(drawn).toEqual([true, true]);
+	}, SOON);
+});
+
 // Last, because it leaves the new version running.
 test('a new version takes over once the old one is closed, and unsent sets are still there', async () => {
 	const second = buildCopy([

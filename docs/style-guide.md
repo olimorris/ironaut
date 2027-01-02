@@ -171,7 +171,13 @@ Setups use named colours and sizes, never CSS or HTML. Fixed in every setup: con
 
 ## 10. Logo
 
-A kettlebell with a visor. Its files aren't in the repo yet. Don't draw a stand-in.
+A kettlebell with a visor.
+
+| Files                                                         | Use                                                                                      |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/lib/ui/logo/logo.svg`, `logo-dark.svg`                   | The mark alone, on light and dark backgrounds. `Wordmark.svelte` puts it beside the name |
+| `static/apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Home screen icons                                                                        |
+| `static/favicon.svg`                                          | The browser tab. A simpler mark, which switches between light and dark by itself         |
 
 - Gradients belong to the logo only.
 - On the web the mark sits beside the name at the top of the side navigation.

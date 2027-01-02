@@ -1,10 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-	<rect width="512" height="512" rx="112" fill="#0b7a4e" />
-	<g transform="rotate(-35 256 256)">
-		<rect x="136" y="238" width="240" height="36" fill="#ffffff" />
-		<rect x="146" y="166" width="44" height="180" rx="16" fill="#ff7f50" />
-		<rect x="322" y="166" width="44" height="180" rx="16" fill="#ff7f50" />
-		<rect x="104" y="196" width="34" height="120" rx="14" fill="#ffffff" />
-		<rect x="374" y="196" width="34" height="120" rx="14" fill="#ffffff" />
-	</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 119 644 760" role="img" aria-label="Ironaut">
+<defs>
+<radialGradient id="light-iron" cx="0.26" cy="0.05" r="0.95">
+<stop offset="0" stop-color="#FFC48A"/>
+<stop offset=".45" stop-color="#FF7F50"/>
+<stop offset="1" stop-color="#C9304F"/>
+</radialGradient>
+<linearGradient id="light-handle" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="500">
+<stop offset="0" stop-color="#E4573F"/>
+<stop offset="1" stop-color="#9E2140"/>
+</linearGradient>
+<linearGradient id="dark-iron" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#FFB27D"/>
+<stop offset="1" stop-color="#FF6B5E"/>
+</linearGradient>
+<linearGradient id="dark-handle" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="500">
+<stop offset="0" stop-color="#FF8A70"/>
+<stop offset="1" stop-color="#DB4A4B"/>
+</linearGradient>
+</defs>
+<style>.d{display:none}@media (prefers-color-scheme:dark){.l{display:none}.d{display:inline}}</style>
+<g class="l">
+<path d="M352 520C356 430 330 380 346 300C360 226 420 196 512 196S664 226 678 300C694 380 668 430 672 520" fill="none" stroke="url(#light-handle)" stroke-width="92"/>
+<path d="M512 392C664 392 784 498 784 634C784 728 738 796 690 830C676 840 664 844 648 844H376C360 844 348 840 334 830C286 796 240 728 240 634C240 498 360 392 512 392Z" fill="url(#light-iron)"/>
+<rect x="312" y="506" width="400" height="224" rx="112" fill="#FFFFFF"/>
+<rect x="350" y="544" width="324" height="148" rx="74" fill="#1B3C86"/>
+</g>
+<g class="d">
+<path d="M352 520C356 430 330 380 346 300C360 226 420 196 512 196S664 226 678 300C694 380 668 430 672 520" fill="none" stroke="url(#dark-handle)" stroke-width="92"/>
+<path d="M512 392C664 392 784 498 784 634C784 728 738 796 690 830C676 840 664 844 648 844H376C360 844 348 840 334 830C286 796 240 728 240 634C240 498 360 392 512 392Z" fill="url(#dark-iron)"/>
+<rect x="312" y="506" width="400" height="224" rx="112" fill="#FFFFFF"/>
+<rect x="350" y="544" width="324" height="148" rx="74" fill="#14234F"/>
+</g>
 </svg>

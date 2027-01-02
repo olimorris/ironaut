@@ -30,11 +30,10 @@
 		padding: var(--space-4) var(--space-5) var(--space-5);
 	}
 
-	/* Its column doesn't fill a pane, so its card is a panel, as on a desktop. */
+	/* On a folding phone open on its side, it stays left of the fold. */
 	:global(:root[data-layout='split']) .page {
-		--section-bleed: 0px;
-		--radius-section: var(--radius-card);
-		max-width: 26rem;
+		max-width: calc(50vw - var(--room-left) - 2 * var(--page-side));
+		margin: 0;
 	}
 
 	@media (min-width: 768px) {

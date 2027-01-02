@@ -51,7 +51,7 @@
 	.body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--gap-sections);
+		gap: var(--gap-cards);
 		min-width: 0;
 	}
 
@@ -70,6 +70,22 @@
 			flex-direction: column;
 			gap: var(--gap-cards);
 			min-width: 0;
+		}
+
+		/* A card inside a card is already clear of its sides. */
+		.card .card {
+			margin: 0;
+			padding-inline: 0;
+		}
+
+		ul.list {
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+
+		ul.list > li:not(:last-child) {
+			border-bottom: 1px solid var(--color-line);
 		}
 	}
 
@@ -95,7 +111,7 @@
 		padding: var(--space-3) var(--page-side)
 			max(var(--space-3), calc(var(--safe-bottom) + var(--space-2)));
 		border-top: 1px solid var(--color-line);
-		background: var(--color-bg);
+		background: var(--color-card);
 	}
 
 	/* On a folding phone open on its side, it stays left of the fold. */

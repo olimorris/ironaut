@@ -135,92 +135,103 @@
 <Screen title="Connections" back={{ href: '/settings', label: 'Back to settings' }}>
 	<p class="status" role="status">{status}</p>
 
-	<section>
-		<h2 tabindex="-1" bind:this={headings.app}>{appsHeading}</h2>
-		{#if data.connections.length > 0}
-			<p>Disconnect anything you don't use or don't recognise.</p>
-			<Card as="ul" rows aria-label="Connected apps">
-				{#each data.connections as connection (connection.id)}
-					<li>
-						{@render endable(
-							{ ...connection, kind: 'app', name: connection.appName },
-							describe(connection)
-						)}
-					</li>
-				{/each}
-			</Card>
-			<p class="quiet">
-				Signing out doesn't disconnect these. Changing or resetting your password disconnects them
-				all.
-			</p>
-		{/if}
-	</section>
+	<Card>
+		<section>
+			<h2 tabindex="-1" bind:this={headings.app}>{appsHeading}</h2>
+			{#if data.connections.length > 0}
+				<p>Disconnect anything you don't use or don't recognise.</p>
+				<ul class="list" aria-label="Connected apps">
+					{#each data.connections as connection (connection.id)}
+						<li>
+							{@render endable(
+								{ ...connection, kind: 'app', name: connection.appName },
+								describe(connection)
+							)}
+						</li>
+					{/each}
+				</ul>
+				<p class="quiet">
+					Signing out doesn't disconnect these. Changing or resetting your password disconnects them
+					all.
+				</p>
+			{/if}
+		</section>
+	</Card>
 
-	<section>
-		<h2>Connect Claude, ChatGPT or Gemini</h2>
-		{#if data.mcpAddress}
-			<p>In the app, add a custom connector with this address:</p>
-			<Card><code>{data.mcpAddress}</code></Card>
-			<p class="quiet">
-				The app then sends you here to sign in and choose what it can do. It has to be able to reach
-				this address over the internet.
-			</p>
-		{:else}
-			<p>
-				Connecting apps is off, because <code>ORIGIN</code> isn't set on the server. Whoever runs this
-				Ironaut can turn it on.
-			</p>
-		{/if}
-	</section>
+	<Card>
+		<section>
+			<h2>Connect Claude, ChatGPT or Gemini</h2>
+			{#if data.mcpAddress}
+				<p>In the app, add a custom connector with this address:</p>
+				<div class="mcp"><code>{data.mcpAddress}</code></div>
+				<p class="quiet">
+					The app then sends you here to sign in and choose what it can do. It has to be able to
+					reach this address over the internet.
+				</p>
+			{:else}
+				<p>
+					Connecting apps is off, because <code>ORIGIN</code> isn't set on the server. Whoever runs this
+					Ironaut can turn it on.
+				</p>
+			{/if}
+		</section>
+	</Card>
 
-	<section>
-		<h2 tabindex="-1" bind:this={headings.added}>Apps you added</h2>
-		<p class="quiet">
-			Any other app that connects to MCP servers with OAuth and lets you type in a client ID and
-			secret.
-		</p>
-		{#if data.addedApps.length > 0}
-			<Card as="ul" rows aria-label="Apps you added">
-				{#each data.addedApps as app (app.id)}
-					<li class="added">
-						{@render endable({ ...app, kind: 'added' }, describeAdded(app))}
-						<a
-							class="address"
-							href={resolve('/settings/connections/apps/[id]', { id: app.id })}
-							aria-label="{app.needsAddress ? 'Add' : 'Change'} the redirect address of {app.name}"
-						>
-							{app.needsAddress ? 'Add its redirect address' : 'Change its redirect address'}
-						</a>
-					</li>
-				{/each}
-			</Card>
+	<Card>
+		<section>
+			<h2 tabindex="-1" bind:this={headings.added}>Apps you added</h2>
 			<p class="quiet">
-				Removing one ends its connections too. Changing or resetting your password removes them all.
+				Any other app that connects to MCP servers with OAuth and lets you type in a client ID and
+				secret.
 			</p>
-		{/if}
-		<Button variant="soft" size="large" href="/settings/connections/new-app">
-			Add another app
-		</Button>
-	</section>
+			{#if data.addedApps.length > 0}
+				<ul class="list" aria-label="Apps you added">
+					{#each data.addedApps as app (app.id)}
+						<li class="added">
+							{@render endable({ ...app, kind: 'added' }, describeAdded(app))}
+							<a
+								class="address"
+								href={resolve('/settings/connections/apps/[id]', { id: app.id })}
+								aria-label="{app.needsAddress
+									? 'Add'
+									: 'Change'} the redirect address of {app.name}"
+							>
+								{app.needsAddress ? 'Add its redirect address' : 'Change its redirect address'}
+							</a>
+						</li>
+					{/each}
+				</ul>
+				<p class="quiet">
+					Removing one ends its connections too. Changing or resetting your password removes them
+					all.
+				</p>
+			{/if}
+			<Button variant="soft" size="large" href="/settings/connections/new-app">
+				Add another app
+			</Button>
+		</section>
+	</Card>
 
-	<section>
-		<h2 tabindex="-1" bind:this={headings.key}>Keys</h2>
-		<p>For agents that can't use a sign-in page, such as Claude Code and Codex.</p>
-		{#if data.keys.length > 0}
-			<Card as="ul" rows aria-label="Keys">
-				{#each data.keys as key (key.id)}
-					<li>{@render endable({ ...key, kind: 'key' }, describe(key))}</li>
-				{/each}
-			</Card>
-			<p class="quiet">
-				Revoke any you don't use. Signing out doesn't revoke these. Changing or resetting your
-				password revokes them all.
-			</p>
-		{:else}
-			<p class="quiet">You have no keys.</p>
-		{/if}
-		<Button size="large" href="/settings/connections/new-key">Make a key</Button>
-	</section>
+	<Card>
+		<section>
+			<h2 tabindex="-1" bind:this={headings.key}>Keys</h2>
+			<p>For agents that can't use a sign-in page, such as Claude Code and Codex.</p>
+			{#if data.keys.length > 0}
+				<ul class="list" aria-label="Keys">
+					{#each data.keys as key (key.id)}
+						<li>{@render endable({ ...key, kind: 'key' }, describe(key))}</li>
+					{/each}
+				</ul>
+				<p class="quiet">
+					Revoke any you don't use. Signing out doesn't revoke these. Changing or resetting your
+					password revokes them all.
+				</p>
+			{:else}
+				<p class="quiet">You have no keys.</p>
+			{/if}
+			<Button size="large" href="/settings/connections/new-key">Make a key</Button>
+		</section>
+	</Card>
 </Screen>
 
 <Panel
@@ -273,6 +284,12 @@
 
 	code {
 		overflow-wrap: anywhere;
+	}
+
+	.mcp {
+		padding: var(--space-3) var(--space-3-5);
+		border-radius: var(--radius-input);
+		background: var(--color-track);
 	}
 
 	form {

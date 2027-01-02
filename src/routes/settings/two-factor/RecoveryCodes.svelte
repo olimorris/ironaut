@@ -17,25 +17,27 @@
 	}
 </script>
 
-<section>
-	<h2 tabindex="-1" {@attach start}>Recovery codes</h2>
-	<p class="quiet">
-		Save these now, because they're only shown once. Each one signs you in once if you lose your
-		phone, so keep them somewhere else.
-	</p>
-	<Card>
-		<ul bind:this={list}>
-			{#each codes as code (code)}
-				<li>{code}</li>
-			{/each}
-		</ul>
-	</Card>
-	<Button variant="soft" size="large" onclick={() => copying.copy(codes.join('\n'), list)}>
-		<CopyIcon />Copy all
-	</Button>
-	<!-- Always here, because screen readers only announce changes to a region they know about. -->
-	<p class="status" role="status">{copying.status}</p>
-</section>
+<Card>
+	<section>
+		<h2 tabindex="-1" {@attach start}>Recovery codes</h2>
+		<p class="quiet">
+			Save these now, because they're only shown once. Each one signs you in once if you lose your
+			phone, so keep them somewhere else.
+		</p>
+		<div class="codes">
+			<ul bind:this={list}>
+				{#each codes as code (code)}
+					<li>{code}</li>
+				{/each}
+			</ul>
+		</div>
+		<Button variant="soft" size="large" onclick={() => copying.copy(codes.join('\n'), list)}>
+			<CopyIcon />Copy all
+		</Button>
+		<!-- Always here, because screen readers only announce changes to a region they know about. -->
+		<p class="status" role="status">{copying.status}</p>
+	</section>
+</Card>
 
 <style>
 	/* A code is too long for two columns on a phone. One tap selects them all, for copying. */
@@ -54,6 +56,12 @@
 
 	li {
 		white-space: nowrap;
+	}
+
+	.codes {
+		padding: var(--space-3) var(--space-3-5);
+		border-radius: var(--radius-input);
+		background: var(--color-track);
 	}
 
 	.status {

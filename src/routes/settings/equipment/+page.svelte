@@ -49,16 +49,18 @@
 		</Button>
 	{/snippet}
 	{#snippet actions()}
-		<Button onclick={() => (isAdding = true)}>
+		<Button variant="outlined" onclick={() => (isAdding = true)}>
 			<Icon name="plus" size={20} /> Add
 		</Button>
 	{/snippet}
 </PageHeader>
 
-<p>
-	Ironaut has already added starting equipment for you. Check it against what your gym has, because
-	the weights you're asked to lift come from this list.
-</p>
+<Card>
+	<p>
+		Ironaut has already added starting equipment for you. Check it against what your gym has,
+		because the weights you're asked to lift come from this list.
+	</p>
+</Card>
 
 {#if data.equipment.length > 0}
 	<Card as="ul" rows>
@@ -83,7 +85,7 @@
 		{/each}
 	</Card>
 {:else}
-	<p>You have no equipment. Add what you can load.</p>
+	<Card><p>You have no equipment. Add what you can load.</p></Card>
 {/if}
 
 <Card rows>

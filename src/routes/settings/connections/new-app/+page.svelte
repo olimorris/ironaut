@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { flushSync } from 'svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
@@ -43,49 +44,53 @@
 		title="Add another app"
 		back={{ href: '/settings/connections', label: 'Back to connections' }}
 	>
-		<p class="quiet">
-			For an app that isn't built in, connects to MCP servers with OAuth, and lets you type in a
-			client ID and secret. What it reads is sent to the company that runs it.
-		</p>
-		{#if data.mcpAddress}
-			<form method="POST" action="?/addApp" {@attach send}>
-				<TextField
-					variant="form"
-					label="Name"
-					hint="Shown when it asks to connect, and in Connections"
-					name="name"
-					value={failed?.name}
-					maxlength={data.maxNameLength}
-					autocomplete="off"
-					error={failed?.problems.name}
-					required
-				/>
-				<TextField
-					variant="form"
-					label="Redirect address (optional)"
-					hint="Copy it from the app. If the app only shows it after you enter an ID, leave this blank for now"
-					name="redirectUri"
-					value={failed?.redirectUri}
-					inputmode="url"
-					autocomplete="off"
-					autocapitalize="none"
-					spellcheck="false"
-					error={failed?.problems.redirectUri}
-				/>
-				{#if wasLost}
-					<WarningBox title="Couldn't reach Ironaut" role="alert">
-						Check your connection, then look in Connections before you try again. The app may have
-						been added.
-					</WarningBox>
-				{/if}
-				<Button type="submit" size="large" disabled={isSending}>Add app</Button>
-			</form>
-		{:else}
-			<p>
-				Connecting apps is off, because <code>ORIGIN</code> isn't set on the server. Whoever runs this
-				Ironaut can turn it on.
+		<Card>
+			<p class="quiet">
+				For an app that isn't built in, connects to MCP servers with OAuth, and lets you type in a
+				client ID and secret. What it reads is sent to the company that runs it.
 			</p>
-		{/if}
+		</Card>
+		<Card>
+			{#if data.mcpAddress}
+				<form method="POST" action="?/addApp" {@attach send}>
+					<TextField
+						variant="form"
+						label="Name"
+						hint="Shown when it asks to connect, and in Connections"
+						name="name"
+						value={failed?.name}
+						maxlength={data.maxNameLength}
+						autocomplete="off"
+						error={failed?.problems.name}
+						required
+					/>
+					<TextField
+						variant="form"
+						label="Redirect address (optional)"
+						hint="Copy it from the app. If the app only shows it after you enter an ID, leave this blank for now"
+						name="redirectUri"
+						value={failed?.redirectUri}
+						inputmode="url"
+						autocomplete="off"
+						autocapitalize="none"
+						spellcheck="false"
+						error={failed?.problems.redirectUri}
+					/>
+					{#if wasLost}
+						<WarningBox title="Couldn't reach Ironaut" role="alert">
+							Check your connection, then look in Connections before you try again. The app may have
+							been added.
+						</WarningBox>
+					{/if}
+					<Button type="submit" size="large" disabled={isSending}>Add app</Button>
+				</form>
+			{:else}
+				<p>
+					Connecting apps is off, because <code>ORIGIN</code> isn't set on the server. Whoever runs this
+					Ironaut can turn it on.
+				</p>
+			{/if}
+		</Card>
 	</Screen>
 {/if}
 

@@ -29,7 +29,7 @@
 	.body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--gap-sections);
+		gap: var(--gap-cards);
 		min-width: 0;
 	}
 

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { readStrongExport, type StrongImport } from '#lib/strong/index.ts';
+	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
@@ -69,38 +70,42 @@
 	}
 </script>
 
-<p>
-	In the Strong app, open its settings and choose <strong>Export Strong Data</strong>. Save the
-	file, then choose it here. You'll see what would be added before anything is.
-</p>
+<Card>
+	<p>
+		In the Strong app, open its settings and choose <strong>Export Strong Data</strong>. Save the
+		file, then choose it here. You'll see what would be added before anything is.
+	</p>
+</Card>
 
-<form onsubmit={submit}>
-	<div class="field">
-		<label for="strong-file">File exported from Strong</label>
-		<input
-			id="strong-file"
-			type="file"
-			accept=".csv,text/csv,text/comma-separated-values,text/plain"
-			disabled={isReading}
-			onchange={(event) => choose(event.currentTarget)}
-		/>
-		{#if file && isFieldEmpty}
-			<p>Chosen: {file.name}</p>
+<Card>
+	<form onsubmit={submit}>
+		<div class="field">
+			<label for="strong-file">File exported from Strong</label>
+			<input
+				id="strong-file"
+				type="file"
+				accept=".csv,text/csv,text/comma-separated-values,text/plain"
+				disabled={isReading}
+				onchange={(event) => choose(event.currentTarget)}
+			/>
+			{#if file && isFieldEmpty}
+				<p>Chosen: {file.name}</p>
+			{/if}
+		</div>
+
+		<div class="field">
+			<span>Weights in the file</span>
+			<Switch label="Weights in the file" options={[kg, lb]} bind:value={unit} />
+			<p>Choose the unit you used in Strong. This doesn't change your unit in Settings.</p>
+		</div>
+
+		{#if problem}
+			<WarningBox title="That file can't be imported" role="alert">{problem}</WarningBox>
 		{/if}
-	</div>
 
-	<div class="field">
-		<span>Weights in the file</span>
-		<Switch label="Weights in the file" options={[kg, lb]} bind:value={unit} />
-		<p>Choose the unit you used in Strong. This doesn't change your unit in Settings.</p>
-	</div>
-
-	{#if problem}
-		<WarningBox title="That file can't be imported" role="alert">{problem}</WarningBox>
-	{/if}
-
-	<Button type="submit" size="large" disabled={isReading}>Continue</Button>
-</form>
+		<Button type="submit" size="large" disabled={isReading}>Continue</Button>
+	</form>
+</Card>
 
 <style>
 	form,
@@ -128,5 +133,18 @@
 	input {
 		max-width: 100%;
 		min-height: var(--tap);
+	}
+
+	input::file-selector-button {
+		min-height: var(--tap);
+		margin-right: var(--space-3);
+		padding: 0 var(--space-4);
+		border: 1.5px solid var(--color-field);
+		border-radius: var(--radius-button);
+		background: transparent;
+		color: var(--color-text);
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
 	}
 </style>

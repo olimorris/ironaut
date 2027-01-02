@@ -8,6 +8,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import type { ExerciseChoice } from '#lib/server/strong/index.ts';
 	import { suggestExercise } from '#lib/strong/index.ts';
+	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -129,23 +130,25 @@
 {:else if imported}
 	{const counts = $derived(imported.counts)}
 	<div class="done" role="status">
-		{#if counts.newWorkouts > 0}
-			<h2>
-				Added {count(counts.newWorkouts, 'workout')} and {count(counts.newSets, 'set')}
-			</h2>
-			{#if counts.existingWorkouts > 0}
+		<Card>
+			{#if counts.newWorkouts > 0}
+				<h2>
+					Added {count(counts.newWorkouts, 'workout')} and {count(counts.newSets, 'set')}
+				</h2>
+				{#if counts.existingWorkouts > 0}
+					<p>
+						{count(counts.existingWorkouts, 'workout')}
+						{counts.existingWorkouts === 1 ? 'was' : 'were'} already in Ironaut.
+					</p>
+				{/if}
+			{:else}
+				<h2>Nothing new was added</h2>
 				<p>
-					{count(counts.existingWorkouts, 'workout')}
-					{counts.existingWorkouts === 1 ? 'was' : 'were'} already in Ironaut.
+					{count(counts.existingWorkouts, 'workout')} from this file
+					{counts.existingWorkouts === 1 ? 'is' : 'are'} already in Ironaut.
 				</p>
 			{/if}
-		{:else}
-			<h2>Nothing new was added</h2>
-			<p>
-				{count(counts.existingWorkouts, 'workout')} from this file
-				{counts.existingWorkouts === 1 ? 'is' : 'are'} already in Ironaut.
-			</p>
-		{/if}
+		</Card>
 	</div>
 	<Button size="large" href="/history">See History</Button>
 	<Button variant="outlined" size="large" onclick={startAgain}>Import another file</Button>

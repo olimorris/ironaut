@@ -53,14 +53,16 @@
 	</ul>
 </Card>
 
-<WarningBox title="You can't undo this">
-	Backups that Ironaut has already taken still have their data.
-</WarningBox>
+<Card>
+	<WarningBox title="You can't undo this">
+		Backups that Ironaut has already taken still have their data.
+	</WarningBox>
 
-<form method="POST" {@attach remove}>
-	<Button variant="outlined" size="large" href="/settings/people">Keep {data.username}</Button>
-	<Button type="submit" variant="delete" size="large">Remove {data.username}</Button>
-</form>
+	<form method="POST" {@attach remove}>
+		<Button variant="outlined" size="large" href="/settings/people">Keep {data.username}</Button>
+		<Button type="submit" variant="delete" size="large">Remove {data.username}</Button>
+	</form>
+</Card>
 
 <Message {message} ondismiss={() => (message = null)} />
 
@@ -77,6 +79,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
+		margin-top: var(--space-4);
 	}
 
 	form :global(.button) {

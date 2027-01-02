@@ -79,12 +79,14 @@
 </div>
 
 <form method="POST" autocomplete="off" {@attach clear}>
-	<section>
-		<h2>What to clear</h2>
-		<Switch label="What to clear" name="whatToClear" options={CHOICES} bind:value={choice} />
-		<p>All training data means workouts, setup, equipment and added exercises.</p>
-		<div class="problem" role="alert">{form?.problems?.whatToClear}</div>
-	</section>
+	<Card>
+		<section>
+			<h2>What to clear</h2>
+			<Switch label="What to clear" name="whatToClear" options={CHOICES} bind:value={choice} />
+			<p>All training data means workouts, setup, equipment and added exercises.</p>
+			<div class="problem" role="alert">{form?.problems?.whatToClear}</div>
+		</section>
+	</Card>
 
 	{#if choice}
 		<Card as="section">
@@ -100,34 +102,38 @@
 		</Card>
 	{/if}
 
-	<WarningBox title="You can't undo this in the app">
-		<ul>
-			<li>Your account, sign-in, connected apps and weight unit stay</li>
-			<li>Clearing all training data brings back the default setup and equipment</li>
-			<li>
-				Server backups still hold the old data for a while: nightly ones until 14 newer ones replace
-				them, and pre-upgrade ones until they're deleted
-			</li>
-		</ul>
-	</WarningBox>
+	<Card>
+		<div class="confirm">
+			<WarningBox title="You can't undo this in the app">
+				<ul>
+					<li>Your account, sign-in, connected apps and weight unit stay</li>
+					<li>Clearing all training data brings back the default setup and equipment</li>
+					<li>
+						Server backups still hold the old data for a while: nightly ones until 14 newer ones
+						replace them, and pre-upgrade ones until they're deleted
+					</li>
+				</ul>
+			</WarningBox>
 
-	<TextField
-		variant="form"
-		label={`Type "${CONFIRMATION_WORD}" to confirm`}
-		name="confirmation"
-		autocapitalize="off"
-		spellcheck="false"
-		bind:value={typed}
-		error={form?.problems?.confirmation}
-	/>
-	<Button
-		type="submit"
-		variant="delete"
-		size="large"
-		disabled={!choice || !isConfirmationWord(typed) || isSending}
-	>
-		{choice ? BUTTON_TEXT[choice] : 'Clear data'}
-	</Button>
+			<TextField
+				variant="form"
+				label={`Type "${CONFIRMATION_WORD}" to confirm`}
+				name="confirmation"
+				autocapitalize="off"
+				spellcheck="false"
+				bind:value={typed}
+				error={form?.problems?.confirmation}
+			/>
+			<Button
+				type="submit"
+				variant="delete"
+				size="large"
+				disabled={!choice || !isConfirmationWord(typed) || isSending}
+			>
+				{choice ? BUTTON_TEXT[choice] : 'Clear data'}
+			</Button>
+		</div>
+	</Card>
 </form>
 
 <Message {message} ondismiss={() => (message = null)} />
@@ -136,7 +142,13 @@
 	form {
 		display: flex;
 		flex-direction: column;
-		gap: var(--gap-sections);
+		gap: var(--gap-cards);
+	}
+
+	.confirm {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
 	}
 
 	section {

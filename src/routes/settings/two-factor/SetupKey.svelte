@@ -1,5 +1,6 @@
 <!-- The key, for an authenticator app that can't scan the QR code. -->
 <script lang="ts">
+	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import { Copying } from './copying.svelte.ts';
 	import CopyIcon from './CopyIcon.svelte';
@@ -16,9 +17,9 @@
 			<span class="label">Key</span>
 			<code bind:this={code}>{key.match(/.{1,4}/g)?.join(' ')}</code>
 		</div>
-		<button type="button" aria-label="Copy the key" onclick={() => copying.copy(key, code)}>
+		<Button variant="soft" aria-label="Copy the key" onclick={() => copying.copy(key, code)}>
 			<CopyIcon />Copy
-		</button>
+		</Button>
 	</div>
 	<!-- Always here, because screen readers only announce changes to a region they know about. -->
 	<p role="status">{copying.status}</p>
@@ -47,21 +48,6 @@
 		font: inherit;
 		font-weight: 600;
 		user-select: all;
-	}
-
-	button {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1-5);
-		min-width: var(--tap);
-		min-height: var(--tap);
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-input-small);
-		background: transparent;
-		color: var(--color-main);
-		font-size: var(--text-label);
-		font-weight: 600;
 	}
 
 	p {

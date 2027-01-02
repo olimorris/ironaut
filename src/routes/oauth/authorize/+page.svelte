@@ -35,62 +35,70 @@
 </svelte:head>
 
 <Screen>
-	<header>
-		<Wordmark />
-		<h1>Let {data.appName} use Ironaut?</h1>
-		<p>
-			{data.appName} is asking to use your account. What it reads is sent to the company that runs its
-			AI.
-		</p>
-	</header>
+	<Card>
+		<header>
+			<Wordmark />
+			<h1 class="type-screen-title">Let {data.appName} use Ironaut?</h1>
+			<p>
+				{data.appName} is asking to use your account. What it reads is sent to the company that runs its
+				AI.
+			</p>
+		</header>
+	</Card>
 
-	<PermissionChoice
-		legend="What it can do"
-		permissions={data.accessLevels}
-		selected={form?.scope}
-		form="allow"
-	/>
+	<Card>
+		<PermissionChoice
+			legend="What it can do"
+			permissions={data.accessLevels}
+			selected={form?.scope}
+			form="allow"
+		/>
+	</Card>
 
 	<Card as="ul" rows>
 		<li><ListRow title={data.username} detail="The account you're signed in to" /></li>
 		<li><ListRow title={data.returnsTo} detail="Where you go next, whichever you choose" /></li>
 	</Card>
 
-	{#if data.isGemini}
-		<!-- Anyone with a Google account can start this, and Ironaut can't tell whose it was. -->
-		<WarningBox title="Only allow this if you've just added Ironaut in your own Gemini">
-			If someone sent you the link, press Refuse. If you allowed it, their Gemini could use your
-			account. You can disconnect it at any time in Settings.
-		</WarningBox>
-	{:else}
-		<p class="quiet">
-			Only allow this if you started it yourself, in {data.appName}. You can disconnect it at any
-			time in Settings.
-		</p>
-	{/if}
+	<Card>
+		<div class="last">
+			{#if data.isGemini}
+				<!-- Anyone with a Google account can start this, and Ironaut can't tell whose it was. -->
+				<WarningBox title="Only allow this if you've just added Ironaut in your own Gemini">
+					If someone sent you the link, press Refuse. If you allowed it, their Gemini could use your
+					account. You can disconnect it at any time in Settings.
+				</WarningBox>
+			{:else}
+				<p class="quiet">
+					Only allow this if you started it yourself, in {data.appName}. You can disconnect it at
+					any time in Settings.
+				</p>
+			{/if}
 
-	<!-- The Allow button at the foot sends this. -->
-	<form
-		id="allow"
-		class="proof"
-		method="POST"
-		action="?/allow&{data.query}"
-		bind:this={proof}
-		{onsubmit}
-	>
-		<TextField
-			variant="form"
-			label="Your password"
-			name="password"
-			type="password"
-			autocomplete="current-password"
-			error={form?.problems.password}
-			required
-		/>
-		{#if data.twoFactor}
-			<CodeField error={form?.problems.code} />
-		{/if}
-	</form>
+			<!-- The Allow button at the foot sends this. -->
+			<form
+				id="allow"
+				class="proof"
+				method="POST"
+				action="?/allow&{data.query}"
+				bind:this={proof}
+				{onsubmit}
+			>
+				<TextField
+					variant="form"
+					label="Your password"
+					name="password"
+					type="password"
+					autocomplete="current-password"
+					error={form?.problems.password}
+					required
+				/>
+				{#if data.twoFactor}
+					<CodeField error={form?.problems.code} />
+				{/if}
+			</form>
+		</div>
+	</Card>
 
 	{#snippet foot()}
 		<!-- Not sent by script, because the answer leads to another site. -->
@@ -111,9 +119,6 @@
 	}
 
 	h1 {
-		font-size: var(--text-title);
-		font-weight: 700;
-		line-height: 1.15;
 		overflow-wrap: anywhere;
 	}
 
@@ -123,6 +128,7 @@
 		display: grid;
 	}
 
+	.last,
 	.proof {
 		gap: var(--gap-sections);
 	}

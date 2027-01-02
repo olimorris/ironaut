@@ -5,32 +5,59 @@
 :root {
 	color-scheme: light dark;
 
-	--color-bg: light-dark(#f1f6f3, #120e26);
-	--color-card: light-dark(#ffffff, #1d1739);
-	--color-text: light-dark(#10201a, #f5f2ff);
-	--color-quiet: light-dark(#4f6158, #b7aed6);
-	--color-line: light-dark(#dbe6e0, #352c5c);
-	--color-main: light-dark(#0b7a4e, #b7a3ff);
-	--color-tint: light-dark(#ddf3e7, #30265e);
+	--color-bg: light-dark(#f0f3f8, #0e131e);
+	--color-card: light-dark(#ffffff, #192132);
+	--color-text: light-dark(#111a2b, #f1f5fd);
+	--color-quiet: light-dark(#4d5b73, #a9b6cd);
+	--color-line: light-dark(#d9e0eb, #2d384e);
+	--color-main: light-dark(#1d5bbf, #8db8ff);
+	--color-tint: light-dark(#dfe9fb, #23355a);
 	/* The main button on a screen, and nothing else. */
 	--color-action: light-dark(#ff7f50, #ff8a6b);
 	--color-onaction: light-dark(#2e0e04, #2e0e04);
 	/* Around the main button where its own colour is too close to the page's. */
 	--color-actionedge: light-dark(#c2491d, #ff8a6b);
-	--color-track: light-dark(#e3ece7, #372e60);
-	--color-field: light-dark(#7c9186, #8478b4);
+	--color-track: light-dark(#e3e9f2, #2b3549);
+	--color-field: light-dark(#74829a, #71809b);
 	--color-danger: light-dark(#b3261e, #ff9c94);
 	--color-warn: light-dark(#fff1d6, #3f3018);
-	--color-toast: light-dark(#10201a, #f5f2ff);
-	--color-ontoast: light-dark(#ffffff, #1d1739);
-	--color-toastmain: light-dark(#8fe3ba, #4b2fbf);
+	--color-toast: light-dark(#111a2b, #f1f5fd);
+	--color-ontoast: light-dark(#ffffff, #192132);
+	--color-toastmain: light-dark(#8db8ff, #1d5bbf);
+	/* The one coloured area on a screen, and the controls on it. */
+	--color-hero: light-dark(#cfddf6, #1e3260);
+	--color-tile: light-dark(#ffffffb8, #ffffff1c);
+	/* Chart gridlines and unused stack plates. */
+	--color-slab: light-dark(#111a2b26, #f1f5fd2e);
+	/* The bar, collars and handles of a load. */
+	--color-steel: light-dark(#8c99ae, #7c8aa3);
+	/* A completed set row, and its tick. */
+	--color-done: light-dark(#ddf3e7, #173a2e);
+	--color-ondone: light-dark(#0b7a4e, #7fe0b2);
+	/* A removed line in a setup diff, and the text of pinned exercise notes. */
+	--color-note: light-dark(#fff1d6, #3b3018);
+	--color-onnote: light-dark(#5f4300, #ffd98a);
 	/* A whole box-shadow. In dark it's clear, which looks the same as none. */
 	--color-shadow:
-		0 1px 2px light-dark(#10201a0f, transparent), 0 6px 20px light-dark(#10201a0d, transparent);
+		0 1px 2px light-dark(#111a2b0f, transparent), 0 6px 20px light-dark(#111a2b0d, transparent);
 
 	/* The same in both themes: behind a panel, and under a message. */
-	--color-shade: #0b0818a6;
+	--color-shade: #0e131ea6;
 	--shadow-toast: 0 8px 28px #0006;
+
+	/* The same in both themes. Plate colours are only for plates, and --color-onplate-* for their numbers. */
+	--color-plate-25: #c8352f;
+	--color-onplate-25: #ffffff;
+	--color-plate-20: #2a62c9;
+	--color-onplate-20: #ffffff;
+	--color-plate-15: #e5b21a;
+	--color-onplate-15: #111a2b;
+	--color-plate-10: #2e8b57;
+	--color-onplate-10: #ffffff;
+	--color-plate-5: #f4f6fa;
+	--color-onplate-5: #111a2b;
+	--color-plate-2-5: #39435a;
+	--color-plate-1-25: #b4bdcc;
 
 	--font: 'DM Sans Variable', system-ui, sans-serif;
 

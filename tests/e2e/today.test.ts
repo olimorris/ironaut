@@ -149,6 +149,49 @@ test('on a wide desktop the hero runs across both columns, to the edges of the p
 	);
 });
 
+test('on a wide desktop, a load in words alone goes under the name and moves nothing', async () => {
+	const { days } = defaultSetup.programme;
+	const [first, ...rest] = days.pull.exercises;
+	const pull = { ...days.pull, exercises: [{ ...first, exercise: 'pull-up' }, ...rest] };
+	const path = join(filesFolder, 'setup.json');
+	const file: SetupExport = {
+		format: 'ironaut-export/1',
+		setup: {
+			...defaultSetup,
+			programme: { ...defaultSetup.programme, days: { ...days, pull } }
+		},
+		exercises: []
+	};
+	writeFileSync(path, JSON.stringify(file));
+	await person.importSetup(path);
+	await person.acceptProposal();
+	await doPush();
+	await person.useDesktop();
+	await person.open('/');
+
+	await person.tapButton('Push');
+	await person.sees('Barbell Bench Press first, 20 each side');
+	const nameBesidePicture = await person.readBox('main h1');
+	expect((await person.readBox('main .hero .barbell')).left).toBeGreaterThan(
+		nameBesidePicture.right
+	);
+
+	await person.tapButton('Pull');
+	await person.sees('first, bodyweight');
+	const nameAboveWords = await person.readBox('main h1');
+	const words = await person.readBox(CAPTION);
+	expect(nameAboveWords.top).toBe(nameBesidePicture.top);
+	expect(words.left).toBe(nameAboveWords.left);
+	expect(words.top).toBeGreaterThanOrEqual(nameAboveWords.bottom);
+	expect((await person.readBox('main .hero .last-done')).top).toBeGreaterThanOrEqual(words.bottom);
+
+	// Nothing has been done in Legs, so it has no load at all.
+	await person.tapButton('Legs');
+	await person.sees('Needs a starting weight');
+	expect(await person.readText('main .hero .load-picture')).toBeNull();
+	expect((await person.readBox('main h1')).top).toBe(nameBesidePicture.top);
+});
+
 test('a banner leads to a waiting change, and is left out without a connection', async () => {
 	await person.open('/');
 	await person.sees("Today's targets");

@@ -344,7 +344,7 @@
 		}
 	}
 
-	/* The hero runs across both columns and to the edges of the page, with the load on its right. */
+	/* The hero runs across both columns and to the edges of the page, with any picture on its right. */
 	@media (min-width: 1000px) {
 		:global(:where(:root:not([data-layout='split']))) .today {
 			display: grid;
@@ -376,7 +376,9 @@
 			margin-top: 0;
 		}
 
-		:global(:where(:root:not([data-layout='split']))) .hero:has(:global(.load-picture)) {
+		/* Only with a picture to draw. Words alone go under the name, as on a phone. */
+		:global(:where(:root:not([data-layout='split'])))
+			.hero:has(:global(:is(.barbell, .dumbbell, .stack))) {
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			column-gap: var(--space-5);
@@ -385,11 +387,15 @@
 		}
 
 		/* The name goes in the first column, and the picture beside everything in it. */
-		:global(:where(:root:not([data-layout='split']))) .hero:has(:global(.load-picture)) > * {
+		:global(:where(:root:not([data-layout='split'])))
+			.hero:has(:global(:is(.barbell, .dumbbell, .stack)))
+			> * {
 			grid-column: 1;
 		}
 
-		:global(:where(:root:not([data-layout='split']))) .hero:has(:global(.load-picture)) .heading {
+		:global(:where(:root:not([data-layout='split'])))
+			.hero:has(:global(:is(.barbell, .dumbbell, .stack)))
+			.heading {
 			display: contents;
 		}
 
@@ -397,12 +403,16 @@
 			justify-self: stretch;
 		}
 
-		:global(:where(:root:not([data-layout='split']))) .heading h1 {
+		:global(:where(:root:not([data-layout='split'])))
+			.hero:has(:global(:is(.barbell, .dumbbell, .stack)))
+			h1 {
 			grid-column: 1;
 			margin-top: var(--space-3);
 		}
 
-		:global(:where(:root:not([data-layout='split']))) .heading > :global(.load-picture) {
+		:global(:where(:root:not([data-layout='split'])))
+			.hero:has(:global(:is(.barbell, .dumbbell, .stack)))
+			:global(.load-picture) {
 			display: block;
 			grid-column: 2;
 			/* As many rows as the first column has. */

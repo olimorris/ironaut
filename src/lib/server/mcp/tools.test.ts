@@ -342,6 +342,9 @@ describe('get_schema', () => {
 			expect(field.description).toMatch(/Leav(e|ing) it out/);
 		}
 		expect(superset.description).toContain('one set of each exercise');
+		expect(screens.properties.workoutStyle.description).toContain(
+			'Leaving it out means "one-page".'
+		);
 		const rules = data.extraRules.join('\n');
 		expect(rules).toContain('exactly one number for each of its `sets`');
 		expect(rules).toContain('two or more exercises in the same day, all next to each other');

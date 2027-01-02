@@ -69,6 +69,7 @@ async function writeHeavyDutySetup(agent: Agent): Promise<Setup> {
 		},
 		voice: { beforeSet: 'One set of {exercise}. Go until you cannot move it.' },
 		screens: {
+			workoutStyle: 'one-set',
 			workout: [
 				{ component: 'cue', position: 'top' },
 				{ component: 'target', size: 'large' },

@@ -31,7 +31,10 @@ afterAll(async () => {
 async function switchToFiveByFive() {
 	const file: SetupExport = {
 		format: 'ironaut-export/1',
-		setup: fiveByFiveExampleSetup,
+		setup: {
+			...fiveByFiveExampleSetup,
+			screens: { ...fiveByFiveExampleSetup.screens, workoutStyle: 'one-set' }
+		},
 		exercises: []
 	};
 	const path = join(filesFolder, 'five-by-five.json');
@@ -51,6 +54,7 @@ async function readLayoutAfterFirstSet() {
 
 // One server runs throughout, so both setups use the same build.
 test('the running app switches to 5x5, with its own screen, days and rules', async () => {
+	await person.useOneSetScreen();
 	await person.addEquipment({ name: 'Barbell', type: 'barbell', weightsKg: [20, 60, 62.5, 65] });
 	await person.open('/');
 	await person.tapStart('Push');

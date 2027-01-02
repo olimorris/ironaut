@@ -34,9 +34,17 @@ describe.each([
 			email: 'ann@example.org',
 			password: 'correct horse battery'
 		});
-		if (!setup) return;
+		if (!setup) {
+			await person.useOneSetScreen();
+			return;
+		}
 		const path = join(filesFolder, 'setup.json');
-		const file: SetupExport = { format: 'ironaut-export/1', setup, exercises: [] };
+		const screens = { ...setup.screens, workoutStyle: 'one-set' as const };
+		const file: SetupExport = {
+			format: 'ironaut-export/1',
+			setup: { ...setup, screens },
+			exercises: []
+		};
 		writeFileSync(path, JSON.stringify(file));
 		await person.importSetup(path);
 		await person.acceptProposal();

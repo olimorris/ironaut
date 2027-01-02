@@ -40,6 +40,7 @@ import { dayNameReader } from '../../routes/history/names.server.ts';
 import { load as loadWorkout } from '../../routes/workout/+page.server.ts';
 import { GET as getAccount } from '../../routes/workout/account/+server.ts';
 import { ActiveWorkout, describeSetsToDelete, type WorkoutData } from './active-workout.svelte.ts';
+import { openInProgress } from './in-progress.ts';
 import { OnePageWorkout, type ExerciseBlock } from './one-page.svelte.ts';
 import { OpenWorkout } from './open-workout.svelte.ts';
 import { UNPLANNED_WORKOUT_DAY } from './rotation.ts';
@@ -60,7 +61,8 @@ import {
 	startOpenWorkout,
 	startUnplannedWorkout,
 	startWorkout,
-	toTodaySessions
+	toTodaySessions,
+	tryToStartWorkout
 } from './today.ts';
 import { openWorkouts } from './workouts.ts';
 
@@ -271,6 +273,35 @@ async function download() {
 function useSetup(setup: Setup, revision = 2) {
 	db.insert(setupRevisions).values({ userId: ann.id, revision, setup }).run();
 }
+
+describe('the screen a workout starts on', () => {
+	test.each([
+		[undefined, OnePageWorkout],
+		['one-page', OnePageWorkout],
+		['one-set', ActiveWorkout]
+	] as const)('with the workout style %s in the setup', async (workoutStyle, Screen) => {
+		const setup = structuredClone(defaultSetup);
+		setup.screens.workoutStyle = workoutStyle;
+
+		expect(tryToStartWorkout(storage(), { setup, revision: 1 }, 'push', new Date())).toBeNull();
+
+		await reopenApp();
+		const data = await pageData<WorkoutData>(loadWorkout);
+		expect(openInProgress(storage(), storage().readWorkout()!, data)).toBeInstanceOf(Screen);
+	});
+
+	test('stays one set at a time for a workout already started that way', async () => {
+		expect(defaultSetup.screens.workoutStyle).toBeUndefined();
+		// As a setup that left the style out used to start one.
+		startWorkout(storage(), { setup: defaultSetup, revision: 1 }, 'push', new Date());
+
+		await reopenApp();
+		const data = await pageData<WorkoutData>(loadWorkout);
+		const opened = openInProgress(storage(), storage().readWorkout()!, data);
+
+		expect(opened).toBeInstanceOf(ActiveWorkout);
+	});
+});
 
 describe('a workout that is done in order', () => {
 	test('opens at the right set, and ends after its last one', async () => {

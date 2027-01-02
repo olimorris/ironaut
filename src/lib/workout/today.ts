@@ -180,7 +180,7 @@ function saveNewWorkout(
  */
 export function tryToStartWorkout(...args: Parameters<typeof startWorkout>): string | null {
 	const [, { setup }] = args;
-	const start = setup.screens.workoutStyle === 'one-page' ? startOpenWorkout : startWorkout;
+	const start = setup.screens.workoutStyle === 'one-set' ? startWorkout : startOpenWorkout;
 	return trySaving(() => start(...args));
 }
 

@@ -34,6 +34,7 @@ const readChosen = () => person.readText('main button[aria-pressed="true"]');
 
 /** Does one set of the bench press in Push, which gives it a target and a last result. */
 async function doPush() {
+	await person.useOneSetScreen();
 	await person.startWorkout('Push', '60');
 	await person.logSet(60, 8);
 	await person.finishEarly();
@@ -48,7 +49,7 @@ async function reopenOffline() {
 }
 
 test('another workout can be chosen, which starts nothing until Start is pressed', async () => {
-	await person.open('/');
+	await person.useOneSetScreen();
 	expect(await readName()).toBe('Push');
 	expect(await readChosen()).toBe('Push');
 	await person.sees('Not done yet');

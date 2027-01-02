@@ -18,6 +18,7 @@ beforeAll(async () => {
 		email: 'ann@example.org',
 		password: 'correct horse battery'
 	});
+	await person.useOneSetScreen();
 });
 
 afterAll(async () => {

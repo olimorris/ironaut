@@ -27,6 +27,7 @@ afterEach(async () => {
 
 /** One workout with one set, and a setup that's no longer the default. */
 async function trainAndChangeSetup() {
+	await person.useOneSetScreen();
 	await person.startWorkout('Push', '20');
 	await person.logSet(20, 9);
 	await person.finishEarly();

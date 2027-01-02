@@ -137,7 +137,30 @@ const DONE_IN_PUSH = [
 	{ exercise: BENCH, weightKg: 55, fullReps: 6, isWarmup: false }
 ];
 
+test('a new account that has changed nothing starts a workout on one page', async () => {
+	await person.tapButton('Start Push');
+
+	await person.sees('Add exercise');
+	expect(await person.readCurrentSetup()).toMatchObject({ revision: 1, setup: defaultSetup });
+});
+
+test('the Workouts page switches to one set at a time and back, for the next workout', async () => {
+	await person.open('/workouts');
+	await person.sees('The whole workout on one page');
+	await person.tapButton('Switch to one set at a time');
+	await person.sees('Switched the workout screen');
+	await person.open('/');
+	await person.tapStart('Push');
+	await person.sees('Set 1 of 3');
+	// With no set logged, Push is still next.
+	await person.finishEarly();
+
+	await switchToOnePage();
+	await startPush();
+});
+
 test('a whole workout on one page reaches the server, without the sets that were not ticked', async () => {
+	await person.useOneSetScreen();
 	await switchToOnePage();
 	expect((await person.readCurrentSetup()).setup.screens.workoutStyle).toBe('one-page');
 	await startPush();
@@ -149,10 +172,9 @@ test('a whole workout on one page reaches the server, without the sets that were
 });
 
 test('a workout on one page is done with no connection, and its sets are sent once', async () => {
-	await switchToOnePage();
 	await person.canWorkOffline();
 	await person.open('/');
-	await person.hasSavedSetup(2);
+	await person.hasSavedSetup(1);
 	server.connection.goDown();
 	await person.closeApp();
 	await person.reopenApp();
@@ -177,12 +199,14 @@ test('a workout on one page is done with no connection, and its sets are sent on
 });
 
 test('Undo puts the earlier screen back, and a workout keeps the screen it started with', async () => {
-	await switchToOnePage();
+	await person.open('/workouts');
+	await person.tapButton('Switch to one set at a time');
+	await person.sees('Switched the workout screen');
 	await person.tapButton('Undo');
 	await person.sees('Restored the setup you had before');
 	expect((await person.readCurrentSetup()).setup.screens.workoutStyle).toBeUndefined();
 
-	await person.open('/');
+	await person.useOneSetScreen();
 	await person.tapStart('Push');
 	await switchToOnePage();
 	await person.open('/workout');
@@ -193,7 +217,6 @@ test('Undo puts the earlier screen back, and a workout keeps the screen it start
 
 describe('on an iPhone Duo', () => {
 	test('the page fits every position, and folding keeps what is typed and the focus', async () => {
-		await switchToOnePage();
 		await person.useDuo();
 		await startPush();
 		await giveStartingWeight(BENCH, '60');
@@ -239,7 +262,6 @@ describe('on an iPhone Duo', () => {
 	});
 
 	test('changed exercises and equipment are kept through folding and a reload, and fit', async () => {
-		await switchToOnePage();
 		await person.useDuo();
 		await startPush();
 		await giveStartingWeight(BENCH, '60');
@@ -326,7 +348,6 @@ test.each([
 	{ device: 'a phone', width: 390, height: 844 },
 	{ device: 'a desktop', width: 1280, height: 800 }
 ])('the page and its panels fit $device', async ({ width, height }) => {
-	await switchToOnePage();
 	await startPush();
 	await giveStartingWeight(BENCH, '60');
 	await tick(`${BENCH}, set 1`);
@@ -377,7 +398,6 @@ test("an exercise shows its note, and its target's flag message", async () => {
 });
 
 test('a barbell exercise shows its next load, offline too', async () => {
-	await switchToOnePage();
 	await person.canWorkOffline();
 	await startPush();
 	await giveStartingWeight(BENCH, '60');
@@ -405,7 +425,6 @@ test('a barbell exercise shows its next load, offline too', async () => {
 });
 
 test('the current row moves on when a set is ticked', async () => {
-	await switchToOnePage();
 	await startPush();
 	await giveStartingWeight(BENCH, '60');
 	const currentTick = () =>
@@ -418,7 +437,6 @@ test('the current row moves on when a set is ticked', async () => {
 });
 
 test('the page can be used with a keyboard, and keeps the focus', async () => {
-	await switchToOnePage();
 	await startPush();
 	await tick(`${BENCH}, set 1`);
 	await person.sees('Enter a weight from 0');
@@ -445,7 +463,6 @@ test('the page can be used with a keyboard, and keeps the focus', async () => {
 });
 
 test('a phone changes weight and reps in a panel, by stepping or typing, and saves the set', async () => {
-	await switchToOnePage();
 	await startPush();
 	await giveStartingWeight(BENCH, '60');
 	await vi.waitFor(async () =>
@@ -495,7 +512,6 @@ test('a phone changes weight and reps in a panel, by stepping or typing, and sav
 });
 
 test('a set that cannot be saved keeps the panel open, and says why in it', async () => {
-	await switchToOnePage();
 	await startPush();
 	await giveStartingWeight(BENCH, '60');
 
@@ -512,7 +528,6 @@ test('a set that cannot be saved keeps the panel open, and says why in it', asyn
 });
 
 test('a computer types weight and reps into the row, and opens no panel', async () => {
-	await switchToOnePage();
 	await startPush();
 	await giveStartingWeight(BENCH, '60');
 	await person.useDesktop();

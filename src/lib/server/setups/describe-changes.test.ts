@@ -194,10 +194,18 @@ describe('notes, rests and supersets', () => {
 });
 
 test.each<['one-page' | 'one-set' | undefined, 'one-page' | 'one-set' | undefined, string]>([
-	[undefined, 'one-page', 'not set (one set at a time) becomes the whole workout on one page'],
-	[undefined, 'one-set', 'not set (one set at a time) becomes one set at a time'],
+	[
+		undefined,
+		'one-page',
+		'not set (the whole workout on one page) becomes the whole workout on one page'
+	],
+	[undefined, 'one-set', 'not set (the whole workout on one page) becomes one set at a time'],
 	['one-page', 'one-set', 'the whole workout on one page becomes one set at a time'],
-	['one-page', undefined, 'the whole workout on one page becomes not set (one set at a time)']
+	[
+		'one-page',
+		undefined,
+		'the whole workout on one page becomes not set (the whole workout on one page)'
+	]
 ])('workout style %s becoming %s', (styleBefore, styleAfter, change) => {
 	const before = fiveByFiveSetup();
 	before.screens.workoutStyle = styleBefore;

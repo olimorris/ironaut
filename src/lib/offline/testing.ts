@@ -18,7 +18,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import { LOGGED_BY_HEADER } from './format.ts';
 import { addAccount, PASSWORD } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
-import { sessions, workoutSessions } from '#lib/server/db/schema.ts';
+import { sessions, setupRevisions, workoutSessions } from '#lib/server/db/schema.ts';
+import { defaultSetup } from '#lib/setup/built-in/default.ts';
 import { readHistory } from '#lib/server/history/index.ts';
 import type { SetupRevision } from '#lib/workout/storage.ts';
 import type { UnsentSet } from './queue.ts';
@@ -196,6 +197,12 @@ export function startApp(changes?: SourceChange[]) {
 		db = openDatabase(database);
 		ann = (await addAccount(db, 'Ann')).id;
 		bob = (await addAccount(db, 'Bob')).id;
+		// The helpers here work on the screen that shows one set at a time.
+		const screens = { ...defaultSetup.screens, workoutStyle: 'one-set' as const };
+		const setup = { ...defaultSetup, screens };
+		for (const userId of [ann, bob]) {
+			db.insert(setupRevisions).values({ userId, revision: 1, setup }).run();
+		}
 		site = new Site(database);
 		await site.listen();
 		await site.run(folder);

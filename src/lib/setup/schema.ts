@@ -324,7 +324,7 @@ export const setupSchema = z
 				workoutStyle: z
 					.enum(['one-page', 'one-set'])
 					.describe(
-						'How a workout is laid out. "one-page" puts the whole workout on one page. "one-set" shows one set at a time, on the screen that `workout` describes. Leaving it out means "one-set". `workout` and the components it must include are required with either style.'
+						'How a workout is laid out. "one-page" puts the whole workout on one page. "one-set" shows one set at a time, on the screen that `workout` describes. Leaving it out means "one-page". `workout` and the components it must include are required with either style.'
 					)
 					.optional()
 			})

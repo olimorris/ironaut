@@ -79,6 +79,7 @@ const topBarText = () => person.readText(`${TOP_BAR} p`);
 
 test('the workout bar takes the navigation’s place until the workout is finished', async () => {
 	// The one-set screen and an empty workout page keep the navigation.
+	await person.useOneSetScreen();
 	await person.open('/workout');
 	await person.sees('No workout in progress');
 	expect(await shownNavigation()).toEqual(['.bottom-bar']);
@@ -112,7 +113,6 @@ test('the workout bar takes the navigation’s place until the workout is finish
 });
 
 test('the rest control and Finish change with the workout', async () => {
-	await switchToOnePage();
 	await startPush();
 	const readRest = () => person.readText(`${BAR} .control`);
 
@@ -153,7 +153,6 @@ test('the rest control and Finish change with the workout', async () => {
 });
 
 test('a screen reader can find the countdown, and isn’t told of each change', async () => {
-	await switchToOnePage();
 	await startPush();
 	const readTimer = () => person.readText(`${BAR} [role="timer"]`);
 
@@ -179,7 +178,6 @@ test('a screen reader can find the countdown, and isn’t told of each change', 
 });
 
 test('Finish is coral only while every set is ticked', async () => {
-	await switchToOnePage();
 	await startPush();
 	const [, ...otherExercises] = await person.readExerciseNames();
 	for (const exercise of otherExercises) await enterStartingWeight(exercise, '20');
@@ -198,7 +196,6 @@ test('Finish is coral only while every set is ticked', async () => {
 });
 
 test('the top bar counts the sets, undoes the last tick, and adds an exercise', async () => {
-	await switchToOnePage();
 	await startPush();
 	const readSetsToGo = async () => Number((await topBarText())!.match(/(\d+) sets to go/)![1]);
 	const total = await readSetsToGo();
@@ -226,7 +223,6 @@ test('the top bar counts the sets, undoes the last tick, and adds an exercise', 
 
 describe.each(['online', 'offline'] as const)('%s', (connection) => {
 	test('the top bar’s first button opens Today, and the workout carries on', async () => {
-		await switchToOnePage();
 		if (connection === 'offline') {
 			await person.canWorkOffline();
 			server.connection.goDown();
@@ -263,7 +259,6 @@ describe.each(['online', 'offline'] as const)('%s', (connection) => {
 });
 
 test('both bars stay in view and in place in every position of a folding phone', async () => {
-	await switchToOnePage();
 	await person.useDuo();
 	await startPush();
 	await person.tapButton('Start rest');
@@ -316,7 +311,6 @@ test('both bars stay in view and in place in every position of a folding phone',
 });
 
 test('with the keyboard up, the side strip’s controls scroll below the clock and camera', async () => {
-	await switchToOnePage();
 	await person.useDuo();
 	await startPush();
 	await person.tapButton('Start rest');
@@ -340,7 +334,6 @@ test.each([
 	{ device: 'a phone', reps: repsButton(3), ...PHONE },
 	{ device: 'a desktop', reps: repsField(3), ...DESKTOP }
 ])('the workout fits $device, with a rest running', async ({ width, height, reps }) => {
-	await switchToOnePage();
 	await startPush();
 	await person.tapButton('Start rest');
 

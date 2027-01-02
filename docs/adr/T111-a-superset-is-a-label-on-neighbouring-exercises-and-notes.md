@@ -2,7 +2,7 @@
 date: 2027-01-01
 topics: ["setup"]
 paths: ["src/lib/setup/schema.ts", "src/lib/setup/references.ts", "src/lib/setup/supersets.ts", "src/lib/setup/edit/**", "src/routes/workouts/edit/draft.ts", "src/lib/server/setups/describe-changes.ts"]
-amended_by: [T127]
+amended_by: [T127, T172]
 ---
 
 # A superset is a label on neighbouring exercises, and notes and rest times are optional fields that are exported with the setup

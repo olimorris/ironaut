@@ -18,8 +18,23 @@ export interface Server {
 	stop(): Promise<void>;
 }
 
+const MAX_START_ATTEMPTS = 3;
+
+class PortTakenError extends Error {}
+
 /** Runs the built app as a new install, with a database that no other server uses. */
 export async function startServer(settings: NodeJS.ProcessEnv = {}): Promise<Server> {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await startServerOnce(settings);
+		} catch (error) {
+			// The port is only free when it's picked, so something else can take it before the app does.
+			if (!(error instanceof PortTakenError) || attempt === MAX_START_ATTEMPTS) throw error;
+		}
+	}
+}
+
+async function startServerOnce(settings: NodeJS.ProcessEnv): Promise<Server> {
 	const dataFolder = mkdtempSync(join(tmpdir(), 'ironaut-e2e-data-'));
 	const port = await findFreePort();
 	const connection = await Connection.open();
@@ -40,6 +55,9 @@ export async function startServer(settings: NodeJS.ProcessEnv = {}): Promise<Ser
 	let log = '';
 	app.stdout.on('data', (data) => (log += data));
 	app.stderr.on('data', (data) => (log += data));
+	// `close` comes after the last of the log, unlike `exit`.
+	let hasClosed = false;
+	app.on('close', () => (hasClosed = true));
 
 	const stop = async () => {
 		connection.close();
@@ -55,13 +73,17 @@ export async function startServer(settings: NodeJS.ProcessEnv = {}): Promise<Ser
 		const setupCode = await vi.waitFor(
 			() => {
 				const code = /^ {4}([0-9A-Z-]+)$/m.exec(log)?.[1];
-				if (!code || !log.includes('Listening on')) {
-					throw new Error(`The app hasn't started. Its log: ${log}`);
-				}
-				return code;
+				if (code && log.includes('Listening on')) return code;
+				// An app that has stopped won't start, so there's nothing left to wait for.
+				if (hasClosed) return undefined;
+				throw new Error(`The app hasn't started. Its log: ${log}`);
 			},
 			{ timeout: 30_000 }
 		);
+		if (!setupCode) {
+			const StartError = log.includes('listen EADDRINUSE') ? PortTakenError : Error;
+			throw new StartError(`The app stopped before it started. Its log: ${log}`);
+		}
 		return { origin, setupCode, connection, databasePath, stop };
 	} catch (error) {
 		await stop();

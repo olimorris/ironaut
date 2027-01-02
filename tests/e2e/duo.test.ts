@@ -146,6 +146,57 @@ test('folding the phone mid-set keeps what is typed and the focus, without reloa
 	await person.finishEarly();
 });
 
+// On the one-page screen a set's weight and reps are each a field and a button, and folding swaps which
+// of the two shows.
+test('folding the phone on the one-page screen moves the focus between a field and its button', async () => {
+	const weight = 'Weight in kg for Barbell Squat, set 1';
+	const reps = 'Reps for Barbell Squat, set 1';
+	const numbers = [
+		{ label: weight, typed: '42.' },
+		{ label: reps, typed: '7' }
+	];
+	await person.holdDuo('closed');
+	await person.open('/workouts');
+	await person.tapButton('Switch to the whole workout on one page');
+	await person.sees('Switched the workout screen');
+	await person.open('/');
+	await person.tapButton('Start Workout B');
+	await person.sees('Finish workout');
+
+	for (const { label, typed } of numbers) {
+		await person.holdDuo('split');
+		// Typing over what's there needs it selected, which a tap doesn't do.
+		await person.retype(label, typed);
+
+		await person.holdDuo('closed');
+		await expect
+			.poll(() => person.readFocused(), { message: label })
+			.toEqual({ tag: 'button', label: `${label}: ${typed}` });
+
+		await person.holdDuo('split');
+		await expect
+			.poll(() => person.readFocused(), { message: label })
+			.toEqual({ tag: 'input', label });
+		expect(await person.readFocusedField()).toMatchObject({ value: typed });
+	}
+
+	// Focus that's elsewhere on the page stays there.
+	const badge = 'button[aria-label^="Set type of Barbell Squat, set 1"]';
+	await person.focusAtFoot(badge);
+	const focused = await person.readFocused();
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		await person.waitForTwoFrames();
+		expect(await person.readFocused(), position).toEqual(focused);
+	}
+
+	await person.holdDuo('closed');
+	await person.finishEarly();
+	await person.open('/workouts');
+	await person.tapButton('Switch to one set at a time');
+	await person.sees('Switched the workout screen');
+});
+
 test('Workouts and its preview fit every position', async () => {
 	await person.holdDuo('closed');
 	await person.open('/workouts');

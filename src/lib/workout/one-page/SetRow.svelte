@@ -7,6 +7,22 @@
 
 	const uid = $props.id();
 	let describedBy = $derived(row.problem ? `${uid}-problem` : undefined);
+
+	/**
+	 * For a weight or reps field or button. When a change of layout hides it while it has the focus,
+	 * this moves the focus to the one shown in its place, which has the same `data-focus`.
+	 */
+	function handOverFocus(control: HTMLElement) {
+		// A change of size is reported before the browser takes the focus from what's hidden.
+		const observer = new ResizeObserver(() => {
+			if (document.activeElement !== control || control.checkVisibility()) return;
+			const selector = `[data-focus="${control.dataset.focus}"]`;
+			const marked = control.parentElement!.querySelectorAll<HTMLElement>(selector);
+			[...marked].find((element) => element.checkVisibility())?.focus();
+		});
+		observer.observe(control);
+		return () => observer.disconnect();
+	}
 </script>
 
 <li
@@ -45,6 +61,7 @@
 			and the closed folding phone have the button, which opens the panel.
 		-->
 		<input
+			{@attach handOverFocus}
 			class="type-table-number"
 			inputmode="decimal"
 			autocomplete="off"
@@ -56,6 +73,7 @@
 			bind:value={() => row.weight, (text) => workout.typeWeight(row.id, text)}
 		/>
 		<button
+			{@attach handOverFocus}
 			type="button"
 			class={['opens-panel type-table-number', { invalid: row.isWeightInvalid }]}
 			aria-label="Weight in {workout.unit} for {row.name}: {row.weight || 'none'}"
@@ -68,6 +86,7 @@
 			{row.weight || '–'}
 		</button>
 		<input
+			{@attach handOverFocus}
 			class="type-table-number"
 			inputmode="numeric"
 			autocomplete="off"
@@ -79,6 +98,7 @@
 			bind:value={() => row.reps, (text) => workout.typeReps(row.id, text)}
 		/>
 		<button
+			{@attach handOverFocus}
 			type="button"
 			class={['opens-panel type-table-number', { invalid: row.isRepsInvalid }]}
 			aria-label="Reps for {row.name}: {row.reps || 'none'}"

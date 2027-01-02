@@ -571,6 +571,30 @@ describe('the one-page screen', () => {
 
 		expect(bench().startingWeight).not.toBeNull();
 	});
+
+	test('marks a set with its type or number, and counts to-failure sets but not warm-ups', async () => {
+		await startDay();
+		const page = await openOnePage();
+		const index = page.exercises.findIndex(({ rows }) =>
+			rows.every(({ type }) => type === 'working')
+		);
+		const exercise = () => page.exercises[index];
+		expect(exercise().rows).toHaveLength(3);
+		const [first, , third] = exercise().rows;
+		page.showPanel({ kind: 'set', setId: first.id });
+		page.chooseType('warmup');
+		page.showPanel({ kind: 'set', setId: third.id });
+		page.chooseType('toFailure');
+		page.addSet(exercise().key);
+
+		const { name, rows } = exercise();
+		expect(rows.map((row) => [row.badge, row.name])).toEqual([
+			['W', `${name}, warm-up 1`],
+			['1', `${name}, set 1`],
+			['F', `${name}, set 2`],
+			['3', `${name}, set 3`]
+		]);
+	});
 });
 
 describe('the reason for the target on the one-page screen', () => {

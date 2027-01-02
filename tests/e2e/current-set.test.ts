@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { defaultSetup } from '#lib/setup/built-in/default.ts';
 import type { Setup, SetupExport } from '#lib/setup/index.ts';
+import { unsentSetsText } from '#lib/workout/unsent-sets.svelte.ts';
 import { ALL_DUO_POSITIONS, DUO_POSITIONS } from './duo.ts';
 import { Person } from './person.ts';
 import { startServer, type Server } from './server.ts';
@@ -16,6 +17,8 @@ const DONE = `${PANE} button.done`;
 const LIST = '.two-panes > .pane:last-child';
 const BAR = '.workout-bar';
 const FINISH = 'button.finish';
+const FOOT = `${PANE} .foot button`;
+const ADD_EXERCISE_PANEL = 'dialog[open] input[type="search"]';
 
 let server: Server;
 let person: Person;
@@ -222,6 +225,149 @@ test('once every set is done the current set says so, and Finish is the one cora
 	expect(await person.readMainButtons()).toEqual(['Finish']);
 	// Done had the focus and has gone.
 	expect(await person.readFocused()).toMatchObject({ tag: 'h2' });
+});
+
+/** Leaves the bench press alone, with every set done, on a wide screen. */
+async function finishEveryBenchSet() {
+	await startPush();
+	await person.resize(1280, 800);
+	// The others have no weight, so they can't be ticked until they're gone.
+	for (const exercise of (await person.readExerciseNames()).slice(1)) {
+		await person.tapButton(`Options for ${exercise}`);
+		await person.tapButton('Remove exercise');
+	}
+	await person.focusButton('Done');
+	for (let set = 0; set < 6; set++) await person.pressKey('Enter');
+	await person.sees(`Add set to ${BENCH}`);
+}
+
+const paneHeading = () => person.readText(`${PANE} h2`);
+const footButtons = async () => [
+	await person.readText(`${FOOT}:first-child`),
+	await person.readText(`${FOOT}:last-child`)
+];
+
+test('with every set done, it lists the best sets, over buttons that stay in view', async () => {
+	await finishEveryBenchSet();
+
+	expect(await person.readText(`${PANE} .best-sets li .name`)).toBe(BENCH);
+	// The warm-ups had more reps.
+	expect(await person.readText(`${PANE} .best-sets li .result`)).toBe('60 × 6');
+	expect(await footButtons()).toEqual([`Add set to ${BENCH}`, 'Add exercise']);
+	expect(await person.readMainButtons()).toEqual(['Finish']);
+
+	// Too short for the list of best sets, beside the list.
+	await person.resize(1280, 180);
+	expect(await person.isInView(`${FOOT}:last-child`)).toBe(true);
+	await person.scrollToEnd('foot');
+	expect(await person.isInView(`${FOOT}:last-child`)).toBe(true);
+
+	// Above the list, they're at the pane's end.
+	await person.resize(999, 800);
+	const [pane, list] = [await person.readBox(PANE), await person.readBox(LIST)];
+	const button = await person.readBox(`${FOOT}:last-child`);
+	expect(button.bottom).toBeLessThanOrEqual(pane.bottom);
+	expect(list.top).toBeGreaterThanOrEqual(pane.bottom);
+});
+
+test('Add set in the pane shows the new set, and the focus stays in the pane', async () => {
+	await finishEveryBenchSet();
+
+	await person.focusButton(`Add set to ${BENCH}`);
+	await person.pressKey('Enter');
+
+	await vi.waitFor(async () => expect(await place()).toBe('Working set, set 4 of 4'));
+	expect(await person.isShown(DONE)).toBe(true);
+	expect(await person.isShown(`${PANE} .foot`)).toBe(false);
+	await vi.waitFor(async () => expect(await person.readFocused()).toMatchObject({ tag: 'h2' }));
+});
+
+test('Add exercise in the pane opens the panel, and the pane shows its first set', async () => {
+	await finishEveryBenchSet();
+
+	await person.tap(`${FOOT}:last-child`);
+	await person.pickExercise('Barbell Curl');
+
+	await vi.waitFor(async () => expect(await paneHeading()).toBe('Barbell Curl'));
+	expect(await person.isShown(DONE)).toBe(true);
+	await vi.waitFor(async () => expect(await person.readFocused()).toMatchObject({ tag: 'h2' }));
+});
+
+test('unticking a set makes the pane show it again', async () => {
+	await finishEveryBenchSet();
+
+	await person.tap(tickOf('set 3'));
+
+	await vi.waitFor(async () => expect(await place()).toBe('Working set, set 3 of 3'));
+	expect(await person.isShown(DONE)).toBe(true);
+});
+
+test('an empty workout invites the first exercise', async () => {
+	await person.open('/');
+	await person.tapButton('Start an empty workout');
+	await person.sees('Add exercise');
+	await person.resize(1280, 800);
+
+	await vi.waitFor(async () => expect(await paneHeading()).toBe('Add your first exercise'));
+	expect(await person.readText(`${PANE} .foot`)).toBe('Add exercise');
+	expect(await person.readScreen()).not.toContain('All sets done');
+
+	await person.focusButton('Add exercise');
+	await person.pressKey('Enter');
+	expect(await person.isShown(ADD_EXERCISE_PANEL)).toBe(true);
+	await person.pickExercise('Barbell Curl');
+	await vi.waitFor(async () => expect(await paneHeading()).toBe('Barbell Curl'));
+	expect(await person.isShown(DONE)).toBe(true);
+	await vi.waitFor(async () => expect(await person.readFocused()).toMatchObject({ tag: 'h2' }));
+});
+
+/** How far the first exercise starts below the top bar. */
+const gapUnderHeader = async () =>
+	(await person.readBox('section.exercise')).top - (await person.readBox('.top-bar')).bottom;
+
+test('the first exercise starts right under the top bar', async () => {
+	await startPush();
+	expect(await gapUnderHeader()).toBeLessThanOrEqual(8);
+	await person.resize(1280, 800);
+	expect(await gapUnderHeader()).toBeLessThanOrEqual(8);
+});
+
+test('on a Duo, the first exercise starts right under the top bar', async () => {
+	await person.useDuo();
+	await startPush();
+
+	for (const position of ALL_DUO_POSITIONS) {
+		await person.holdDuo(position);
+		expect(await gapUnderHeader(), position).toBeLessThanOrEqual(8);
+	}
+});
+
+test('the line about unsent sets comes and goes at the foot, without moving rows', async () => {
+	await startPush();
+	const last = (await person.readExerciseNames()).at(-1)!;
+	await person.retype(`Starting weight for ${last} (kg)`, '10');
+	await person.tap(`section.exercise:has(input:focus) button[type="submit"]`);
+	await vi.waitFor(async () =>
+		expect(await person.readScreen()).not.toContain(`Starting weight for ${last}`)
+	);
+	const tick = `button[aria-label="${last}, set 1 done"]`;
+	await person.scrollToEnd('foot');
+	await person.canFocus(tick);
+	const top = await person.readTop(tick);
+	const held = server.connection.holdNextReply('POST', '/api/v1/sets');
+
+	await person.pressKey('Enter');
+	const release = await held;
+	await person.seesUnsentLine(unsentSetsText(1)!);
+
+	expect(await person.readTop(tick)).toBe(top);
+	await person.scrollToEnd('foot');
+	expect(await person.readTop(tick)).toBe(top);
+	expect(await person.isUncovered(unsentSetsText(1)!)).toBe(true);
+
+	release();
+	await person.seesUnsentLineGo();
+	expect(await person.readTop(tick)).toBe(top);
 });
 
 describe('folding part way through typing', () => {

@@ -133,7 +133,9 @@ On a computer, or a folding phone that's open on its side, the set to do next al
 
 It shows the set's type and place, such as **Working set, set 3 of 5**, with the exercise and the reason for its target. Then come a large picture of the load, the matching set from last time, and the exercise's note. A barbell shows the plates to put on each side, a dumbbell its weight, and a machine or cable where the pin goes. Bodyweight has no picture.
 
-Change the weight and reps with the minus and plus buttons, then press **Done**. It ticks the set, starts the same rest as the tick in the list, and moves on to the next set. It's the same set as the outlined row, so a change in one shows in the other. To type a number instead, or to use last time's, use the row. Once every set is done, it says **All sets done**.
+Change the weight and reps with the minus and plus buttons, then press **Done**. It ticks the set, starts the same rest as the tick in the list, and moves on to the next set. It's the same set as the outlined row, so a change in one shows in the other. To type a number instead, or to use last time's, use the row.
+
+Once every set is done, it says **All sets done** and lists each exercise with its best working set, such as **100 × 5**. The best is the heaviest, then the one with the most reps. Warm-ups don't count. At the foot, **Add set to** adds a set to the last exercise in the list, and **Add exercise** adds another exercise. In an empty workout, it asks you to add your first exercise, with the **Add exercise** button at the foot.
 
 ### Change the weight and reps
 

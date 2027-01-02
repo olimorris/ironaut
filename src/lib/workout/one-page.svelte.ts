@@ -16,7 +16,7 @@ import {
 	type OpenExercise,
 	type OpenSet
 } from './open-workout.svelte.ts';
-import type { FinishSummary } from './finish-summary.ts';
+import { describeResult, findBestSet, type FinishSummary } from './finish-summary.ts';
 import type { SetType, WorkoutInProgress, WorkoutStorage } from './storage.ts';
 
 /** What a stepper shows, and where its buttons go. A null button can't go further. */
@@ -94,6 +94,15 @@ export interface CurrentSet {
 	problem: string | null;
 }
 
+/** What the pane beside the list shows while there's no set to do. */
+export interface NothingToDo {
+	heading: string;
+	/** The best working set of each exercise with one done, in the list's order, such as "100 × 5". */
+	bestSets: { key: string; name: string; result: string }[];
+	/** The one that "Add set" adds to. Null if there are no exercises. */
+	lastExercise: { key: string; name: string } | null;
+}
+
 export interface ExerciseBlock {
 	key: string;
 	name: string;
@@ -132,7 +141,9 @@ export type PanelSubject =
 	/** A set's weight and reps. `field` is the one that was tapped. */
 	| { kind: 'numbers'; setId: string; field: NumberField }
 	| { kind: 'exercise' | 'equipment' | 'swap'; key: string }
-	| { kind: 'add' | 'options' | 'finish' | 'cancel' };
+	/** `fromPane` is set if the pane beside the list asked, which then gets the focus back. */
+	| { kind: 'add'; fromPane?: boolean }
+	| { kind: 'options' | 'finish' | 'cancel' };
 
 export const SET_TYPES: readonly { type: SetType; name: string }[] = [
 	{ type: 'warmup', name: 'Warm-up' },
@@ -275,6 +286,20 @@ export class OnePageWorkout {
 			weightStepper: row.weightStepper,
 			repsStepper: row.repsStepper,
 			problem: row.problem
+		};
+	});
+
+	/** Null while there's a set to do. */
+	readonly nothingToDo: NothingToDo | null = $derived.by(() => {
+		if (this.currentSet) return null;
+		const last = this.exercises.at(-1);
+		return {
+			heading: last ? this.progress : 'Add your first exercise',
+			bestSets: this.exercises.flatMap(({ key, name }) => {
+				const result = this.#bestResult(key);
+				return result ? [{ key, name, result }] : [];
+			}),
+			lastExercise: last ? { key: last.key, name: last.name } : null
 		};
 	});
 
@@ -462,7 +487,7 @@ export class OnePageWorkout {
 		if (this.currentSet) this.toggleDone(this.currentSet.id);
 	}
 
-	/** Call it if the current set's controls have the focus when the last set is done. */
+	/** Call it if what has the focus in the pane beside the list is about to go. */
 	moveFocusToCurrentSetHeading() {
 		this.#focus(FOCUS.currentSetHeading);
 	}
@@ -604,9 +629,12 @@ export class OnePageWorkout {
 	}
 
 	addExercise(exerciseId: string) {
+		const isFromPane = this.panel.kind === 'add' && this.panel.fromPane;
 		this.#problemAt = null;
 		this.#open.addExercise(exerciseId);
 		this.closePanel();
+		// The button that opened the panel has gone, so the panel can't give it the focus back.
+		if (isFromPane && this.currentSet) this.moveFocusToCurrentSetHeading();
 	}
 
 	swapExercise(exerciseId: string) {
@@ -662,6 +690,16 @@ export class OnePageWorkout {
 		this.#problemAt = null;
 		if (this.#open.cancel()) this.closePanel();
 		else this.cancelProblem = this.#open.problem;
+	}
+
+	/** Warm-ups never count. Undefined if no other set of the exercise is done. */
+	#bestResult(key: string): string | undefined {
+		const done = this.#openExercise(key)!
+			.sets.filter(({ isDone, type }) => isDone && type !== 'warmup')
+			// A set can't be ticked without a weight and reps.
+			.map(({ weightKg, fullReps }) => ({ weightKg: weightKg!, fullReps: fullReps! }));
+		const best = findBestSet(done, this.unit);
+		return best && describeResult(best.weightKg, best.fullReps, this.unit);
 	}
 
 	#removeSet(setId: string) {

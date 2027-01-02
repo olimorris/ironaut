@@ -98,7 +98,6 @@
 	/* A bar joins the items of one group, and stops short between two groups. */
 	.grouped {
 		position: relative;
-		padding-left: var(--space-3);
 	}
 
 	.grouped::before {
@@ -106,7 +105,8 @@
 		position: absolute;
 		top: 0;
 		bottom: calc(-1 * var(--gap-cards));
-		left: 0;
+		/* Over the card's own padding, at the edge the card reaches. */
+		left: calc(-1 * var(--section-bleed));
 		width: 6px;
 		background: var(--color-main);
 	}
@@ -128,5 +128,12 @@
 
 	p {
 		margin: 0;
+	}
+
+	/* A desktop's cards have rounded corners, so the bar goes beside them. */
+	@media (min-width: 768px) {
+		:global(:where(:root:not([data-layout='split']))) .grouped {
+			padding-left: var(--space-3);
+		}
 	}
 </style>

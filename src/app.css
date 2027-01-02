@@ -37,13 +37,9 @@
 	/* A removed line in a setup diff, and the text of pinned exercise notes. */
 	--color-note: light-dark(#fff1d6, #3b3018);
 	--color-onnote: light-dark(#5f4300, #ffd98a);
-	/* A whole box-shadow. In dark it's clear, which looks the same as none. */
-	--color-shadow:
-		0 1px 2px light-dark(#111a2b0f, transparent), 0 6px 20px light-dark(#111a2b0d, transparent);
 
-	/* The same in both themes: behind a panel, and under a message. */
+	/* The same in both themes: behind a panel. */
 	--color-shade: #0e131ea6;
-	--shadow-toast: 0 8px 28px #0006;
 
 	/* The same in both themes. Plate colours are only for plates, and --color-onplate-* for their numbers. */
 	--color-plate-25: #c8352f;
@@ -91,27 +87,40 @@
 	--space-5: 1.25rem;
 	--space-7: 1.75rem;
 
-	/* The sides of a page, and the gaps between cards and between sections. */
-	--page-side: var(--space-4);
-	--gap-cards: var(--space-3);
+	/*
+	 * The sides of a page, and the gaps between cards and between a page's parts. Cards are split by
+	 * a band of the page's colour, --gap-cards tall.
+	 */
+	--page-side: var(--space-5);
+	--gap-cards: var(--space-2);
 	--gap-sections: var(--space-5);
 
+	/*
+	 * A `Card` is a section of its page. It reaches --section-bleed past each side of what it's in, to
+	 * the edges, and has --radius-section corners. Whatever has padding of another width, or keeps
+	 * cards inside its margins, sets both.
+	 */
+	--section-bleed: var(--page-side);
+	--radius-section: 0px;
+
 	--radius-tag: 6px;
-	--radius-input-small: 12px;
-	--radius-input: 14px;
-	--radius-tile: 16px;
-	--radius-message: 18px;
-	--radius-stepper: 20px;
-	--radius-card: 22px;
-	--radius-button-short: 22px;
-	--radius-button: 26px;
-	--radius-panel: 28px;
+	/* Fields. */
+	--radius-input-small: 8px;
+	--radius-input: 8px;
+	/* What's inside a stepper or switch, and small boxes. */
+	--radius-tile: 12px;
+	/* Messages, steppers and panels. */
+	--radius-message: 16px;
+	--radius-stepper: 16px;
+	--radius-card: 16px;
+	--radius-panel: 16px;
 	--radius-round: 999px;
+	--radius-button: var(--radius-round);
 
 	/* The smallest thing that's easy to tap: short buttons and icon buttons. */
 	--tap: 2.75rem;
 	/* Main buttons and inputs. */
-	--height-button: 3.25rem;
+	--height-button: 3.5rem;
 	/* At least this for a list row. */
 	--height-row: 3.75rem;
 	/* The bottom bar, without the home bar under it. */
@@ -155,6 +164,15 @@
 
 	/* The top of a folding phone's side strip, which the clock and camera take. */
 	--strip-top: 182px;
+}
+
+/* On a desktop the margins are wider, and cards are panels inside them. */
+@media (min-width: 768px) {
+	:root:not([data-layout='split']) {
+		--page-side: 2.25rem;
+		--section-bleed: 0px;
+		--radius-section: var(--radius-card);
+	}
 }
 
 /*

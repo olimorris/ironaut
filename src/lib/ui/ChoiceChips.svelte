@@ -1,5 +1,6 @@
 <!-- A named group of chips. Radios pick one of them, and checkboxes any number. -->
 <script lang="ts">
+	import Icon from '#lib/ui/Icon.svelte';
 	import { toLabel } from '#lib/ui/ExercisePicker.svelte';
 
 	interface Props {
@@ -52,12 +53,13 @@
 					disabled={unavailable.includes(option)}
 					onchange={(event) => choose(option, event.currentTarget.checked)}
 				/>
+				<span class="tick"><Icon name="check" size={12} /></span>
 				<span>{toLabel(option)}</span>
 			</label>
 		{/each}
 	</div>
 	{#if error}
-		<p id="{uid}-error" role="alert">{error}</p>
+		<p id="{uid}-error" role="alert"><Icon name="warning" size={18} />{error}</p>
 	{/if}
 </fieldset>
 
@@ -88,7 +90,8 @@
 		place-items: center;
 		min-width: var(--tap);
 		min-height: var(--tap);
-		padding: 0 var(--space-3-5);
+		/* Room on both sides for the tick, so that choosing a chip doesn't move the others. */
+		padding: 0 var(--space-5);
 		border: 1.5px solid var(--color-field);
 		border-radius: var(--radius-round);
 		font-size: var(--text-label);
@@ -104,6 +107,17 @@
 		margin: 0;
 		opacity: 0;
 		cursor: pointer;
+	}
+
+	.tick {
+		position: absolute;
+		left: var(--space-1);
+		display: flex;
+		visibility: hidden;
+	}
+
+	input:checked ~ .tick {
+		visibility: visible;
 	}
 
 	label:has(input:checked) {
@@ -125,6 +139,9 @@
 	}
 
 	p {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1-5);
 		margin: var(--space-1-5) 0 0;
 		color: var(--color-danger);
 		font-size: var(--text-label);

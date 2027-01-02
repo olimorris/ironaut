@@ -86,12 +86,14 @@
 			{/each}
 		</Card>
 	{:else}
-		<p class="nothing">No exercises found.</p>
-		{#if onadd && typedName}
-			<Button variant="soft" size="large" onclick={() => onadd(typedName)}>
-				Add “{typedName}”
-			</Button>
-		{/if}
+		<Card class="nothing">
+			<p class="type-body">No exercises found.</p>
+			{#if onadd && typedName}
+				<Button variant="soft" size="large" onclick={() => onadd(typedName)}>
+					Add “{typedName}”
+				</Button>
+			{/if}
+		</Card>
 	{/if}
 </div>
 
@@ -117,9 +119,16 @@
 		margin: 0;
 	}
 
-	.nothing {
-		color: var(--color-quiet);
+	.picker :global(.nothing) {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		/* What was typed can be one long word. */
 		overflow-wrap: anywhere;
+	}
+
+	.picker :global(.nothing p) {
+		color: var(--color-quiet);
 	}
 
 	.tag {

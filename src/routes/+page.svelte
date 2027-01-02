@@ -27,9 +27,11 @@
 		return onWorkoutStorageChange(show);
 	});
 
-	function start(dayKey: string) {
+	async function start(dayKey: string) {
 		problem = tryToStartWorkout(storage, view!.setupForNewWorkouts, dayKey, new Date());
-		if (problem === null) goto(resolve('/workout'));
+		if (problem !== null) return;
+		await storage.savedOrWaitingForServer();
+		await goto(resolve('/workout'));
 	}
 </script>
 

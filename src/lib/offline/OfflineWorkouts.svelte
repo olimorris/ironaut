@@ -52,18 +52,22 @@
 		return previewWorkout(storage, saved, view.setupForNewWorkouts.setup, dayKey);
 	}
 
-	function start(dayKey: string) {
+	async function start(dayKey: string) {
 		if (!device) return;
 		const { storage, view } = device;
 		problem = tryToStartWorkout(storage, view.setupForNewWorkouts, dayKey, new Date());
-		if (problem === null) goto(resolve('/workout'));
+		if (problem !== null) return;
+		await storage.savedOrWaitingForServer();
+		await goto(resolve('/workout'));
 	}
 
-	function startEmpty() {
+	async function startEmpty() {
 		if (!device) return;
 		const { storage, view } = device;
 		problem = tryToStartEmptyWorkout(storage, view.setupForNewWorkouts, new Date());
-		if (problem === null) goto(resolve('/workout'));
+		if (problem !== null) return;
+		await storage.savedOrWaitingForServer();
+		await goto(resolve('/workout'));
 	}
 
 	/** An open preview would be lost if the page opened again because the connection returned. */

@@ -8,6 +8,7 @@ import {
 	heading,
 	logSet,
 	onDevice,
+	open,
 	page,
 	press,
 	pressNamed,
@@ -255,6 +256,96 @@ const changeOwner = (change: Partial<Owner>, { keepsData }: { keepsData: boolean
 		change,
 		keepsData
 	);
+
+/** From now on, this page's reads and writes of IndexedDB wait until `releaseStorage`. */
+const holdStorage = () =>
+	page.evaluate(() => {
+		const released = new Promise<void>((done) => {
+			Object.assign(window, { releaseStorage: done });
+		});
+		const { set } = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!;
+		Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', {
+			set(this: IDBOpenDBRequest, listener: (event: Event) => void) {
+				set!.call(this, (event: Event) => void released.then(() => listener.call(this, event)));
+			}
+		});
+	});
+
+/** Does nothing if the page that was held has gone, along with what it hadn't saved. */
+const releaseStorage = () =>
+	page.evaluate(() => (window as unknown as { releaseStorage?: () => void }).releaseStorage?.());
+
+const openPushPreview = () => press('ul.workouts li button ::-p-text(Push)');
+
+test.each([
+	{ from: 'Today', path: '/', isOpenedOffline: true },
+	{ from: 'Workouts', path: '/workouts', isOpenedOffline: true },
+	{ from: 'Today, opened before the connection dropped,', path: '/', isOpenedOffline: false },
+	{
+		from: 'Workouts, opened before the connection dropped,',
+		path: '/workouts',
+		isOpenedOffline: false
+	}
+])(
+	'a workout started offline from $from opens on a device that is slow to save it',
+	async ({ path, isOpenedOffline }) => {
+		await use();
+		if (isOpenedOffline) await site.set('stopped');
+		await reopen(path);
+		if (path === '/workouts') await openPushPreview();
+		await see('Start Push');
+		await site.set('stopped');
+
+		await holdStorage();
+		await pressNamed('Start Push');
+		// Long enough for the page to have been replaced, if it doesn't wait for the save.
+		await new Promise((done) => setTimeout(done, 2000));
+		await releaseStorage();
+		await see('Starting weight (kg)');
+
+		await reopen('/workout');
+		await see('Starting weight (kg)');
+	}
+);
+
+test.each([
+	{ when: 'offline', isOpenedOffline: true },
+	{ when: 'before the connection dropped', isOpenedOffline: false }
+])(
+	'an empty workout started from Workouts, opened $when, opens on a device that is slow to save it',
+	async ({ isOpenedOffline }) => {
+		await use();
+		if (isOpenedOffline) await site.set('stopped');
+		await reopen('/workouts');
+		await see('Start empty workout');
+		await site.set('stopped');
+
+		await holdStorage();
+		await pressNamed('Start empty workout');
+		// As above.
+		await new Promise((done) => setTimeout(done, 2000));
+		await releaseStorage();
+		await see('Finish workout');
+
+		await reopen('/workout');
+		await see('Finish workout');
+	}
+);
+
+test('a workout opens without waiting to hear whose device it is', async () => {
+	await use();
+	await open('/');
+	await see('Start Push');
+	// The page asks this when the device isn't known to be anyone's. It gets no answer.
+	const unanswered = site.hold('/health');
+	await changeOwner({ account: null, changes: 9 }, { keepsData: false });
+
+	await pressNamed('Start Push');
+	await unanswered.answered;
+	// Sooner than the page gives up on that answer, which takes 10 seconds.
+	await page.waitForSelector('::-p-text(Starting weight)', { timeout: 7000 });
+	unanswered.release();
+});
 
 /** Opens Workouts offline as Ann, with a preview open. */
 async function openPreviewOffline() {

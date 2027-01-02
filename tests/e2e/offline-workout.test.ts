@@ -20,6 +20,7 @@ beforeEach(async () => {
 		email: 'ann@example.org',
 		password: 'correct horse battery'
 	});
+	await person.useOneSetScreen();
 	await person.canWorkOffline();
 });
 

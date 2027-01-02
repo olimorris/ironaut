@@ -217,10 +217,10 @@ Messages are plain text. HTML in them is shown as typed.
 
 ## `screens`
 
-| Field          | Required | What it is                                                                                                                       |
-| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `workout`      | Yes      | The [components](workout-screen.md) on the screen that shows one set at a time                                                   |
-| `workoutStyle` | No       | `"one-page"` for the whole workout on one page, or `"one-set"` for one set at a time. Left out, it means the same as `"one-set"` |
+| Field          | Required | What it is                                                                                                                        |
+| -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `workout`      | Yes      | The [components](workout-screen.md) on the screen that shows one set at a time                                                    |
+| `workoutStyle` | No       | `"one-page"` for the whole workout on one page, or `"one-set"` for one set at a time. Left out, it means the same as `"one-page"` |
 
 `workoutStyle` is read when a workout starts, and that workout keeps its screen. People can also switch it on the Workouts page. The [one-page screen](../guide/working-out.md#the-whole-workout-on-one-page) doesn't use `workout`, except for the length of the `rest` [`timer`](workout-screen.md#timer). `workout` and [its required components](workout-screen.md#what-every-screen-needs) are needed whichever style is chosen.
 

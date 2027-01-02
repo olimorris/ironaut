@@ -71,7 +71,7 @@
 	};
 
 	let screenStyle = $derived<WorkoutStyle>(
-		view?.setupForNewWorkouts.setup.screens.workoutStyle ?? 'one-set'
+		view?.setupForNewWorkouts.setup.screens.workoutStyle ?? 'one-page'
 	);
 	let otherStyle = $derived<WorkoutStyle>(screenStyle === 'one-set' ? 'one-page' : 'one-set');
 

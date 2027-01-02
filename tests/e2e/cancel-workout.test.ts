@@ -41,6 +41,7 @@ async function expectNothingInHistory() {
 
 test('a workout cancelled offline takes back sent sets, and never sends the others', async () => {
 	const { connection } = server;
+	await person.useOneSetScreen();
 	await person.startWorkout('Push', '60');
 	await person.saveSet();
 	await person.hasNothingWaiting();

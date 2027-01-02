@@ -35,12 +35,6 @@ async function startOnePagePush() {
 	await person.sees('Add exercise');
 }
 
-async function switchToOnePage() {
-	await person.open('/workouts');
-	await person.tapButton('Switch to the whole workout on one page');
-	await person.sees('Switched the workout screen');
-}
-
 async function giveStartingWeight(exercise: string, weight: string) {
 	await person.retype(`Starting weight for ${exercise} (kg)`, weight);
 	await person.tap(`section.exercise:has(input:focus) button[type="submit"]`);
@@ -60,7 +54,7 @@ async function readFinishScreen() {
 }
 
 test('the last set on the one-set screen opens it, and so does finishing early', async () => {
-	await person.open('/');
+	await person.useOneSetScreen();
 	await person.tapStart('Push');
 	await person.logSetsLeft(20, () => 6);
 
@@ -79,7 +73,6 @@ test('the last set on the one-set screen opens it, and so does finishing early',
 });
 
 test('finishing on the one-page screen opens it, with what beat last time', async () => {
-	await switchToOnePage();
 	await startOnePagePush();
 	await giveStartingWeight(BENCH, '60');
 	await tick(`${BENCH}, set 1`);
@@ -103,6 +96,7 @@ test('finishing on the one-page screen opens it, with what beat last time', asyn
 });
 
 test('it works offline, and stays when the sets are sent', async () => {
+	await person.useOneSetScreen();
 	await person.canWorkOffline();
 	server.connection.goDown();
 	await person.closeApp();

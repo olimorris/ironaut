@@ -71,18 +71,20 @@ async function proposeChange() {
 }
 
 test('a workout can be added, edited, started and the edit undone', async () => {
+	// Revision 2.
+	await person.useOneSetScreen();
 	await openWorkouts();
 	await person.tap('main a::-p-text(Add workout)');
 	await person.sees('New workout');
 	await person.sees('An AI app you connect can change the rules for adding weight');
 	await person.typeInto('input[type="text"]', 'Arms');
 	await addExercise('Barbell Curl');
-	expect((await person.readCurrentSetup()).revision).toBe(1);
+	expect((await person.readCurrentSetup()).revision).toBe(2);
 	await tapSave();
 	await person.sees('Saved Arms');
 
 	const added = await person.readCurrentSetup();
-	expect(added.revision).toBe(2);
+	expect(added.revision).toBe(3);
 	expect(added.setup.programme.rotation).toEqual(['push', 'pull', 'legs', 'arms']);
 	expect(added.setup.programme.days.push).toEqual(defaultSetup.programme.days.push);
 
@@ -91,7 +93,7 @@ test('a workout can be added, edited, started and the edit undone', async () => 
 	await person.retype('Sets of Barbell Curl', '4');
 	await tapSave();
 	await person.sees('Saved Arms');
-	expect((await person.readCurrentSetup()).revision).toBe(3);
+	expect((await person.readCurrentSetup()).revision).toBe(4);
 
 	await openWorkouts();
 	await preview('Arms');
@@ -324,6 +326,7 @@ test('leaving with unsaved changes asks first, and staying keeps them', async ()
 });
 
 test('saving and removing warn about a waiting change and a workout in progress', async () => {
+	await person.useOneSetScreen();
 	await proposeChange();
 	await person.startWorkout('Push', '40');
 

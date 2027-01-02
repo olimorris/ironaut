@@ -165,7 +165,7 @@ Setups use named colours and sizes, never CSS or HTML. Fixed in every setup: con
 ## 9. Not decided or not drawn
 
 - Editing by hand already exists, in Workouts.
-- The one-set workout screen stays the default for now, and people switch on the Workouts page.
+- The one-page workout screen is the default. One set at a time is a choice on the Workouts page.
 - Chart measure: undecided.
 - Not drawn: Setup, Workouts, Settings, sign-in, first run, empty states, errors, offline, creating and swapping an exercise, overflow menus; on the folding phone, History, Exercises, Finish, change review and everything upright. Restyle what exists with the rules above and keep its behaviour.
 

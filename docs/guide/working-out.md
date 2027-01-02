@@ -24,23 +24,21 @@ Open **Setup**, then **Settings**, then **Equipment**, and check the weights aga
 
 ## Your first workout
 
-These steps use the screen that shows one set at a time, as do [Undo](#undo-a-set), [Swap](#swap-an-exercise) and [Finish](#finish-early) below. You can also have [the whole workout on one page](#the-whole-workout-on-one-page).
-
-You start with a Push, Pull, Legs setup. [**Today**](#today) shows your next workout and its targets.
+You start with a Push, Pull, Legs setup. [**Today**](#today) shows your next workout and its targets. The workout opens with [the whole workout on one page](#the-whole-workout-on-one-page). If you'd rather see [one set at a time](#one-set-at-a-time), switch before you start.
 
 1. Press **Start Push**
-2. Enter a **Starting weight** that you can lift for the number of reps it names, then press **Use this weight**. For a bodyweight exercise, 0 means your bodyweight alone
-3. Do any warm-ups. Press **Warm-up sets** to see them, if the exercise has some. They're a guide only, so don't press **Done** for them
-4. Lift. Set **Weight** and **Reps** to what you did, with the minus and plus buttons or by typing
-5. Press **Done**
+2. Under each exercise that asks for one, enter a **Starting weight** that you can lift for the number of reps it names, then press **Use this weight**. For a bodyweight exercise, 0 means your bodyweight alone
+3. Do any warm-ups, and tick the box at the end of each one's row
+4. Lift. [Change the weight and reps](#change-the-weight-and-reps) to what you did
+5. Tick the set's box
 
-The rest timer starts when you press **Done**. It counts down from 2 minutes, then says **Rest over**. It makes no sound and sends no notification.
+Ticking a working set starts the [rest timer](#rest-timer) if a rest follows that set.
 
-Carry on until the last set. The workout then ends by itself, and [the Finish screen](#the-finish-screen) shows what changed.
+Carry on until every set is ticked, then press **Finish**. [The Finish screen](#the-finish-screen) shows what changed.
 
 Ironaut asks for a starting weight whenever it has no history for an exercise on the equipment you're using.
 
-If you leave a workout part way, **Start** in the navigation, or **Continue workout** on Today, takes you back. The workout in progress is only on that device, so you can't carry it on from another one. It keeps the setup it started with, even if you change your setup meanwhile.
+If you leave a workout part way, **Start** in the navigation, or **Continue workout** on Today, takes you back. The workout in progress is only on that device, so you can't carry it on from another one. It keeps the setup and the screen it started with, even if you change your setup meanwhile.
 
 ## Pick a workout
 
@@ -55,7 +53,7 @@ While a workout is in progress, you can still preview the others, but you can't 
 
 ## Start an empty workout
 
-To train something that isn't in your setup, press **Start an empty workout** on Today, or **Start empty workout** on **Workouts**. It opens with no exercises, on [the whole workout on one page](#the-whole-workout-on-one-page), whichever screen your setup uses. Press **Add exercise** for each one as you go.
+To train something that isn't in your setup, press **Start an empty workout** on Today, or **Start empty workout** on **Workouts**. It opens with no exercises, on [the whole workout on one page](#the-whole-workout-on-one-page), even if your setup asks for one set at a time. Press **Add exercise** for each one as you go.
 
 It goes into History as **Unplanned workout**, and doesn't change which day is next. When you finish it, you can [save it as a new workout](#save-what-you-did-to-your-setup).
 
@@ -63,9 +61,9 @@ You can't start one while another workout is in progress. It works without a con
 
 ## Reading targets
 
-A target such as **60 kg x 8** means 8 full reps at 60 kg. The message with it says to finish with a rep or two still in you. Every set of the exercise has the same target, although **Weight** starts at what you used for the set before.
+A target such as **60 kg x 8** means 8 full reps at 60 kg. The message with it says to finish with a rep or two still in you. Every working set of the exercise has the same target. With [one set at a time](#one-set-at-a-time), though, **Weight** starts at what you used for the set before.
 
-**Last time** shows what you did before with this exercise on this equipment, such as `60 kg x 8, 7, 7`.
+What you did before with this exercise on this equipment is shown too: set by set under **Last** on one page, and under **Last time** with one set at a time, such as `60 kg x 8, 7, 7`.
 
 With the setup you start with, each new target comes from your last workout with that exercise and equipment. Only the sets at your heaviest weight count.
 
@@ -80,39 +78,12 @@ If you do worse than the time before, twice in a row, the weight stays the same 
 
 A different setup can have [its own rules](changing-your-setup.md).
 
-## Undo a set
-
-Press **Undo** to take back the last set. You're returned to it, with what you logged filled in. Press it again to go back further.
-
-Once the workout has ended you can't use it, so [correct the set in History](#correct-history).
-
-## Swap an exercise
-
-Press **Swap** and pick another exercise, such as when a machine is taken. It takes over the sets that are left, with the same rep range and rules. Sets you've already done stay under the old exercise.
-
-On this screen the swap is for this workout only. To go back, swap again.
-
-To do the same exercise on different equipment, press **Equipment** and pick another piece. It's used for that exercise for the rest of the workout, and picked again next time.
-
-## Finish early
-
-Press **Finish**. Ironaut says how many sets are left and gives you these choices:
-
-- **Complete sets** logs every set that's left and finishes the workout. The current set gets the weight and reps on screen, and each later set gets its exercise's [target](#reading-targets). No rest starts
-- **Discard sets** finishes with only the sets you've logged. If you logged none, it doesn't count as a workout, and you go to Today
-- **Cancel workout** [deletes the workout](#cancel-a-workout)
-- **Keep going** takes you back to it
-
-**Complete sets** isn't available while a set that's left has no weight, such as an exercise that still needs a starting weight. Ironaut names the exercise, and never guesses a weight.
-
-You can't reopen a finished workout. [The Finish screen](#the-finish-screen) shows what changed.
-
 ## Cancel a workout
 
 Cancel a workout to delete it, as if you had never started it:
 
-- On the screen that shows one set at a time, press **Finish**, then **Cancel workout**
 - On [the one-page screen](#the-whole-workout-on-one-page), press **Workout options** at the top, then **Cancel workout**. It's also under **Finish** while some sets aren't ticked
+- With [one set at a time](#one-set-at-a-time), press **Finish**, then **Cancel workout**
 
 Ironaut says how many done sets will be deleted, ticked warm-ups included, and asks first. Press **Cancel workout** again to delete them and go to Today, or **Keep workout** to carry on. You can't undo it.
 
@@ -141,9 +112,7 @@ Your sets are already saved, so there's nothing to save here. The screen works w
 
 ## The whole workout on one page
 
-You can have every exercise and set on one scrolling page instead of one set at a time.
-
-To switch, go to **Workouts** and press the button under **Workout screen**, then start a workout. A workout in progress keeps the screen it started with. To go back, press the button there again, or press **Undo** in the message that shows. Switching [changes your setup](changing-your-setup.md#choose-the-workout-screen), so it needs a connection.
+Every exercise and set is on one scrolling page, where you can edit the workout and add exercises as you go. Workouts open this way unless your setup asks for [one set at a time](#one-set-at-a-time).
 
 Each exercise shows the reason for its target, such as **Aim for 62.5 kg × 6. You got 60 kg × 10 last time.**, its note with a pin if it has one, and a row for each set, warm-ups first. The set to do next has an outline around its weight and reps, and a done set's row turns green. In a row:
 
@@ -251,6 +220,51 @@ Saving needs a connection. Press **Decide later**, or just leave the page, and t
 If the workout in your setup was changed or removed after you started, it can't be updated. Ironaut says so, and you can dismiss the offer.
 
 The screen that shows one set at a time makes no offer.
+
+## One set at a time
+
+This screen shows only the set you're on, with large controls. Its [layout](../reference/workout-screen.md) comes from your setup.
+
+To switch to it, go to **Workouts** and press **Switch to one set at a time** under **Workout screen**, then start a workout. A workout in progress keeps the screen it started with. To go back, press **Switch to the whole workout on one page** there, or press **Undo** in the message that shows straight after switching. Switching [changes your setup](changing-your-setup.md#choose-the-workout-screen), so it needs a connection.
+
+1. Press **Start Push**
+2. Enter a **Starting weight** that you can lift for the number of reps it names, then press **Use this weight**. For a bodyweight exercise, 0 means your bodyweight alone
+3. Do any warm-ups. Press **Warm-up sets** to see them, if the exercise has some. They're a guide only, so don't press **Done** for them
+4. Lift. Set **Weight** and **Reps** to what you did, with the minus and plus buttons or by typing
+5. Press **Done**
+
+The rest timer starts when you press **Done**. With the setup you start with, it counts down from 2 minutes, then says **Rest over**. It makes no sound and sends no notification.
+
+Carry on until the last set. The workout then ends by itself, and [the Finish screen](#the-finish-screen) shows what changed.
+
+## Undo a set
+
+On the screen that shows one set at a time, press **Undo** to take back the last set. You're returned to it, with what you logged filled in. Press it again to go back further.
+
+Once the workout has ended you can't use it, so [correct the set in History](#correct-history).
+
+## Swap an exercise
+
+On the screen that shows one set at a time, press **Swap** and pick another exercise, such as when a machine is taken. It takes over the sets that are left, with the same rep range and rules. Sets you've already done stay under the old exercise.
+
+On this screen the swap is for this workout only. To go back, swap again. On one page, swap from the exercise's [options](#change-the-workout).
+
+To do the same exercise on different equipment, press **Equipment** and pick another piece. It's used for that exercise for the rest of the workout, and picked again next time.
+
+## Finish early
+
+On the screen that shows one set at a time, press **Finish**. Ironaut says how many sets are left and gives you these choices:
+
+- **Complete sets** logs every set that's left and finishes the workout. The current set gets the weight and reps on screen, and each later set gets its exercise's [target](#reading-targets). No rest starts
+- **Discard sets** finishes with only the sets you've logged. If you logged none, it doesn't count as a workout, and you go to Today
+- **Cancel workout** [deletes the workout](#cancel-a-workout)
+- **Keep going** takes you back to it
+
+**Complete sets** isn't available while a set that's left has no weight, such as an exercise that still needs a starting weight. Ironaut names the exercise, and never guesses a weight.
+
+On one page, **Finish** [works on ticked sets](#change-the-workout) instead.
+
+You can't reopen a finished workout. [The Finish screen](#the-finish-screen) shows what changed.
 
 ## Correct history
 

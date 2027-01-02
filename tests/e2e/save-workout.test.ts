@@ -62,9 +62,6 @@ async function finishAndOpenOffer(offer: 'Update Push' | 'Save as a new workout'
 
 /** Starts Push on the one-page screen, with a first set of the bench press ticked. */
 async function startPush() {
-	await person.open('/workouts');
-	await person.tapButton('Switch to the whole workout on one page');
-	await person.sees('Switched the workout screen');
 	await person.open('/');
 	await person.tapButton('Start Push');
 	await giveStartingWeight(BENCH, '60');
@@ -104,6 +101,8 @@ function storeUnreadableSetup(revision: number) {
 }
 
 test('an empty workout done offline is saved as a new workout once online', async () => {
+	// Revision 2.
+	await person.useOneSetScreen();
 	await person.canWorkOffline();
 	await person.open('/');
 	server.connection.goDown();
@@ -154,7 +153,7 @@ test('an empty workout done offline is saved as a new workout once online', asyn
 	});
 	expect(await person.readNamedField('Name')).toBe('Arms');
 	await person.hasNothingWaiting();
-	expect((await person.readCurrentSetup()).revision).toBe(1);
+	expect((await person.readCurrentSetup()).revision).toBe(2);
 
 	// The server saves it, but the reply is lost.
 	const lost = server.connection.loseNextReply('POST', '/workouts?/save');
@@ -165,7 +164,7 @@ test('an empty workout done offline is saved as a new workout once online', asyn
 	await person.sees('Saved Arms');
 
 	const { revision, setup } = await person.readCurrentSetup();
-	expect(revision).toBe(2);
+	expect(revision).toBe(3);
 	expect(setup.programme.rotation).toEqual(['push', 'pull', 'legs', 'arms']);
 	expect(setup.programme.days.arms.exercises.map(({ exercise, sets }) => [exercise, sets])).toEqual(
 		[
@@ -187,12 +186,12 @@ test('a changed workout is updated, and Undo puts it back', async () => {
 	await person.sees('Update Push?');
 	await person.sees(`Add ${CURL}, 1 set`);
 	await person.sees(`Remove ${PRESS}`);
-	expect((await person.readCurrentSetup()).revision).toBe(2);
+	expect((await person.readCurrentSetup()).revision).toBe(1);
 
 	await person.tapButton('Update workout');
 	await person.sees('Saved Push');
 	const { revision } = await person.readCurrentSetup();
-	expect(revision).toBe(3);
+	expect(revision).toBe(2);
 	const { exercises } = (await readDays()).push;
 	expect(exercises.slice(0, -1)).toEqual(push.exercises.toSpliced(1, 1));
 	expect(exercises.at(-1)).toMatchObject({ exercise: 'barbell-curl', sets: 1 });
@@ -213,7 +212,7 @@ test('saying no leaves the setup and History as they are', async () => {
 	await person.sees('Next workout');
 	await person.hasNoSavedOffers();
 
-	expect((await person.readCurrentSetup()).revision).toBe(2);
+	expect((await person.readCurrentSetup()).revision).toBe(1);
 	expect(await person.readSetsOnServer()).toHaveLength(2);
 	await person.open('/workouts');
 	await person.sees('Start empty workout');
@@ -221,9 +220,6 @@ test('saying no leaves the setup and History as they are', async () => {
 });
 
 test('a workout done as planned makes no offer', async () => {
-	await person.open('/workouts');
-	await person.tapButton('Switch to the whole workout on one page');
-	await person.sees('Switched the workout screen');
 	await person.open('/');
 	await person.tapButton('Start Push');
 	await giveStartingWeight(BENCH, '60');
@@ -275,12 +271,12 @@ describe('before saving', () => {
 		// Only the latest setup has this.
 		await person.sees('A change is waiting for you on Setup');
 		const { revision, setup } = await person.readCurrentSetup();
-		expect(revision).toBe(3);
+		expect(revision).toBe(2);
 		expect(setup.programme.days.push).toEqual(push);
 
 		await person.tapButton('Update workout');
 		await person.sees('Saved Push');
-		expect((await person.readCurrentSetup()).revision).toBe(4);
+		expect((await person.readCurrentSetup()).revision).toBe(3);
 		const days = await readDays();
 		expect(days.pull.name).toBe('Back');
 		expect(days.push.exercises.at(-1)).toMatchObject({ exercise: 'barbell-curl', sets: 1 });
@@ -289,7 +285,7 @@ describe('before saving', () => {
 	test("a setup in a format that can't be read can't be saved to, and the offer is kept", async () => {
 		await startPush();
 		await addCurl();
-		storeUnreadableSetup(3);
+		storeUnreadableSetup(2);
 
 		await finishAndOpenOffer('Update Push');
 

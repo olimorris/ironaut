@@ -310,7 +310,7 @@ const workoutStyleNames: Record<WorkoutStyle, string> = {
 };
 
 function workoutStyleText({ screens: { workoutStyle } }: Setup): string {
-	if (workoutStyle === undefined) return `${NOT_SET} (${workoutStyleNames['one-set']})`;
+	if (workoutStyle === undefined) return `${NOT_SET} (${workoutStyleNames['one-page']})`;
 	return workoutStyleNames[workoutStyle];
 }
 

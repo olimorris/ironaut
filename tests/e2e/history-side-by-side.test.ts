@@ -20,6 +20,7 @@ beforeAll(async () => {
 		email: 'ann@example.org',
 		password: 'correct horse battery'
 	});
+	await person.useOneSetScreen();
 	pushSet = await doOneSet('Push');
 	pullSet = await doOneSet('Pull');
 	await person.hasNothingWaiting();

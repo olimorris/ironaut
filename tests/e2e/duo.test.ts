@@ -27,6 +27,7 @@ beforeAll(async () => {
 		email: 'ann@example.org',
 		password: 'correct horse battery'
 	});
+	await person.useOneSetScreen();
 	await person.useDuo();
 	await person.open('/');
 });
@@ -40,7 +41,12 @@ afterAll(async () => {
 /** Puts a built-in setup into effect, as someone would from a file. */
 async function useSetup(setup: Setup) {
 	const path = join(filesFolder, 'setup.json');
-	const file: SetupExport = { format: 'ironaut-export/1', setup, exercises: [] };
+	const screens = { ...setup.screens, workoutStyle: 'one-set' as const };
+	const file: SetupExport = {
+		format: 'ironaut-export/1',
+		setup: { ...setup, screens },
+		exercises: []
+	};
 	writeFileSync(path, JSON.stringify(file));
 	await person.holdDuo('closed');
 	await person.importSetup(path);

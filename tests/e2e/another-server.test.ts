@@ -64,6 +64,7 @@ async function useCustomExercise() {
 	const { revision, setup } = await exporterAgent.currentSetup();
 	const [firstDay] = setup.programme.rotation;
 	setup.name = 'Shared plan';
+	setup.screens.workoutStyle = 'one-set';
 	setup.programme.days[firstDay].exercises[0].exercise = id;
 	await exporterAgent.call('propose_change', {
 		requestId: crypto.randomUUID(),

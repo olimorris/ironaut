@@ -16,6 +16,7 @@ const WARNING = 'Your latest setup has a mistake in it';
 const workingSetup: Setup = {
 	...defaultSetup,
 	name: 'Short plan',
+	screens: { ...defaultSetup.screens, workoutStyle: 'one-set' },
 	programme: {
 		rotation: ['short'],
 		days: {

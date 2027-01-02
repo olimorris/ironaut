@@ -617,6 +617,20 @@ export class Person {
 		});
 	}
 
+	/**
+	 * Switches to one set at a time on the Workouts page, which adds a setup revision, and goes back to
+	 * Today. `tapStart`, `continueWorkout`, `logSet` and the helpers built on them need that screen.
+	 */
+	async useOneSetScreen() {
+		await this.open('/workouts');
+		await this.tapButton('Switch to one set at a time');
+		await this.sees('Switched the workout screen');
+		const { revision } = await this.readCurrentSetup();
+		await this.open('/');
+		await this.sees('Next workout');
+		await this.hasSavedSetup(revision);
+	}
+
 	/** Starts a workout from Today, and picks a weight for its first exercise, which has no history. */
 	async startWorkout(dayName: string, startingWeight: string) {
 		await this.open('/');

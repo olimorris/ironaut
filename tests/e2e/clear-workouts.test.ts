@@ -77,6 +77,8 @@ async function startPushOnOnePage() {
 }
 
 describe('a phone that was offline when its owner deleted their workouts', () => {
+	beforeEach(() => person.useOneSetScreen());
+
 	test('ends the workout that is open, and never sends its sets', async () => {
 		await person.tapStart('Push');
 		await person.logSet(STARTING_WEIGHT_KG, 9);
@@ -146,12 +148,9 @@ describe('a phone that was offline when its owner deleted their workouts', () =>
 
 describe('a phone with a workout on one page, offline when its owner deleted their workouts', () => {
 	beforeEach(async () => {
-		await person.open('/workouts');
-		await person.tapButton('Switch to the whole workout on one page');
-		await person.sees('Switched the workout screen');
 		await person.open('/');
 		await person.sees('Next workout');
-		await person.hasSavedSetup(2);
+		await person.hasSavedSetup(1);
 	});
 
 	test('ends it, and never sends its sets', async () => {

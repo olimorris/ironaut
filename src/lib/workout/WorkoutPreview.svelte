@@ -238,6 +238,10 @@
 		font-weight: 600;
 	}
 
+	.target {
+		margin: var(--space-1) 0;
+	}
+
 	/* A rule parts starting the workout from changing it. */
 	.edit {
 		display: flex;

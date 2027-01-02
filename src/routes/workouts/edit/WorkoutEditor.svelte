@@ -318,13 +318,32 @@
 		width: 13rem;
 	}
 
-	/* The guide's "Stepper number", which the shared stepper can't be given as a class. */
+	.field :global(.stepper label) {
+		container-type: inline-size;
+	}
+
+	/*
+	 * The guide's "Stepper number", which the shared stepper can't be given as a class. It shrinks so
+	 * that a long number isn't cut off. A digit is about 0.72 of the font size wide, and the shared
+	 * stepper keeps `size` at the number of characters.
+	 */
 	.field :global(.stepper input) {
+		--characters: 2;
 		font-family: var(--font-title);
-		font-size: 2.5rem;
+		/* The room taken off is for the focus ring, which the buttons would cover. */
+		font-size: min(2.5rem, calc((100cqi - 0.75rem) / (var(--characters) * 0.72)));
 		font-stretch: 116%;
 		font-weight: 800;
 		letter-spacing: -0.02em;
+		text-align: center;
+	}
+
+	.field :global(.stepper input[size='3']) {
+		--characters: 3;
+	}
+
+	.field :global(.stepper input:not([size='1'], [size='2'], [size='3'])) {
+		--characters: 5;
 	}
 
 	.failure {

@@ -132,7 +132,7 @@
 							</Card>
 						{/each}
 					{:else}
-						<Card>
+						<Card class="summary">
 							<h2 class="type-section-heading">Your setup can't be shown</h2>
 							<p>This version of Ironaut can't read the format it's saved in.</p>
 						</Card>

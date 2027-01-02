@@ -5,4 +5,4 @@
 	let { data }: PageProps = $props();
 </script>
 
-<HistoryWorkout {data} />
+<HistoryWorkout {data} list={data.list} />

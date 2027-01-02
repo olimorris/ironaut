@@ -94,7 +94,11 @@ const openList = async (user: User, query = ''): Promise<ListData> =>
 	} as never)) as ListData;
 
 const openWorkout = async (user: User, session = earlier.id): Promise<WorkoutData> =>
-	(await loadWorkout({ locals: locals(user), params: { session } } as never)) as WorkoutData;
+	(await loadWorkout({
+		locals: locals(user),
+		params: { session },
+		url: new URL(`http://localhost/history/${session}`)
+	} as never)) as WorkoutData;
 
 const listHtml = async (user: User, query = '') =>
 	render(ListPage, { props: { data: await openList(user, query) } as never }).body;
@@ -147,7 +151,7 @@ describe('the list', () => {
 		const body = await listHtml(ann);
 
 		expect(workouts.map(({ id }) => id)).toEqual([later.id, earlier.id]);
-		expect(body).toContain('Mon, 28 Dec 2026');
+		expect(body).toContain('Monday 28 December 2026');
 		expect(body).toContain('Unknown exercise');
 		expect(body).toContain(`href="/history/${later.id}"`);
 	});
@@ -255,7 +259,8 @@ describe('a workout', () => {
 		const body = await workoutHtml(ann);
 
 		expect(body).toContain('132.28 lb × 8 reps');
-		expect(body).toContain('2 partials · 1 rest-pause rep · Warm-up · Reached failure');
+		expect(body).toContain('Warm-up · To failure');
+		expect(body).toContain('2 partials · 1 rest-pause rep');
 	});
 
 	test('lists two exercises that share a position separately', async () => {

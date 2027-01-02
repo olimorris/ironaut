@@ -351,6 +351,11 @@ export class ActiveWorkout {
 		this.#sendWaitingSets();
 	}
 
+	/** Resolves once what has been done so far is on the device. See `WorkoutStorage`. */
+	savedOrWaitingForServer(): Promise<void> {
+		return this.#storage.savedOrWaitingForServer();
+	}
+
 	/** Reads the device again, because a set was confirmed or another tab changed the workout. */
 	refresh() {
 		const stored = this.#storage.readWorkout();

@@ -14,7 +14,7 @@ import { addSession, addSet } from '#lib/server/history/index.ts';
 import { defaultSetup, type Setup } from '#lib/setup/index.ts';
 import { load as loadWorkout } from '../../routes/workout/+page.server.ts';
 import type { WorkoutData } from './active-workout.svelte.ts';
-import { OnePageWorkout } from './one-page.svelte.ts';
+import { FOCUS, OnePageWorkout } from './one-page.svelte.ts';
 import { loadWorkouts, workoutsSaved, WorkoutStorage } from './storage.ts';
 import { startOpenWorkout } from './today.ts';
 
@@ -212,6 +212,105 @@ describe('the current set', () => {
 		expect(page.currentSet).toBeNull();
 		expect(page.isEverySetDone).toBe(true);
 		expect(page.progress).toBe('All sets done');
+	});
+});
+
+describe('with no set to do', () => {
+	/** Ticks every set left, in the page's order. */
+	const tickAll = (page: OnePageWorkout) => {
+		while (page.currentSet) page.tickCurrentSet();
+	};
+
+	test('is nothing while there is a set to do', async () => {
+		const page = await openPage();
+
+		expect(page.nothingToDo).toBeNull();
+	});
+
+	test('has the best working set of each exercise, and the last exercise to add to', async () => {
+		const page = await openPage();
+		giveStartingWeights(page);
+		const [first] = page.exercises;
+		const [warmup, , , lighter, heavier, toFailure] = first.rows;
+		page.setWeight(warmup.id, 100);
+		page.setWeight(lighter.id, 70);
+		page.setReps(lighter.id, 12);
+		page.setWeight(heavier.id, 80);
+		page.setReps(heavier.id, 4);
+		page.showPanel({ kind: 'set', setId: toFailure.id });
+		page.chooseType('toFailure');
+		page.setWeight(toFailure.id, 80);
+		page.setReps(toFailure.id, 5);
+		tickAll(page);
+
+		const last = page.exercises.at(-1)!;
+		expect(page.nothingToDo).toMatchObject({
+			heading: 'All sets done',
+			lastExercise: { key: last.key, name: last.name }
+		});
+		expect(page.nothingToDo!.bestSets.map(({ name }) => name)).toEqual(
+			page.exercises.map(({ name }) => name)
+		);
+		expect(page.nothingToDo!.bestSets[0]).toEqual({
+			key: first.key,
+			name: first.name,
+			result: '80 × 5'
+		});
+	});
+
+	test('leaves out an exercise with only warm-ups done, and writes no weight as reps', async () => {
+		const page = await openPage();
+		swapFirstExercise(page, 'push-up');
+		giveStartingWeights(page, '0');
+		const [pushUp, second] = page.exercises;
+		for (const row of second.rows.filter(({ type }) => type !== 'warmup')) {
+			page.showPanel({ kind: 'set', setId: row.id });
+			page.remove();
+		}
+		tickAll(page);
+
+		const { bestSets } = page.nothingToDo!;
+		expect(bestSets.map(({ key }) => key)).not.toContain(second.key);
+		expect(bestSets[0]).toMatchObject({
+			key: pushUp.key,
+			result: expect.stringMatching(/^\d+ reps$/)
+		});
+	});
+
+	test('invites the first exercise when there are none', async () => {
+		const page = await openPage();
+		for (const { key } of page.exercises) {
+			page.showPanel({ kind: 'exercise', key });
+			page.remove();
+		}
+
+		expect(page.nothingToDo).toEqual({
+			heading: 'Add your first exercise',
+			bestSets: [],
+			lastExercise: null
+		});
+	});
+
+	test('says there are no sets when the exercises have none', async () => {
+		const page = await openPage();
+		for (const { id } of rowsOf(page)) {
+			page.showPanel({ kind: 'set', setId: id });
+			page.remove();
+		}
+
+		expect(page.nothingToDo).toMatchObject({ heading: 'No sets yet', bestSets: [] });
+		expect(page.nothingToDo!.lastExercise).not.toBeNull();
+	});
+
+	test('sends the focus to the pane after its button added an exercise', async () => {
+		const page = await openPage();
+		giveStartingWeights(page);
+		tickAll(page);
+
+		page.showPanel({ kind: 'add', fromPane: true });
+		page.addExercise(BENCH);
+
+		expect(page.focusRequest).toEqual({ target: FOCUS.currentSetHeading });
 	});
 });
 

@@ -60,10 +60,6 @@
 	{/snippet}
 	{#snippet second()}
 		<TopBar {workout} bind:height={topHeight} />
-		<!-- No gap below the top bar, so the place kept for the line adds only its own height. -->
-		<div>
-			<UnsentSets count={workout.unsentSetCount} holdsPlace />
-		</div>
 		<div
 			class="sets"
 			bind:this={screen}
@@ -93,6 +89,11 @@
 			>
 				Add exercise
 			</Button>
+			<!--
+				Last, so that it moves nothing. Its place is kept, or the page would get shorter and move the
+				rows of someone scrolled to the end.
+			-->
+			<UnsentSets count={workout.unsentSetCount} holdsPlace />
 		</div>
 	{/snippet}
 </TwoPanes>
@@ -135,6 +136,11 @@
 	.sets :global(:is(li, input, button)) {
 		scroll-margin-top: calc(var(--top-height) + var(--space-2));
 		scroll-margin-bottom: calc(var(--room-message) + var(--space-2));
+	}
+
+	/* The first exercise starts right under the top bar. */
+	:global(.two-panes:has(.current-set) > .pane:last-child) {
+		gap: 0;
 	}
 
 	/* A phone, the closed folding phone and upright have the list alone. */

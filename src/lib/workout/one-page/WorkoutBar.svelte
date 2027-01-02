@@ -22,7 +22,7 @@
 			aria-label="Finish workout"
 			onclick={() => workout.finish()}
 		>
-			<span class="icon"><Icon name="finish" /></span>
+			<span class="icon"><Icon name="check" /></span>
 			<span class="words">Finish</span>
 		</Button>
 	</div>

@@ -37,7 +37,7 @@ Press **Edit** beside a piece, or **Add**. For a barbell, [enter what the bar we
 
 **Edit a piece rather than replacing it.** History belongs to the piece, so a new one starts with no history and asks for a starting weight again. **Remove** can't be undone. Past sets are kept.
 
-An exercise uses the piece you last used for it, or else your oldest piece of its type. If you have two, such as two cable machines, press **Equipment** during a workout to [pick the other](working-out.md#swap-an-exercise). If you have none of its type, you can still type any weight.
+An exercise uses the piece you last used for it, or else your oldest piece of its type. If you have two, such as two cable machines, press **Equipment** during a workout to [pick the other](working-out.md#swap-an-exercise). On [the one-page screen](working-out.md#change-the-workout), it's under the three dots beside the exercise's name. If you have none of its type, you can still type any weight.
 
 ## Bar weight and plates
 

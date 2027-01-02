@@ -51,8 +51,6 @@ export interface SetRow {
 	lastResultWithoutUnit: string | null;
 	/** The equipment's name, if this set isn't on the exercise's. */
 	otherEquipment: string | null;
-	/** How long the rest after it is, such as "1:30". Null if no rest follows it. */
-	rest: string | null;
 	/** Why it couldn't be ticked or changed, and the fields to put right. */
 	problem: string | null;
 	isWeightInvalid: boolean;
@@ -114,6 +112,11 @@ export interface ExerciseBlock {
 	targetReason: string;
 	flagMessage: string | null;
 	equipmentName: string;
+	/**
+	 * The rest after each working and to-failure set, such as "1:30". Null if they differ, or if no
+	 * rest follows any of them.
+	 */
+	rest: string | null;
 	/** For the next set to do, or the last set once all are done. Null if there's no picture. */
 	load: BarbellLoad | null;
 	/** Null unless a starting weight is needed. */
@@ -210,6 +213,15 @@ function supersetSetsInOrder(members: readonly OpenExercise[]): OpenSet[] {
 		places.flatMap(({ sets }) => sets.slice(round, round + 1))
 	);
 	return [...warmups, ...rounds.flat()];
+}
+
+/** The rest that every set but the warm-ups has. Null if they differ, or have none. */
+function sharedRest(sets: readonly OpenSet[]): string | null {
+	const rests = new Set(
+		sets.filter(({ type }) => type !== 'warmup').map(({ restSeconds }) => restSeconds)
+	);
+	const [seconds = null] = rests;
+	return rests.size === 1 && seconds !== null ? formatCountdown(seconds) : null;
 }
 
 /** The first set that isn't done, in the order the page's sets are done. Null if all are. */
@@ -776,6 +788,7 @@ export class OnePageWorkout {
 			targetReason: this.#targetReason(exercise),
 			flagMessage: exercise.flagMessage,
 			equipmentName: exercise.equipmentName ?? 'none',
+			rest: sharedRest(exercise.sets),
 			load: this.#barbellLoad(exercise),
 			startingWeight: needsStartingWeight
 				? {
@@ -860,7 +873,6 @@ export class OnePageWorkout {
 					? null
 					: (this.#data.equipment.find((piece) => piece.id === set.equipmentId)?.name ??
 						'other equipment'),
-			rest: set.restSeconds === null ? null : formatCountdown(set.restSeconds),
 			problem,
 			isWeightInvalid:
 				problem !== null && (weight === null || weight > fieldNumber(MAX_WEIGHT_KG, this.unit)),

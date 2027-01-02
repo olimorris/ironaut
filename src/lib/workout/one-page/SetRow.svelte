@@ -132,9 +132,6 @@
 			<Icon name="check" size={22} />
 		</button>
 	</div>
-	{#if row.rest}
-		<p class="detail">Rest {row.rest}</p>
-	{/if}
 	{#if row.otherEquipment}
 		<p class="detail">On {row.otherEquipment}</p>
 	{/if}

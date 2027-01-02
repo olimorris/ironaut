@@ -314,6 +314,49 @@ describe('with no set to do', () => {
 	});
 });
 
+describe('the rest shown for an exercise', () => {
+	const [bench, press] = defaultSetup.programme.days.push.exercises;
+
+	/** A Push day of these exercises. The bench press keeps its warm-ups, which have no rest. */
+	function pushOf(...changes: Partial<typeof bench>[]) {
+		const setup: Setup = structuredClone(defaultSetup);
+		setup.programme.days.push.exercises = changes.map((change, index) => ({
+			...[bench, press][index],
+			...change
+		}));
+		return openPage(setup);
+	}
+	const restsShown = (page: OnePageWorkout) => page.exercises.map(({ rest }) => rest);
+
+	test('is the one that every set but the warm-ups has', async () => {
+		const page = await pushOf({ restSeconds: 90 }, { restSeconds: [60, 60, 60] });
+		expect(restsShown(page)).toEqual(['1:30', '1:00']);
+
+		page.showPanel({ kind: 'set', setId: currentRow(page).id });
+		page.chooseType('toFailure');
+		expect(restsShown(page)).toEqual(['1:30', '1:00']);
+	});
+
+	test('is left out when the sets’ rests differ', async () => {
+		const page = await pushOf({ restSeconds: [60, 90, 90] });
+		expect(restsShown(page)).toEqual([null]);
+	});
+
+	test('is left out when no rest follows any set', async () => {
+		const page = await pushOf({ restSeconds: 0 });
+		expect(restsShown(page)).toEqual([null]);
+	});
+
+	test('is left out for a superset’s exercise that has one after only some sets', async () => {
+		// The bench press has one round more than the press, so only its last set ends a round.
+		const page = await pushOf(
+			{ sets: 3, restSeconds: 90, superset: 'a' },
+			{ sets: 2, restSeconds: 60, superset: 'a' }
+		);
+		expect(restsShown(page)).toEqual([null, '1:00']);
+	});
+});
+
 test('says while a panel with a coral button of its own is open', async () => {
 	const page = await openPage();
 	giveStartingWeights(page);

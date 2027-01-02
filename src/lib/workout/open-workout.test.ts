@@ -2316,7 +2316,7 @@ describe('the rest after a set', () => {
 		const open = () => new OnePageWorkout(storage(), storage().readWorkout()!, data, () => {});
 		const page = open();
 		const [row] = page.exercises[0].rows;
-		expect(row.rest).toBe('1:30');
+		expect(page.exercises[0].rest).toBe('1:30');
 		page.toggleDone(row.id);
 		expect(page.restTimeLeft).toBe('1:30');
 

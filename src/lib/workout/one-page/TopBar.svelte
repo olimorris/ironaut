@@ -26,7 +26,7 @@
 		<Icon name="down" />
 	</Button>
 	<div class="title">
-		<h1 class="type-section-heading">{workout.dayName}</h1>
+		<h1 class="type-list-target">{workout.dayName}</h1>
 		<!-- Not a live region, so the time isn't read out as it changes. -->
 		<p class="type-secondary">{workout.timeSoFar} · {workout.progress}</p>
 	</div>
@@ -45,7 +45,7 @@
 		label="Workout options"
 		onclick={() => workout.showPanel({ kind: 'options' })}
 	>
-		<Icon name="options" />
+		<Icon name="more" />
 	</Button>
 	<WorkoutBar {workout} />
 </header>

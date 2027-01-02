@@ -108,6 +108,13 @@
 			<Button
 				variant="outlined"
 				size="large"
+				onclick={() => workout.showPanel({ kind: 'equipment', key: panel.key })}
+			>
+				Equipment: {exercise.equipmentName}
+			</Button>
+			<Button
+				variant="outlined"
+				size="large"
 				onclick={() => workout.showPanel({ kind: 'swap', key: panel.key })}
 			>
 				Swap exercise
@@ -175,8 +182,10 @@
 		<Button variant="outlined" size="large" onclick={() => workout.finishAnyway()}>
 			Discard sets
 		</Button>
-		{@render askToCancel()}
 		<Button variant="outlined" size="large" onclick={() => workout.closePanel()}>Keep going</Button>
+		<div class="set-apart">
+			{@render askToCancel()}
+		</div>
 	{:else if panel.kind === 'cancel'}
 		<WarningBox title={describeSetsToDelete(workout.doneSetCount)} role="alert" />
 		<!-- Always here, because screen readers only announce changes to an alert they know. -->
@@ -200,6 +209,15 @@
 <style>
 	p {
 		margin: 0;
+	}
+
+	/* Cancelling deletes the workout, so it's kept away from the other choices. */
+	.set-apart {
+		display: flex;
+		flex-direction: column;
+		margin-top: var(--space-2);
+		padding-top: var(--space-5);
+		border-top: 1px solid var(--color-line);
 	}
 
 	/* Leaves no gap in the panel, and stays where screen readers can find it. */

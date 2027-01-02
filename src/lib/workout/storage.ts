@@ -8,7 +8,9 @@
 // Pages read and change a copy in memory, which `loadWorkouts` fills before the app starts, so none of
 // them has to wait. IndexedDB finishes writing later, so a new set or change goes to localStorage first,
 // which is written before `setItem` returns. It's moved from there to the queue straight away, or the next
-// time the app opens if the page closes first.
+// time the app opens if the page closes first. A new workout doesn't, so a page waits for
+// `savedOrWaitingForServer` before it opens the workout: offline, that can load a full page, which loses
+// what's only in memory.
 
 import { askWho } from '#lib/offline/ask-who.ts';
 import { announceDeviceChange, onDeviceChange } from '#lib/offline/changes.ts';
@@ -273,10 +275,17 @@ interface WorkQueue {
 
 const newQueue = (): WorkQueue => ({ lastWork: Promise.resolve() });
 
+interface AccountQueue extends WorkQueue {
+	/** Whether the work that's under way can't finish until the server says whose device it is. */
+	isWaitingForServer: boolean;
+	/** Each is called once, when that's next true. */
+	onWaitingForServer: (() => void)[];
+}
+
 /** Reads of IndexedDB, and changes to it. Nothing here waits for the server, or it would hold up everyone. */
 const deviceQueue = newQueue();
 /** Each account's changes, which can wait for the server. Each takes its turn in `deviceQueue` to be saved. */
-const accountQueues = new Map<string, WorkQueue>();
+const accountQueues = new Map<string, AccountQueue>();
 let isDatabaseUsable = false;
 let isListening = false;
 
@@ -353,6 +362,17 @@ export class WorkoutStorage {
 			},
 			(store) => unlessCleared(store, isCleared, () => store.put(workout, KEYS.workout))
 		);
+	}
+
+	/**
+	 * Resolves once this account's changes so far are saved on the device, or can't be. It doesn't wait for
+	 * the server, so it also resolves if they can't be saved until the server says whose device it is.
+	 */
+	async savedOrWaitingForServer() {
+		const queue = queueOf(this.#account);
+		if (queue.isWaitingForServer) return;
+		const waitingForServer = new Promise<void>((done) => queue.onWaitingForServer.push(done));
+		await Promise.race([queue.lastWork, waitingForServer]);
 	}
 
 	/**
@@ -452,7 +472,7 @@ export class WorkoutStorage {
 				return outcome;
 			}
 		};
-		const outcome = await addWork(queueOf(this.#account), () => trySaving(download));
+		const outcome = await addAccountWork(this.#account, () => trySaving(download));
 		if (outcome !== 'saved') return;
 		announceDeviceChange(PAGE_ID);
 		await readDeviceAgain();
@@ -787,10 +807,26 @@ function addWork<T>(queue: WorkQueue, work: () => Promise<T>): Promise<T> {
 	return done;
 }
 
-function queueOf(account: string): WorkQueue {
-	const queue = accountQueues.get(account) ?? newQueue();
+function queueOf(account: string): AccountQueue {
+	const queue = accountQueues.get(account) ?? {
+		...newQueue(),
+		isWaitingForServer: false,
+		onWaitingForServer: []
+	};
 	accountQueues.set(account, queue);
 	return queue;
+}
+
+/** As `addWork`, for work that may have to wait for the server. */
+function addAccountWork<T>(account: string, work: () => Promise<T>): Promise<T> {
+	const queue = queueOf(account);
+	return addWork(queue, () => work().finally(() => (queue.isWaitingForServer = false)));
+}
+
+function noteWaitingForServer(account: string) {
+	const queue = queueOf(account);
+	queue.isWaitingForServer = true;
+	for (const tell of queue.onWaitingForServer.splice(0)) tell();
 }
 
 const logFailure = (work: Promise<unknown>): Promise<unknown> =>
@@ -801,7 +837,7 @@ function makeChange(made: Omit<PendingChange, 'owner'>) {
 	const change = { ...made, owner };
 	change.applyTo(workoutsOf(change.account));
 	pendingChanges.push(change);
-	void logFailure(addWork(queueOf(change.account), () => settle(change)));
+	void logFailure(addAccountWork(change.account, () => settle(change)));
 }
 
 async function settle(change: PendingChange) {
@@ -935,6 +971,7 @@ function removeCleared(workouts: AccountWorkouts) {
 async function findOwner(account: string): Promise<Owner | undefined> {
 	const before = await readOwner();
 	if (before.account === account) return before;
+	noteWaitingForServer(account);
 	const signedIn = await askWho();
 	return signedIn === undefined ? undefined : updateOwner(signedIn, before);
 }

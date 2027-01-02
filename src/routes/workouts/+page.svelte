@@ -49,14 +49,18 @@
 	const preview = (dayKey: string) =>
 		previewWorkout(storage, data, view!.setupForNewWorkouts.setup, dayKey);
 
-	function start(dayKey: string) {
+	async function start(dayKey: string) {
 		problem = tryToStartWorkout(storage, view!.setupForNewWorkouts, dayKey, new Date());
-		if (problem === null) goto(resolve('/workout'));
+		if (problem !== null) return;
+		await storage.savedOrWaitingForServer();
+		await goto(resolve('/workout'));
 	}
 
-	function startEmpty() {
+	async function startEmpty() {
 		problem = tryToStartEmptyWorkout(storage, view!.setupForNewWorkouts, new Date());
-		if (problem === null) goto(resolve('/workout'));
+		if (problem !== null) return;
+		await storage.savedOrWaitingForServer();
+		await goto(resolve('/workout'));
 	}
 
 	function dismiss() {

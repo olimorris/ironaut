@@ -121,6 +121,15 @@
 		position: absolute;
 	}
 
+	/* Here because `Card` draws the element, so only a rule under `.sets` can keep to this screen. */
+	.sets :global(.exercise) {
+		--set-columns: 2.25rem minmax(0, 1fr) 4.875rem 4.125rem 3rem;
+
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
 	.superset {
 		display: flex;
 		flex-direction: column;

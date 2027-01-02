@@ -105,14 +105,6 @@
 </Card>
 
 <style>
-	:global(.exercise) {
-		--set-columns: 2.25rem minmax(0, 1fr) 4.875rem 4.125rem 3rem;
-
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-
 	.heading {
 		display: flex;
 		align-items: flex-start;

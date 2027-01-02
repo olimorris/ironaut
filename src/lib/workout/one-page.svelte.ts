@@ -18,6 +18,15 @@ import {
 import type { FinishSummary } from './finish-summary.ts';
 import type { SetType, WorkoutInProgress, WorkoutStorage } from './storage.ts';
 
+/** What a stepper shows, and where its buttons go. A null button can't go further. */
+export interface StepperValues {
+	value: number | null;
+	nextDown: number | null;
+	nextUp: number | null;
+}
+
+export type NumberField = 'weight' | 'reps';
+
 export interface SetRow {
 	id: string;
 	/** Such as "Barbell bench press, set 2", to name the row's controls. */
@@ -32,6 +41,9 @@ export interface SetRow {
 	/** What the weight and reps fields hold. */
 	weight: string;
 	reps: string;
+	/** The same numbers, as the panel's steppers take them. */
+	weightStepper: StepperValues;
+	repsStepper: StepperValues;
 	/** Such as "60 kg × 8". Null if there's no matching set from last time. */
 	lastResult: string | null;
 	/** `lastResult` as the Last column shows it, such as "60 × 8". */
@@ -81,6 +93,8 @@ export interface ExerciseGroup {
 /** What a panel over the page is about. */
 export type PanelSubject =
 	| { kind: 'set'; setId: string }
+	/** A set's weight and reps. `field` is the one that was tapped. */
+	| { kind: 'numbers'; setId: string; field: NumberField }
 	| { kind: 'exercise' | 'equipment' | 'swap'; key: string }
 	| { kind: 'add' }
 	| { kind: 'finish' };
@@ -95,6 +109,7 @@ export const SET_TYPES: readonly { type: SetType; name: string }[] = [
 export const FOCUS = {
 	badge: (setId: string) => `badge ${setId}`,
 	weight: (setId: string) => `weight ${setId}`,
+	reps: (setId: string) => `reps ${setId}`,
 	addSet: (key: string) => `add-set ${key}`,
 	options: (key: string) => `options ${key}`,
 	addExercise: 'add-exercise',
@@ -302,6 +317,15 @@ export class OnePageWorkout {
 		this.#type(setId, 'fullReps', text);
 	}
 
+	/** For a stepper, which gives a number and not text. Null is a blank. */
+	setWeight(setId: string, weight: number | null) {
+		this.#enter(setId, 'weight', weight);
+	}
+
+	setReps(setId: string, reps: number | null) {
+		this.#enter(setId, 'fullReps', reps);
+	}
+
 	useLastResult(setId: string) {
 		this.#problemAt = setId;
 		this.#open.useLastResult(setId);
@@ -336,7 +360,7 @@ export class OnePageWorkout {
 
 	/** The set that the panel is about. */
 	get panelRow(): SetRow | undefined {
-		return this.panel.kind === 'set' ? this.#findRow(this.panel.setId)?.row : undefined;
+		return 'setId' in this.panel ? this.#findRow(this.panel.setId)?.row : undefined;
 	}
 
 	/** The exercise that the panel is about. */
@@ -373,8 +397,25 @@ export class OnePageWorkout {
 		this.isPanelOpen = true;
 	}
 
+	/** Opens the panel for a set's weight and reps. A done set's tick has to be taken back first. */
+	showNumbers(setId: string, field: NumberField) {
+		if (this.#findRow(setId)?.row.isDone !== false) return;
+		this.showPanel({ kind: 'numbers', setId, field });
+	}
+
+	/** Ticks the set that the panel is about. The panel stays open if it can't be saved. */
+	saveSetFromPanel() {
+		if (this.panel.kind !== 'numbers') return;
+		// It may have been ticked in another tab, and a second toggle would take that back.
+		if (!this.panelRow?.isDone) this.toggleDone(this.panel.setId);
+		if (this.panelRow?.isDone) this.closePanel();
+	}
+
 	closePanel() {
+		if (!this.isPanelOpen) return;
 		this.isPanelOpen = false;
+		// The browser can't give the focus back if a change of layout has hidden what had it.
+		if (this.panel.kind === 'numbers') this.#focus(FOCUS[this.panel.field](this.panel.setId));
 	}
 
 	/** The ways that the exercise the panel is about can move. */
@@ -479,6 +520,14 @@ export class OnePageWorkout {
 		this.#open.enter(setId, { [field]: parseNumber(text) });
 	}
 
+	#enter(setId: string, field: 'weight' | 'fullReps', value: number | null) {
+		if (this.#findRow(setId)?.row.isDone !== false) return;
+		// The row shows this now, and not what was typed into it before.
+		delete this.#typed[`${field} ${setId}`];
+		this.#problemAt = setId;
+		this.#open.enter(setId, { [field]: value });
+	}
+
 	/** What was typed, for as long as it still says what the set holds. */
 	#fieldText(setId: string, field: 'weight' | 'fullReps', value: number | null): string {
 		const typed = this.#typed[`${field} ${setId}`];
@@ -567,6 +616,16 @@ export class OnePageWorkout {
 			isCurrent,
 			weight: this.#fieldText(id, 'weight', weight),
 			reps: this.#fieldText(id, 'fullReps', fullReps),
+			weightStepper: {
+				value: weight,
+				nextDown: set.nextWeightDown,
+				nextUp: set.nextWeightUp
+			},
+			repsStepper: {
+				value: fullReps,
+				nextDown: fullReps ? fullReps - 1 : null,
+				nextUp: (fullReps ?? 0) + 1
+			},
 			lastResult: lastResult && this.#describe(lastResult),
 			// The weight is already converted and rounded.
 			lastResultWithoutUnit: lastResult && `${lastResult.weight} × ${lastResult.reps}`,

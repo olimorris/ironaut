@@ -1,4 +1,4 @@
-<!-- The panels over the one-page screen: a set's type, an exercise's options, and finishing. -->
+<!-- The panels over the one-page screen: a set's type and numbers, exercise options, and finishing. -->
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -8,6 +8,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import { SET_TYPES, type OnePageWorkout } from '../one-page.svelte.ts';
+	import SetNumbers from './SetNumbers.svelte';
 
 	let { workout }: { workout: OnePageWorkout } = $props();
 
@@ -16,7 +17,7 @@
 	let exercise = $derived(workout.panelBlock);
 
 	let title = $derived.by(() => {
-		if (panel.kind === 'set') return row?.name ?? 'Set';
+		if (panel.kind === 'set' || panel.kind === 'numbers') return row?.name ?? 'Set';
 		if (panel.kind === 'exercise') return exercise?.name ?? 'Exercise';
 		if (panel.kind === 'equipment') return 'Equipment';
 		if (panel.kind === 'swap') return 'Swap exercise';
@@ -25,6 +26,9 @@
 	});
 
 	let detail = $derived.by(() => {
+		if (panel.kind === 'numbers') {
+			return row?.lastResult ? `Last ${row.lastResult}` : 'No last result';
+		}
 		if (panel.kind === 'equipment') return `For ${exercise?.name}.`;
 		if (panel.kind !== 'finish') return undefined;
 		const count = workout.untickedCount;
@@ -88,6 +92,8 @@
 			{/if}
 			{@render removal('set')}
 		{/if}
+	{:else if panel.kind === 'numbers' && row}
+		<SetNumbers {workout} {row} />
 	{:else if panel.kind === 'exercise' && exercise}
 		{#if !workout.isConfirmingRemoval}
 			<Button

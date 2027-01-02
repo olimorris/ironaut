@@ -13,7 +13,7 @@ import { addAccount } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
-import { listEquipment, removeEquipment } from '#lib/server/equipment/index.ts';
+import { changeEquipment, listEquipment, removeEquipment } from '#lib/server/equipment/index.ts';
 import { addSession, addSet, readHistory } from '#lib/server/history/index.ts';
 import { readOfflineDownload } from '#lib/server/offline/index.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
@@ -522,6 +522,88 @@ describe('a starting weight', () => {
 	});
 });
 
+describe('the next weights for a set', () => {
+	const stepsOf = (workout: OpenWorkout, setId: string) => {
+		const { weight, nextWeightDown, nextWeightUp } = setWithId(workout, setId);
+		return [nextWeightDown, weight, nextWeightUp];
+	};
+	const changeBarbell = (listKg: number[]) =>
+		changeEquipment(db, ann.id, annsEquipment('barbell').id, { weights: { listKg } });
+
+	test('go across uneven gaps, and stop at the lightest and heaviest', async () => {
+		changeBarbell([20, 30, 32.5, 50]);
+		storeWorkout(1, '2026-12-29', [{ weightKg: 30 }]);
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		expect(stepsOf(workout, set.id)).toEqual([20, 30, 32.5]);
+
+		workout.enter(set.id, { weight: 32.5 });
+		expect(stepsOf(workout, set.id)).toEqual([30, 32.5, 50]);
+		workout.enter(set.id, { weight: 50 });
+		expect(stepsOf(workout, set.id)).toEqual([32.5, 50, null]);
+		workout.enter(set.id, { weight: 20 });
+		expect(stepsOf(workout, set.id)).toEqual([null, 20, 30]);
+		// A weight that the equipment doesn't have is between two that it does.
+		workout.enter(set.id, { weight: 41 });
+		expect(stepsOf(workout, set.id)).toEqual([32.5, 41, 50]);
+	});
+
+	test('with no weight entered, go up to the target, or nowhere without one', async () => {
+		storeWorkout(1, '2026-12-29', [{ weightKg: 60 }]);
+		const workout = await startDay();
+		const [withTarget] = workingAt(workout, 1);
+		const [withoutTarget] = workingAt(workout, 2);
+		const { target } = exerciseAt(workout, 1);
+		workout.enter(withTarget.id, { weight: null });
+
+		expect(stepsOf(workout, withTarget.id)).toEqual([null, null, target!.weight]);
+		expect(stepsOf(workout, withoutTarget.id)).toEqual([null, null, null]);
+	});
+
+	test('in lb, each press reaches the next weight, and keeps its exact kg', async () => {
+		setWeightUnit(db, ann.id, 'lb');
+		changeBarbell([20, 22.5, 30, 45]);
+		storeWorkout(1, '2026-12-29', [{ weightKg: 20 }]);
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 44.09 });
+
+		const pressed = [];
+		for (let press = 0; press < 3; press++) {
+			const { nextWeightUp } = setWithId(workout, set.id);
+			workout.enter(set.id, { weight: nextWeightUp });
+			pressed.push(setWithId(workout, set.id).weight);
+		}
+
+		expect(pressed).toEqual([49.6, 66.14, 99.21]);
+		markDone(workout, set.id);
+		await sending;
+		expect(storedSets().at(-1)!.weightKg).toBe(45);
+	});
+
+	test("are the weights of the set's own equipment, when it isn't the exercise's", async () => {
+		setWeightUnit(db, ann.id, 'lb');
+		const [barbell, machine] = ['barbell', 'machine'].map((type) => annsEquipment(type).id);
+		changeBarbell([20, 60, 61, 70]);
+		storeWorkout(1, '2026-12-28', [{ equipment: machine, weightKg: 45 }]);
+		storeWorkout(2, '2026-12-29', [{ equipment: barbell, weightKg: 60 }]);
+		const workout = await startDay();
+		const [set] = workingAt(workout, 1);
+		workout.enter(set.id, { weight: 132.28 });
+		markDone(workout, set.id);
+		workout.useEquipment(exerciseAt(workout, 1).key, machine);
+		await sending;
+		undo(workout, set.id);
+
+		expect(setWithId(workout, set.id).equipmentId).toBe(barbell);
+		expect(stepsOf(workout, set.id)).toEqual([44.09, 132.28, 134.48]);
+		workout.enter(set.id, { weight: 134.48 });
+		markDone(workout, set.id);
+		await sending;
+		expect(storedSets().at(-1)).toMatchObject({ equipment: barbell, weightKg: 61 });
+	});
+});
+
 describe('the one-page screen', () => {
 	async function openOnePage() {
 		await reopenApp();
@@ -650,6 +732,17 @@ describe('the one-page screen', () => {
 			pickEquipment(page, bench().key, annsEquipment('barbell').id);
 			expect(loadOf(bench())?.weightKg).toBe(30);
 		});
+	});
+
+	test("moves reps by 1 from the panel's stepper, and not below 0", async () => {
+		await startDay();
+		const page = await openOnePage();
+		const row = () => page.exercises[0].rows[0];
+		page.setReps(row().id, 1);
+		expect(row().repsStepper).toEqual({ value: 1, nextDown: 0, nextUp: 2 });
+
+		page.setReps(row().id, 0);
+		expect(row().repsStepper).toEqual({ value: 0, nextDown: null, nextUp: 1 });
 	});
 
 	test('marks a set with its type or number, and counts to-failure sets but not warm-ups', async () => {

@@ -119,7 +119,7 @@ Each exercise shows the reason for its target, such as **Aim for 62.5 kg × 6. Y
 
 - **Set** is the set's number. **W** is a warm-up, and **F** is a set to failure, which shows no number but still counts as one
 - **Last** is the matching set from your last workout with this exercise on this equipment. Press it to fill in its weight and reps
-- The weight and reps are already filled in, from the target or the warm-up. Change them to what you did
+- The weight and reps are already filled in, from the target or the warm-up. [Change them](#change-the-weight-and-reps) to what you did
 - The box at the end ticks the set as done. Press it again to take the tick back and change the set
 
 This screen doesn't use the [layout of the workout screen](../reference/workout-screen.md) from your setup, except for the length of its [rest timer](#rest-timer). It records full reps only, so add partials and rest-pause reps in History afterwards.
@@ -127,6 +127,21 @@ This screen doesn't use the [layout of the workout screen](../reference/workout-
 A barbell exercise also shows a small picture of the loaded bar, with the plates to put on, such as **25 + 15 each side**. It's the load for the exercise's next unticked set, warm-ups included, and follows along as you change that set's weight or tick it. Once every set is ticked, it shows the last one. It uses [your bar weight and plates](equipment.md#bar-weight-and-plates), and says if your plates can't make the weight. Other equipment has no picture, and nor does a set with no weight.
 
 With no history for an exercise on its equipment, enter a **Starting weight** and press **Use this weight**.
+
+### Change the weight and reps
+
+On a phone, or a closed folding phone, tap a set's weight or reps. A panel opens for that set, with its **Last** result:
+
+- The weight's minus and plus buttons go to the next lighter and heavier weight on the [equipment](equipment.md) you're using for that set. With no weight entered, plus goes to the target
+- The reps' buttons change them by 1
+- Tap a number to type it instead. It can be a weight your equipment doesn't have
+- Press **Done, save set** to tick the set and close the panel
+
+Your changes are kept as you make them, so if you close the panel another way, the set keeps them and stays unticked.
+
+On a computer, or a folding phone that's open, type into the row.
+
+To change a set you've ticked, take its tick back first.
 
 ### Rest timer
 

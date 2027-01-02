@@ -182,6 +182,27 @@ export class Person {
 		await this.page.setViewport(DESKTOP);
 	}
 
+	/** How big the first match is on the screen, in pixels. */
+	async readSize(selector: string) {
+		const target = await this.waitToSee(selector);
+		return target!.evaluate((element) => {
+			const { width, height } = element.getBoundingClientRect();
+			return { width, height };
+		});
+	}
+
+	/** What the open panel says, or null if none is open. */
+	readPanel() {
+		return this.page.evaluate(
+			() => document.querySelector<HTMLElement>('dialog[open]')?.innerText ?? null
+		);
+	}
+
+	/** Whether what has the focus would bring up a phone's keyboard. */
+	isTyping() {
+		return this.page.evaluate(() => document.activeElement!.matches('input, textarea'));
+	}
+
 	/** Picks a file in the file field on the screen. */
 	async chooseFile(path: string) {
 		const input = await this.page.waitForSelector('input[type="file"]');
@@ -223,12 +244,12 @@ export class Person {
 		);
 	}
 
-	/** Puts the field at the foot of the screen, behind anything that stays there, and focuses it. */
-	async focusFieldAtFoot(name: string) {
-		const field = await this.waitToSee(`::-p-aria([name="${name}"][role="textbox"])`);
-		await field!.evaluate((input) => {
-			input.scrollIntoView({ block: 'end' });
-			(input as HTMLInputElement).focus({ preventScroll: true });
+	/** Puts a control at the foot of the screen, behind anything that stays there, and focuses it. */
+	async focusAtFoot(selector: string) {
+		const control = await this.waitToSee(selector);
+		await control!.evaluate((element) => {
+			element.scrollIntoView({ block: 'end' });
+			(element as HTMLElement).focus({ preventScroll: true });
 		});
 	}
 

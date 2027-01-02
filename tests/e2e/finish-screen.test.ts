@@ -84,7 +84,9 @@ test('finishing on the one-page screen opens it, with what beat last time', asyn
 	await person.finishEarly();
 
 	await startOnePagePush();
-	await person.retype(`Reps for ${BENCH}, set 1`, '9');
+	await person.tap(`button[aria-label^="Reps for ${BENCH}, set 1:"]`);
+	await person.retype('Reps', '9');
+	await person.tapButton('Close');
 	await tick(`${BENCH}, set 1`);
 	await giveStartingWeight(PRESS, '20');
 	await tick(`${PRESS}, set 1`);

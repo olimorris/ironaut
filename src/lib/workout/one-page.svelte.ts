@@ -90,14 +90,20 @@ export interface ExerciseGroup {
 	exercises: ExerciseBlock[];
 }
 
+/**
+ * What the rest control shows, and so what pressing it does: a running rest's countdown, that a rest
+ * is over, or how long a rest started by hand would be.
+ */
+export type RestControl =
+	{ state: 'resting' | 'idle'; time: string } | { state: 'over'; time: null };
+
 /** What a panel over the page is about. */
 export type PanelSubject =
 	| { kind: 'set'; setId: string }
 	/** A set's weight and reps. `field` is the one that was tapped. */
 	| { kind: 'numbers'; setId: string; field: NumberField }
 	| { kind: 'exercise' | 'equipment' | 'swap'; key: string }
-	| { kind: 'add' }
-	| { kind: 'finish' };
+	| { kind: 'add' | 'options' | 'finish' };
 
 export const SET_TYPES: readonly { type: SetType; name: string }[] = [
 	{ type: 'warmup', name: 'Warm-up' },
@@ -113,8 +119,7 @@ export const FOCUS = {
 	addSet: (key: string) => `add-set ${key}`,
 	options: (key: string) => `options ${key}`,
 	addExercise: 'add-exercise',
-	startRest: 'start-rest',
-	skipRest: 'skip-rest'
+	restControl: 'rest-control'
 };
 
 /** How much one press adds to a rest or takes from it. */
@@ -183,7 +188,7 @@ export class OnePageWorkout {
 	isConfirmingRemoval = $state(false);
 	/** Set when the focus has to move, because what had it has gone. */
 	focusRequest = $state.raw<{ target: string } | null>(null);
-	/** The time as last read, which the rest is counted down to. */
+	/** The time as last read, which the rest and the time so far are counted to. */
 	#clock = $state(Date.now());
 
 	/** The exercises as the page shows them, with each superset's together. */
@@ -252,6 +257,32 @@ export class OnePageWorkout {
 		return this.exercises.flatMap(({ rows }) => rows).filter(({ isDone }) => !isDone).length;
 	}
 
+	/** Such as "8:46", or "1:02:03" from an hour on. */
+	get timeSoFar(): string {
+		const milliseconds = this.#clock - this.#open.startedAt;
+		// A start can be ahead of this device's clock, after workouts were deleted elsewhere.
+		const seconds = Math.max(Math.floor(milliseconds / 1000), 0);
+		if (seconds < 3600) return formatCountdown(seconds);
+		const pastTheHour = formatCountdown(seconds % 3600).padStart(5, '0');
+		return `${Math.floor(seconds / 3600)}:${pastTheHour}`;
+	}
+
+	/** Warm-ups count, as they do in the question that Finish asks. */
+	get progress(): string {
+		if (this.#setCount === 0) return 'No sets yet';
+		const count = this.untickedCount;
+		if (count === 0) return 'All sets done';
+		return count === 1 ? '1 set to go' : `${count} sets to go`;
+	}
+
+	get isEverySetDone(): boolean {
+		return this.#setCount > 0 && this.untickedCount === 0;
+	}
+
+	get #setCount(): number {
+		return this.exercises.flatMap(({ rows }) => rows).length;
+	}
+
 	/** Resolves once what has been done so far is on the device. See `WorkoutStorage`. */
 	savedOrWaitingForServer(): Promise<void> {
 		return this.#open.savedOrWaitingForServer();
@@ -262,9 +293,9 @@ export class OnePageWorkout {
 		this.#open.refresh();
 	}
 
-	// The rest timer.
+	// The clock and the rest timer.
 
-	/** Call it often while a rest is running, and when the app comes back to the front. */
+	/** Call it often, and when the app comes back to the front. */
 	readClock() {
 		this.#clock = Date.now();
 	}
@@ -285,22 +316,32 @@ export class OnePageWorkout {
 		return this.#restSecondsLeft === 0;
 	}
 
+	get restControl(): RestControl {
+		if (this.isRestOver) return { state: 'over', time: null };
+		const { restTimeLeft } = this;
+		if (restTimeLeft) return { state: 'resting', time: restTimeLeft };
+		return { state: 'idle', time: formatCountdown(this.#open.restByHandSeconds) };
+	}
+
+	/** Starts a rest if none is running or over, and otherwise skips or dismisses it. */
+	pressRestControl() {
+		if (this.restControl.state === 'idle') this.startRest();
+		else this.endRest();
+	}
+
 	startRest() {
 		this.readClock();
 		this.#open.startRest();
-		this.#focus(FOCUS.skipRest);
 	}
 
 	shortenRest() {
 		this.readClock();
 		this.#open.changeRestLength(-REST_STEP_SECONDS);
-		// The buttons go when the time is up.
-		if (this.isRestOver) this.#focus(FOCUS.startRest);
 	}
 
-	/** Call it if one of the rest's buttons has the focus when they go because the time is up. */
-	moveFocusFromRestButtons() {
-		this.#focus(FOCUS.startRest);
+	/** Call it if a button that changes the rest's length has the focus when it goes. */
+	moveFocusToRestControl() {
+		this.#focus(FOCUS.restControl);
 	}
 
 	lengthenRest() {
@@ -311,7 +352,6 @@ export class OnePageWorkout {
 	/** Skips the rest, or dismisses one that's over. */
 	endRest() {
 		this.#open.endRest();
-		this.#focus(FOCUS.startRest);
 	}
 
 	typeWeight(setId: string, text: string) {
@@ -342,6 +382,19 @@ export class OnePageWorkout {
 		this.#problemAt = setId;
 		if (this.#findRow(setId)?.row.isDone) this.#open.undo(setId);
 		else this.#open.markDone(setId);
+	}
+
+	get canUndoLastSet(): boolean {
+		return this.#open.lastDoneSetId !== null;
+	}
+
+	/** Takes back the most recent tick, in whichever exercise it is. */
+	undoLastSet() {
+		const setId = this.#open.lastDoneSetId;
+		if (setId === null) return;
+		this.readClock();
+		this.#problemAt = setId;
+		this.#open.undo(setId);
 	}
 
 	typeStartingWeight(key: string, text: string) {

@@ -287,10 +287,10 @@ test.each([
 		// As above.
 		await new Promise((done) => setTimeout(done, 2000));
 		await releaseStorage();
-		await see('Finish workout');
+		await see('Add exercise');
 
 		await reopen('/workout');
-		await see('Finish workout');
+		await see('Add exercise');
 	}
 );
 

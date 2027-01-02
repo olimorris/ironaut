@@ -161,7 +161,7 @@ test('folding the phone on the one-page screen moves the focus between a field a
 	await person.sees('Switched the workout screen');
 	await person.open('/');
 	await person.tapButton('Start Workout B');
-	await person.sees('Finish workout');
+	await person.sees('Add exercise');
 
 	for (const { label, typed } of numbers) {
 		await person.holdDuo('split');

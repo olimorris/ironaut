@@ -19,7 +19,10 @@
 		pin: 'M9 4h6l-1 6 3 3.5H7L10 10 9 4ZM12 13.5V20',
 		search: 'M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM16 16l4 4',
 		bin: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
-		warning: 'M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5M12 17v.01'
+		warning: 'M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5M12 17v.01',
+		undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+		options: 'M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4',
+		finish: 'M5 21V4h13l-3 4.5 3 4.5H5'
 	};
 
 	/** The ones drawn heavier than the rest. */

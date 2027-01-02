@@ -984,6 +984,27 @@ export class Person {
 		);
 	}
 
+	/** Whether the first match is drawn. False if there's none. */
+	isShown(selector: string) {
+		return this.page.evaluate(
+			(selector) => document.querySelector(selector)?.checkVisibility() ?? false,
+			selector
+		);
+	}
+
+	/** Where the first match is drawn, and how big it is. */
+	readBox(selector: string) {
+		return this.page.$eval(selector, (element) => {
+			const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
+			return { top, right, bottom, left, width, height };
+		});
+	}
+
+	/** Makes the screen an ordinary phone's or desktop's of this size. */
+	async resize(width: number, height: number) {
+		await this.page.setViewport({ ...PHONE, width, height });
+	}
+
 	/** The exercises on the one-page workout screen, in order. */
 	readExerciseNames() {
 		return this.page.$$eval('section.exercise h2', (headings) =>

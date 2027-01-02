@@ -69,7 +69,7 @@ async function startResting() {
 	}
 	await person.open('/');
 	await person.tapButton('Start Push');
-	await person.sees('Finish workout');
+	await person.sees('Add exercise');
 	for (const exercise of [BENCH, PRESS, INCLINE]) {
 		await person.retype(`Starting weight for ${exercise} (kg)`, '20');
 		await person.tap(`section.exercise:has(input:focus) button[type="submit"]`);
@@ -135,13 +135,20 @@ async function startShortRest() {
 	await expectAbout(15);
 }
 
-test('when the time runs out, the focus moves only if it was on one of the rest buttons', async () => {
+test('when the time runs out, the focus moves only if it was on a button that goes or changes', async () => {
 	await startResting();
 
 	await startShortRest();
+	await person.focusButton('15 seconds more');
+	await person.sees('Rest over');
+	await vi.waitFor(async () => expect(await person.readFocusedName()).toBe('Dismiss rest over'));
+	await person.tapButton('Dismiss rest over');
+
+	// The rest control stays, so it keeps the focus.
+	await startShortRest();
 	await person.focusButton('Skip rest');
 	await person.sees('Rest over');
-	await vi.waitFor(async () => expect(await person.readFocusedName()).toBe('Start rest'));
+	expect(await person.readFocusedName()).toBe('Dismiss rest over');
 	await person.tapButton('Dismiss rest over');
 
 	await startShortRest();

@@ -31,7 +31,10 @@ export function findProblems(position: (typeof DUO_POSITIONS)[DuoPosition]): str
 	const dialog = document.querySelector('dialog[open]');
 	const root = dialog ?? document.body;
 	const strip = document.querySelector('.side-column');
-	const hasStrip = strip?.checkVisibility() ?? false;
+	// During a workout its bar is in the strip, in place of the navigation.
+	const isStripLayout = position.layout === 'column' || position.layout === 'split';
+	const barInStrip = isStripLayout ? document.querySelector('.workout-bar') : null;
+	const hasStrip = (strip?.checkVisibility() ?? false) || barInStrip !== null;
 	const room = Object.assign({ top: 0, right: 0, bottom: 0, left: 0 }, position.insets);
 	// iOS makes no room for the strip in the left half, so the page does.
 	if (position.side === 'left' && hasStrip) room.left = 84;
@@ -56,7 +59,8 @@ export function findProblems(position: (typeof DUO_POSITIONS)[DuoPosition]): str
 		const holdsWords = [...element.childNodes].some(
 			(node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()
 		);
-		if ((holdsWords || element.matches('a, button, svg')) && !element.closest('option')) {
+		const isWords = holdsWords || element.matches('a, button, svg');
+		if (isWords && !element.closest('option') && !barInStrip?.contains(element)) {
 			if (left < room.left - 0.5 || right > innerWidth - room.right + 0.5) {
 				problems.push(`past a side: ${describe(element)}`);
 			}
@@ -79,7 +83,11 @@ export function findProblems(position: (typeof DUO_POSITIONS)[DuoPosition]): str
 	window.scrollTo(0, 0);
 
 	if (hasStrip) {
-		for (const link of strip!.querySelectorAll('a')) {
+		const inStrip = [
+			...(strip?.querySelectorAll('a') ?? []),
+			...(barInStrip?.querySelectorAll('button') ?? [])
+		];
+		for (const link of inStrip.filter((control) => control.checkVisibility())) {
 			const { top, left, right } = link.getBoundingClientRect();
 			if (top < 182) problems.push(`in the top of the strip: ${describe(link)}`);
 			if (position.side === 'left' ? right > 84 : left < innerWidth - 84) {

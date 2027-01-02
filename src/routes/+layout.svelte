@@ -107,6 +107,23 @@
 	}
 
 	/*
+	 * A workout on the one-page screen has its own bar, which takes the navigation's place. The
+	 * elements stay, so the side strip's room does too. `div` makes this outrank their own styles.
+	 */
+	div.frame:has(:global(.workout-bar)) :global(:is(.sidebar, .bottom-bar, .side-column)) {
+		display: none;
+	}
+
+	/* That bar is fixed over the foot of a phone's page. */
+	@media (max-width: 767.98px) {
+		:global(:root:not([data-layout='column'], [data-layout='split']))
+			.frame:has(:global(.workout-bar))
+			main {
+			padding-bottom: calc(var(--room-bottom) + var(--space-5) + var(--room-message));
+		}
+	}
+
+	/*
 	 * Panes side by side scroll by themselves, so the frame is exactly as tall as the screen. Whatever
 	 * is above the panes takes its height from them, and they never cover it.
 	 */
@@ -133,6 +150,11 @@
 		/* The sidebar is already clear of the left-hand safe area. */
 		:global(:where(:root:not([data-layout='split']))) .navigation .column {
 			padding-left: 0;
+		}
+
+		/* With no sidebar, nothing else keeps clear of the left-hand safe area. */
+		:global(:where(:root:not([data-layout='split']))) .frame:has(:global(.workout-bar)) .column {
+			padding-left: var(--room-left);
 		}
 
 		:global(:where(:root:not([data-layout='split']))) main {

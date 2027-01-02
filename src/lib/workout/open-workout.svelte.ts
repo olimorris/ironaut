@@ -187,6 +187,21 @@ export class OpenWorkout {
 		return this.#summary;
 	}
 
+	/** When the workout started, as from `Date.now()`. */
+	get startedAt(): number {
+		return Date.parse(this.#workout.session.startedAt);
+	}
+
+	/** The set that was ticked most recently, of those still done. Null if none is. */
+	get lastDoneSetId(): string | null {
+		return this.#savedSets.at(-1)?.id ?? null;
+	}
+
+	/** How long a rest started by hand lasts. */
+	get restByHandSeconds(): number {
+		return restStartedByHandSeconds(this.#workout.setup);
+	}
+
 	/** The last rest, which may be over. Null once it's skipped, or the tick that started it is gone. */
 	get rest(): Rest | null {
 		const { rest } = this.#workout;
@@ -201,7 +216,7 @@ export class OpenWorkout {
 		this.#keep({
 			rest: {
 				startedAt: this.#now().getTime(),
-				lengthSeconds: restStartedByHandSeconds(this.#workout.setup)
+				lengthSeconds: this.restByHandSeconds
 			}
 		});
 	}

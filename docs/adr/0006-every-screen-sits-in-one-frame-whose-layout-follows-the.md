@@ -2,7 +2,7 @@
 date: 2026-12-31
 topics: ["layout"]
 paths: ["src/app.html", "src/app.css", "src/routes/+layout.svelte", "src/lib/ui/**", "static/manifest.webmanifest"]
-amended_by: [T66, T107]
+amended_by: [T66, T107, T147]
 ---
 
 # Every screen sits in one frame whose layout follows the space and the safe areas

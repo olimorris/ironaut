@@ -68,7 +68,7 @@ const tick = (row: string) => person.tapButton(`${BENCH}, ${row} done`);
 /** Starts Push on the screen that shows the whole workout, from a Today that's already open. */
 async function startPushOnOnePage() {
 	await person.tapButton('Start Push');
-	await person.sees('Finish workout');
+	await person.sees('Add exercise');
 	await person.retype(`Starting weight for ${BENCH} (kg)`, '60');
 	await person.tap('section.exercise:has(input:focus) button[type="submit"]');
 	await vi.waitFor(async () =>

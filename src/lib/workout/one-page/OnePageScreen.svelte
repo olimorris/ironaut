@@ -2,32 +2,31 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import TwoPanes from '#lib/ui/TwoPanes.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import { FOCUS, type OnePageWorkout } from '../one-page.svelte.ts';
 	import UnsentSets from '../UnsentSets.svelte';
 	import ExerciseSets from './ExerciseSets.svelte';
 	import Panels from './Panels.svelte';
-	import RestTimer from './RestTimer.svelte';
+	import TopBar from './TopBar.svelte';
 
 	let { workout }: { workout: OnePageWorkout } = $props();
 
 	let screen: HTMLElement;
-	/** The height of what stays at the foot of the screen, in pixels. */
-	let footHeight = $state(0);
+	/** The height of the top bar, in pixels. */
+	let topHeight = $state(0);
 
-	/** Scrolls the set whose weight or reps has the focus out from under the foot, if it's there. */
+	/** Scrolls the field that has the focus, or a weight or reps button, out from under the bars. */
 	function keepFocusedSetClear() {
 		const focused = document.activeElement;
 		const isNumber = focused?.matches('input, [aria-haspopup="dialog"]');
 		if (!focused || !isNumber || !screen.contains(focused)) return;
-		focused.closest('li')?.scrollIntoView({ block: 'nearest' });
+		(focused.closest('li') ?? focused).scrollIntoView({ block: 'nearest' });
 	}
 
 	$effect(() => {
-		// The foot grows when a rest starts, and can then cover the set.
-		if (footHeight) keepFocusedSetClear();
+		// The top bar grows when its words wrap, and can then cover the set.
+		if (topHeight) keepFocusedSetClear();
 	});
 
 	$effect(() => {
@@ -38,7 +37,8 @@
 
 	/** A weight or reps is marked on its field and its button, and the layout shows only one. */
 	function focusShown(target: string) {
-		const marked = screen.querySelectorAll<HTMLElement>(`[data-focus="${target}"]`);
+		// The rest control is in the top bar, outside the sets.
+		const marked = document.querySelectorAll<HTMLElement>(`[data-focus="${target}"]`);
 		[...marked].find((element) => element.checkVisibility())?.focus();
 	}
 </script>
@@ -48,8 +48,8 @@
 
 <TwoPanes>
 	{#snippet first()}
-		<PageHeader title={workout.dayName} />
-		<!-- No gap below the header, so the place kept for the line adds only its own height. -->
+		<TopBar {workout} bind:height={topHeight} />
+		<!-- No gap below the top bar, so the place kept for the line adds only its own height. -->
 		<div>
 			<UnsentSets count={workout.unsentSetCount} holdsPlace />
 		</div>
@@ -59,7 +59,7 @@
 			class="sets"
 			bind:this={screen}
 			onfocusin={keepFocusedSetClear}
-			style:--foot-height="{footHeight}px"
+			style:--top-height="{topHeight}px"
 		>
 			<!-- Always here, because screen readers only announce changes to an alert they know. -->
 			<div class="problem" role="alert">
@@ -84,25 +84,6 @@
 			>
 				Add exercise
 			</Button>
-			<!-- Nothing that removes is on the page itself, so nothing like that is ever beside Finish. -->
-			<div class="foot" bind:offsetHeight={footHeight}>
-				<RestTimer {workout} />
-				<div class="actions">
-					{#if !workout.restTimeLeft}
-						<Button
-							variant="outlined"
-							size="large"
-							data-focus={FOCUS.startRest}
-							onclick={() => workout.startRest()}
-						>
-							Start rest
-						</Button>
-					{/if}
-					<Button size="large" class="finish" onclick={() => workout.finish()}>
-						Finish workout
-					</Button>
-				</div>
-			</div>
 		</div>
 	{/snippet}
 </TwoPanes>
@@ -111,6 +92,11 @@
 
 <style>
 	.sets {
+		/*
+		 * Holds what's positioned for screen readers only. In a pane it would otherwise make the whole
+		 * page scroll, and take the screen out of view.
+		 */
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--gap-cards);
@@ -136,42 +122,14 @@
 		gap: var(--gap-cards);
 	}
 
-	.foot {
-		position: sticky;
-		bottom: calc(var(--room-bottom) + var(--room-message));
-		z-index: 1;
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		/* As wide as the sections that scroll under it. */
-		margin: 0 calc(-1 * var(--section-bleed));
-		padding: var(--space-2) var(--section-bleed);
-		background: var(--color-bg);
-	}
-
-	/* The pane's own padding already keeps clear of what's at the foot of the screen. */
-	:global(:root[data-layout='split']) .foot {
-		bottom: 0;
-	}
-
-	.actions {
-		display: flex;
-		gap: var(--space-2);
-	}
-
-	.actions :global(.finish) {
-		flex: 1;
-	}
-
-	/* What takes the focus doesn't stop behind the foot. */
+	/* What takes the focus doesn't stop behind the top bar, or a message at the foot. */
 	.sets :global(:is(li, input, button)) {
-		scroll-margin-bottom: calc(var(--foot-height) + var(--room-message) + var(--space-2));
+		scroll-margin-top: calc(var(--top-height) + var(--space-2));
+		scroll-margin-bottom: calc(var(--room-message) + var(--space-2));
 	}
 
-	/* The foot is also above the pane's padding. */
+	/* The top bar is in the other pane. */
 	:global(:root[data-layout='split']) .sets :global(:is(li, input, button)) {
-		scroll-margin-bottom: calc(
-			var(--foot-height) + var(--space-7) + var(--room-message) + var(--space-2)
-		);
+		scroll-margin-top: var(--space-2);
 	}
 </style>

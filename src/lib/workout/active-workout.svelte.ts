@@ -28,10 +28,13 @@ import {
 	dayNameOf,
 	exercisesOf,
 	findCurrentSet,
-	isWorkoutComplete
+	findSetsLeft,
+	isWorkoutComplete,
+	type CurrentSet
 } from './progress.ts';
 import { describeSetProblem, readTypedWeight, weightProblem } from './set-fields.ts';
-import type { EnteredSet, WorkoutInProgress, WorkoutStorage } from './storage.ts';
+import type { EnteredSet, SetValues, WorkoutInProgress, WorkoutStorage } from './storage.ts';
+import type { EquipmentInUse } from './equipment.ts';
 import { equipmentFor, historyForTargets, targetFor } from './targets.ts';
 
 export interface WorkoutData {
@@ -64,6 +67,14 @@ export function describeSetsToDelete(doneSetCount: number): string {
 	return `This deletes ${sets}. You can't undo it.`;
 }
 
+/** Why the sets left can't be completed. Null if none of them lacks a weight. */
+export function describeMissingWeights(exerciseNames: readonly string[]): string | null {
+	if (exerciseNames.length === 0) return null;
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
+	const names = new Intl.ListFormat('en-GB').format(new Set(exerciseNames));
+	return `To complete sets, first enter a weight for ${names}.`;
+}
+
 export class ActiveWorkout {
 	readonly #storage: WorkoutStorage;
 	readonly #data: WorkoutData;
@@ -79,6 +90,8 @@ export class ActiveWorkout {
 	problem = $state<string | null>(null);
 	/** Why the workout couldn't be cancelled. */
 	cancelProblem = $state<string | null>(null);
+	/** Why the sets left weren't completed. */
+	completeProblem = $state<string | null>(null);
 	#isCancelled = $state(false);
 	unsentSetCount = $state(0);
 
@@ -92,29 +105,13 @@ export class ActiveWorkout {
 	/** Sessions before this one, with those that are only on the device, oldest first. */
 	#pastSessions: readonly SessionWithSets[] = $state.raw([]);
 
-	/** Includes this workout's sets, so an exercise stays on the equipment it was started with. */
-	readonly #equipment = $derived.by(() => {
-		const id = this.exerciseId;
-		const thisSession = { ...this.#workout.session, sets: [...this.#savedSets] };
-		return equipmentFor(
-			id,
-			this.#data,
-			[...this.#pastSessions, thisSession],
-			this.#workout.pickedEquipmentIds[id]
-		);
-	});
+	readonly #equipment = $derived.by(() => this.#equipmentFor(this.exerciseId));
 
 	readonly #startingWeightKey = $derived.by(() => `${this.exerciseId} ${this.#equipment.id}`);
 
-	readonly #target: Target | null = $derived.by(() => {
-		if (!this.currentSet) return null;
-		const { exercise, position } = this.currentSet;
-		const givenKg = this.#workout.startingWeightsKg[this.#startingWeightKey];
-		if (givenKg !== undefined) return { weightKg: givenKg, aimReps: exercise.repRange[0] };
-
-		const { progression } = this.#workout.setup;
-		return targetFor(exercise, position, progression, this.#equipment, this.#pastSessions);
-	});
+	readonly #target: Target | null = $derived.by(() =>
+		this.currentSet ? this.#targetOf(this.currentSet, this.#equipment) : null
+	);
 
 	readonly needsStartingWeight = $derived.by(
 		() => this.currentSet !== null && this.#target === null
@@ -358,6 +355,64 @@ export class ActiveWorkout {
 		});
 	}
 
+	/** Why `completeSets` can't be used. Null if every set left has a weight. */
+	get whyCannotComplete(): string | null {
+		const lackingWeight = findSetsLeft(this.#workout, this.#savedSets).filter((set, index) => {
+			// The first is the current set, which is done with what's on screen.
+			if (index === 0) return this.needsStartingWeight || this.#entered.weightKg === null;
+			const equipment = this.#equipmentFor(set.exercise.exercise);
+			return this.#targetOf(set, equipment) === null;
+		});
+		return describeMissingWeights(
+			lackingWeight.map(({ exercise }) => this.#nameOf(exercise.exercise))
+		);
+	}
+
+	/**
+	 * Saves every set left and so ends the workout: the current one with what's entered, and each later
+	 * one with its target. If one can't be saved, `completeProblem` says why.
+	 */
+	completeSets() {
+		if (this.isFinished || this.whyCannotComplete) return;
+		this.completeProblem = null;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
+		const firstTime = this.#storage.laterThanClear(new Date()).getTime();
+		const toSave: WorkoutSet[] = [];
+		for (const [index, set] of findSetsLeft(this.#workout, this.#savedSets).entries()) {
+			const equipment = this.#equipmentFor(set.exercise.exercise);
+			const target = this.#targetOf(set, equipment);
+			const values =
+				index === 0
+					? this.#entered
+					: {
+							weightKg: target!.weightKg,
+							fullReps: target!.aimReps,
+							partialReps: 0,
+							restPauseReps: 0
+						};
+			// A millisecond apart, so that they stay in order.
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
+			const completedAt = new Date(firstTime + index);
+			const checked = this.#readDoneSet(set, equipment.id, values, completedAt);
+			if ('problem' in checked) {
+				const name = this.#nameOf(set.exercise.exercise);
+				const problem = describeSetProblem(checked.problem.field, this.#data.weightUnit);
+				this.completeProblem = `${name}, set ${set.setNumber}: ${problem}`;
+				return;
+			}
+			toSave.push(checked.value);
+		}
+
+		try {
+			for (const set of toSave) this.#storage.saveSet(set);
+		} catch (error) {
+			console.error("Couldn't save the sets on this device", error);
+			this.completeProblem =
+				"This device couldn't save the sets. Free up some space on it, then press Complete sets again.";
+		}
+		this.#afterSaving();
+	}
+
 	/** Ends the workout with sets left. Every set that was logged is kept. */
 	finishEarly() {
 		this.#storage.endWorkout();
@@ -425,20 +480,39 @@ export class ActiveWorkout {
 	#isSameLift = (set: WorkoutSet) =>
 		!set.isWarmup && set.exercise === this.exerciseId && set.equipment === this.#equipment.id;
 
-	#saveSet() {
-		if (!this.currentSet || this.needsStartingWeight) return;
-		const { exercise, position } = this.currentSet;
-		const { weightKg, fullReps, partialReps, restPauseReps } = this.#entered;
+	#equipmentFor(exerciseId: string): EquipmentInUse {
+		// Includes this workout's sets, so an exercise stays on the equipment it was started with.
+		const thisSession = { ...this.#workout.session, sets: [...this.#savedSets] };
+		return equipmentFor(
+			exerciseId,
+			this.#data,
+			[...this.#pastSessions, thisSession],
+			this.#workout.pickedEquipmentIds[exerciseId]
+		);
+	}
 
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
-		const completedAt = this.#storage.laterThanClear(new Date()).toISOString();
+	/** Null if a starting weight is needed. */
+	#targetOf({ exercise, position }: CurrentSet, equipment: EquipmentInUse): Target | null {
+		const givenKg = this.#workout.startingWeightsKg[`${exercise.exercise} ${equipment.id}`];
+		if (givenKg !== undefined) return { weightKg: givenKg, aimReps: exercise.repRange[0] };
 
+		const { progression } = this.#workout.setup;
+		return targetFor(exercise, position, progression, equipment, this.#pastSessions);
+	}
+
+	/** The set as it would be saved, or what's wrong with it. */
+	#readDoneSet(
+		{ exercise, position }: CurrentSet,
+		equipmentId: string,
+		{ weightKg, fullReps, partialReps, restPauseReps }: SetValues,
+		completedAt: Date
+	) {
 		// A set that this refuses would be refused by the server every time it was sent.
-		const checked = readWorkoutSet({
+		return readWorkoutSet({
 			id: crypto.randomUUID(),
 			sessionId: this.#workout.session.id,
 			exercise: exercise.exercise,
-			equipment: this.#equipment.id,
+			equipment: equipmentId,
 			position,
 			weightKg,
 			fullReps,
@@ -447,8 +521,21 @@ export class ActiveWorkout {
 			isWarmup: false,
 			reachedFailure: exercise.toFailure ?? false,
 			setupRevision: this.#workout.revision,
-			completedAt
+			completedAt: completedAt.toISOString()
 		});
+	}
+
+	#saveSet() {
+		if (!this.currentSet || this.needsStartingWeight) return;
+
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
+		const completedAt = this.#storage.laterThanClear(new Date());
+		const checked = this.#readDoneSet(
+			this.currentSet,
+			this.#equipment.id,
+			this.#entered,
+			completedAt
+		);
 		if ('problem' in checked) {
 			this.problem = describeSetProblem(checked.problem.field, this.#data.weightUnit);
 			return;
@@ -463,6 +550,10 @@ export class ActiveWorkout {
 			return;
 		}
 		this.problem = null;
+		this.#afterSaving();
+	}
+
+	#afterSaving() {
 		this.#readSavedSets();
 		this.#endIfFinished();
 		this.#summarizeIfFinished();

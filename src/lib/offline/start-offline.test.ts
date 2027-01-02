@@ -109,7 +109,7 @@ test('undo, swap and finishing early work in a workout started offline', async (
 	await press('::-p-aria([name="Finish workout"])');
 	await page.waitForSelector('dialog[open]');
 	await page.$$eval('dialog[open] button', (buttons) =>
-		buttons.find((button) => button.textContent?.includes('Finish workout'))!.click()
+		buttons.find((button) => button.textContent?.includes('Discard sets'))!.click()
 	);
 	await see('Push done');
 	await pressNamed('Go to Today');

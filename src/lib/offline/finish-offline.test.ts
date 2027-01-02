@@ -70,7 +70,7 @@ async function doFirstSet(username: Username) {
 async function finishWithStorageHeld() {
 	await holdStorage();
 	await pressNamed('Finish workout');
-	await press('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+	await press('dialog[open] ::-p-aria([name="Discard sets"][role="button"])');
 }
 
 /** Cancels the workout, from the panel that Finish opens. */
@@ -297,7 +297,7 @@ test('a finished workout can be left without waiting to hear whose device it is'
 	await see('Starting weight');
 
 	await pressNamed('Finish workout');
-	await press('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+	await press('dialog[open] ::-p-aria([name="Discard sets"][role="button"])');
 	// Sooner than the page gives up on that answer, which takes 10 seconds.
 	await page.waitForFunction(() => location.pathname === '/', { timeout: 5000 });
 	unanswered.release();

@@ -692,7 +692,7 @@ export class Person {
 	/** Presses Finish, and says yes when it asks. */
 	async confirmFinish() {
 		await this.tapButton('Finish workout');
-		await this.tap('dialog[open] ::-p-aria([name="Finish workout"][role="button"])');
+		await this.tap('dialog[open] ::-p-aria([name="Discard sets"][role="button"])');
 		await this.hasSavedFinish();
 	}
 

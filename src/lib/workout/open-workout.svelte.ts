@@ -364,37 +364,61 @@ export class OpenWorkout {
 			? { startedAt: now.getTime(), lengthSeconds: restSeconds, afterSetId: setId }
 			: undefined;
 
-		// A set that this refuses would be refused by the server every time it was sent.
-		const checked = readWorkoutSet({
-			id: planned.id,
-			sessionId: this.#workout.session.id,
-			exercise: exercise.exercise,
-			equipment: planned.equipmentId ?? basis.equipment.id,
-			position: exercise.position,
-			...values,
-			...savedFieldsOfType(planned.type),
-			setupRevision: this.#workout.revision,
-			completedAt: now.toISOString()
-		});
+		const checked = this.#readDoneSet(exercise, planned, basis, now);
 		if ('problem' in checked) {
 			this.problem = describeSetProblem(checked.problem.field, this.#data.weightUnit);
 			return;
 		}
 
 		const exercises = this.#exercisesWith({ ...planned, entered: values });
-		const isSaved = this.#tryToSave('save the set', 'press Done again', () => {
-			const mayBeOnServer =
-				planned.undoneAt !== undefined || this.#undoneSetIds.includes(planned.id);
-			if (mayBeOnServer) {
-				this.#storage.editSet(this.#workout.session, checked.value, now);
-			} else {
-				this.#storage.saveSet(checked.value);
-			}
-		});
+		const isSaved = this.#tryToSave('save the set', 'press Done again', () =>
+			this.#saveDoneSet(planned, checked.value, now)
+		);
 		if (!isSaved) return;
 		this.#readSavedSets();
 		this.#keep({ exercises, rest });
 		this.#sendWaitingSets();
+	}
+
+	/**
+	 * Saves every set that isn't done, with what it shows, and then finishes. No rest starts. Returns
+	 * null once that's done. Otherwise it says why not, and which set if one can't be saved, in which
+	 * case none is.
+	 */
+	completeSets(): { problem: string; setId?: string } | null {
+		if (this.isFinished) return null;
+		const firstTime = this.#now().getTime();
+		const toSave: { planned: PlannedSet; set: WorkoutSet; completedAt: Date }[] = [];
+		for (const exercise of this.#planned) {
+			const basis = this.#basisOf(exercise);
+			for (const planned of exercise.sets) {
+				if (this.#findSaved(planned.id)) continue;
+				// A millisecond apart, so that they stay in order.
+				// eslint-disable-next-line svelte/prefer-svelte-reactivity -- it's only read once
+				const completedAt = new Date(firstTime + toSave.length);
+				const checked = this.#readDoneSet(exercise, planned, basis, completedAt);
+				if ('problem' in checked) {
+					const problem = describeSetProblem(checked.problem.field, this.#data.weightUnit);
+					return { problem, setId: planned.id };
+				}
+				toSave.push({ planned, set: checked.value, completedAt });
+			}
+		}
+
+		// A rest whose tick was taken back would come back once that set is done again.
+		if (!this.rest) this.#keep({ rest: undefined });
+		const isSaved = this.#tryToSave('save the sets', 'press Complete sets again', () => {
+			for (const { planned, set, completedAt } of toSave) {
+				this.#saveDoneSet(planned, set, completedAt);
+			}
+		});
+		this.#readSavedSets();
+		if (!isSaved) {
+			this.#sendWaitingSets();
+			return { problem: this.problem! };
+		}
+		this.finish();
+		return null;
 	}
 
 	/** Takes back any done set. It keeps its values, and can be done again. */
@@ -708,6 +732,38 @@ export class OpenWorkout {
 			...noExtraReps
 		}));
 		return { equipment, target, workingValues, warmupValues };
+	}
+
+	/** The set as it would be saved if it were done now, or what's wrong with it. */
+	#readDoneSet(
+		exercise: PlannedExercise,
+		planned: PlannedSet,
+		basis: ExerciseBasis,
+		completedAt: Date
+	) {
+		// A set that this refuses would be refused by the server every time it was sent.
+		return readWorkoutSet({
+			id: planned.id,
+			sessionId: this.#workout.session.id,
+			exercise: exercise.exercise,
+			equipment: planned.equipmentId ?? basis.equipment.id,
+			position: exercise.position,
+			...this.#valuesOf(planned, basis),
+			...savedFieldsOfType(planned.type),
+			setupRevision: this.#workout.revision,
+			completedAt: completedAt.toISOString()
+		});
+	}
+
+	/** Throws if the device can't save it. */
+	#saveDoneSet(planned: PlannedSet, set: WorkoutSet, doneAt: Date) {
+		// One that was undone may have reached the server, so it's sent as an edit.
+		const mayBeOnServer = planned.undoneAt !== undefined || this.#undoneSetIds.includes(planned.id);
+		if (mayBeOnServer) {
+			this.#storage.editSet(this.#workout.session, set, doneAt);
+		} else {
+			this.#storage.saveSet(set);
+		}
 	}
 
 	/** What a set shows, in kg. */

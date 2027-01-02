@@ -96,7 +96,16 @@ To do the same exercise on different equipment, press **Equipment** and pick ano
 
 ## Finish early
 
-Press **Finish**, then **Finish workout**. The sets you've logged are kept, you can't reopen the workout, and [the Finish screen](#the-finish-screen) shows what changed. If you logged none, it doesn't count as a workout, and you go to Today.
+Press **Finish**. Ironaut says how many sets are left and gives you these choices:
+
+- **Complete sets** logs every set that's left and finishes the workout. The current set gets the weight and reps on screen, and each later set gets its exercise's [target](#reading-targets). No rest starts
+- **Discard sets** finishes with only the sets you've logged. If you logged none, it doesn't count as a workout, and you go to Today
+- **Cancel workout** [deletes the workout](#cancel-a-workout)
+- **Keep going** takes you back to it
+
+**Complete sets** isn't available while a set that's left has no weight, such as an exercise that still needs a starting weight. Ironaut names the exercise, and never guesses a weight.
+
+You can't reopen a finished workout. [The Finish screen](#the-finish-screen) shows what changed.
 
 ## Cancel a workout
 
@@ -210,7 +219,16 @@ You can change the workout as you go. Your setup doesn't change unless you [save
 - Press **Equipment** to use another piece for the sets that are left
 - Press **Add exercise** at the end, or under **Workout options** at the top
 
-Press **Finish** when you're done. It turns coral once every set is ticked, and on a folding phone's side strip it's a flag. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and asks first. Only ticked sets go into your history, and [the Finish screen](#the-finish-screen) shows what changed.
+Press **Finish** when you're done. It turns coral once every set is ticked, and on a folding phone's side strip it's a flag. Ticking the last set doesn't end the workout. If some sets aren't ticked, Ironaut says how many and gives you these choices:
+
+- **Complete sets** ticks every set that's left, warm-ups included, with the weight and reps its row shows, and finishes the workout. No rest starts
+- **Discard sets** finishes with only the ticked sets. If none are ticked, you go to Today
+- **Cancel workout** [deletes the workout](#cancel-a-workout)
+- **Keep going** takes you back to it
+
+**Complete sets** isn't available while an unticked set has no weight, such as an exercise that still needs a starting weight. Ironaut names the exercise, and never guesses a weight. A weight of 0 is fine. If a set can't be saved for another reason, such as blank reps, Ironaut says which and why, and the workout stays open.
+
+Only ticked sets go into your history, and [the Finish screen](#the-finish-screen) shows what changed.
 
 ## Save what you did to your setup
 

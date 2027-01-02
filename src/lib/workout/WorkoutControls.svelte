@@ -28,6 +28,7 @@
 
 	function askToFinish() {
 		isAskingToCancel = false;
+		workout.completeProblem = null;
 		isFinishPanelOpen = true;
 	}
 
@@ -123,11 +124,27 @@
 			Keep workout
 		</Button>
 	{:else}
-		<Button size="large" onclick={() => workout.finishEarly()}>Finish workout</Button>
+		{#if workout.whyCannotComplete}
+			<WarningBox title={workout.whyCannotComplete} />
+		{/if}
+		<!-- Always here, because screen readers only announce changes to an alert they know. -->
+		<div class="problem" role="alert">
+			{#if workout.completeProblem}<WarningBox title={workout.completeProblem} />{/if}
+		</div>
+		<Button
+			size="large"
+			disabled={workout.whyCannotComplete !== null}
+			onclick={() => workout.completeSets()}
+		>
+			Complete sets
+		</Button>
+		<Button variant="outlined" size="large" onclick={() => workout.finishEarly()}>
+			Discard sets
+		</Button>
+		<Button variant="delete" size="large" onclick={askToCancel}>Cancel workout</Button>
 		<Button variant="outlined" size="large" onclick={() => (isFinishPanelOpen = false)}>
 			Keep going
 		</Button>
-		<Button variant="delete" size="large" onclick={askToCancel}>Cancel workout</Button>
 	{/if}
 </Panel>
 

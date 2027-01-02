@@ -1,5 +1,6 @@
 <!-- A workout in progress. On a folding phone, what's being logged has the second half to itself. -->
 <script lang="ts">
+	import { beforeNavigate, goto } from '$app/navigation';
 	import FinishScreen from './FinishScreen.svelte';
 	import type { WorkoutOnScreen } from '#lib/workout/in-progress.ts';
 	import OnePageScreen from '#lib/workout/one-page/OnePageScreen.svelte';
@@ -35,6 +36,45 @@
 	let finished = $derived(
 		opened && (opened.isFinished || (!onePage && !workout?.currentSet)) ? opened : null
 	);
+
+	/** Whether the device has the workout's latest start or end, or can't have it until the server answers. */
+	let isSaved = false;
+	/** Goes where the person last chose to, if that's waiting for the save. */
+	let leave: (() => unknown) | null = null;
+
+	$effect(() => {
+		// Ending the workout is one more change to wait for.
+		void finished;
+		isSaved = false;
+		let isReplaced = false;
+		void (opened?.savedOrWaitingForServer() ?? Promise.resolve()).then(() => {
+			// Start in the navigation can have put a new workout in this one's place.
+			if (isReplaced) return;
+			isSaved = true;
+			void leave?.();
+			leave = null;
+		});
+		return () => (isReplaced = true);
+	});
+
+	// Without a connection the next page loads in full, which loses what's only in memory. Every way out
+	// of the page within the app comes through here: links, `goto`, and Back.
+	beforeNavigate((navigation) => {
+		const { to, willUnload, cancel } = navigation;
+		if (isSaved || willUnload || !to) return;
+		cancel();
+		if (navigation.type !== 'popstate') {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- it's where a link already led
+			leave = () => goto(to.url);
+			return;
+		}
+		const { delta } = navigation;
+		// Cancelling makes SvelteKit go forward again, and going back before that's done could be lost.
+		const isForwardAgain = new Promise((done) =>
+			window.addEventListener('popstate', done, { once: true })
+		);
+		leave = () => isForwardAgain.then(() => history.go(delta));
+	});
 </script>
 
 {#if opened === null}

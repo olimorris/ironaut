@@ -252,6 +252,11 @@ export class OnePageWorkout {
 		return this.exercises.flatMap(({ rows }) => rows).filter(({ isDone }) => !isDone).length;
 	}
 
+	/** Resolves once what has been done so far is on the device. See `WorkoutStorage`. */
+	savedOrWaitingForServer(): Promise<void> {
+		return this.#open.savedOrWaitingForServer();
+	}
+
 	refresh() {
 		this.readClock();
 		this.#open.refresh();

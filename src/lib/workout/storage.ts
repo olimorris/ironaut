@@ -9,9 +9,9 @@
 // them has to wait. IndexedDB finishes writing later, so a new set or change goes to localStorage first,
 // which is written before `setItem` returns. It's moved from there to the queue straight away, or the next
 // time the app opens if the page closes first. A change to the workout in progress does the same, and is
-// put back only into that same workout. A new workout can't be, so a page waits for
-// `savedOrWaitingForServer` before it opens the workout: offline, that can load a full page, which loses
-// what's only in memory.
+// put back only into that same workout. Starting or ending a workout can't be, so a page waits for
+// `savedOrWaitingForServer` before it opens a new workout or leaves a finished one: offline, that can load
+// a full page, which loses what's only in memory.
 
 import { askWho } from '#lib/offline/ask-who.ts';
 import { announceDeviceChange, onDeviceChange } from '#lib/offline/changes.ts';

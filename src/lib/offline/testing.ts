@@ -445,6 +445,36 @@ export const nothingPrivateLeft = () =>
 		expect([...privateKeys, ...localKeys]).toEqual([]);
 	}, SOON);
 
+/** Changes whose device it is, as the service worker does when another tab signs out or in. */
+export const changeOwner = (change: Partial<Owner>, { keepsData }: { keepsData: boolean }) =>
+	page.evaluate(
+		async (change, keepsData) => {
+			await new Promise<void>((done, failed) => {
+				const opening = indexedDB.open('ironaut-private', 1);
+				opening.onerror = () => failed(opening.error);
+				opening.onsuccess = () => {
+					const transaction = opening.result.transaction('private', 'readwrite');
+					const store = transaction.objectStore('private');
+					const reading = store.get('owner');
+					reading.onsuccess = () => {
+						if (!keepsData) store.clear();
+						store.put({ ...reading.result, ...change }, 'owner');
+					};
+					transaction.onabort = () => failed(transaction.error);
+					transaction.oncomplete = () => {
+						opening.result.close();
+						done();
+					};
+				};
+			});
+			const channel = new BroadcastChannel('ironaut-device-data');
+			channel.postMessage({});
+			channel.close();
+		},
+		change,
+		keepsData
+	);
+
 export const setsOnServer = (userId: number) =>
 	readHistory(db, userId, { from: '0000-01-01', to: '9999-12-31' }).flatMap(({ sets }) => sets);
 

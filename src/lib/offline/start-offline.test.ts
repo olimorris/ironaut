@@ -4,6 +4,7 @@ import { defaultSetup, heavyDutyExampleSetup } from '#lib/setup/index.ts';
 import {
 	ann,
 	bob,
+	changeOwner,
 	db,
 	heading,
 	holdStorage,
@@ -28,7 +29,6 @@ import {
 	text,
 	use
 } from './testing.ts';
-import type { Owner } from './store.ts';
 
 /** Starting and finishing workouts without a connection, from what was downloaded earlier. */
 
@@ -236,36 +236,6 @@ test('a preview says why a workout cannot start, and offers to continue one in p
 	await vi.waitFor(async () => expect(await readPreview()).toContain('Continue workout'), SOON);
 	expect(await readPreview()).not.toContain('Start Pull');
 });
-
-/** Changes whose device it is, as the service worker does when another tab signs out or in. */
-const changeOwner = (change: Partial<Owner>, { keepsData }: { keepsData: boolean }) =>
-	page.evaluate(
-		async (change, keepsData) => {
-			await new Promise<void>((done, failed) => {
-				const opening = indexedDB.open('ironaut-private', 1);
-				opening.onerror = () => failed(opening.error);
-				opening.onsuccess = () => {
-					const transaction = opening.result.transaction('private', 'readwrite');
-					const store = transaction.objectStore('private');
-					const reading = store.get('owner');
-					reading.onsuccess = () => {
-						if (!keepsData) store.clear();
-						store.put({ ...reading.result, ...change }, 'owner');
-					};
-					transaction.onabort = () => failed(transaction.error);
-					transaction.oncomplete = () => {
-						opening.result.close();
-						done();
-					};
-				};
-			});
-			const channel = new BroadcastChannel('ironaut-device-data');
-			channel.postMessage({});
-			channel.close();
-		},
-		change,
-		keepsData
-	);
 
 const openPushPreview = () => press('ul.workouts li button ::-p-text(Push)');
 

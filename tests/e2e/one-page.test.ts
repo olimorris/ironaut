@@ -334,6 +334,34 @@ test("an exercise shows its note, and its target's flag message", async () => {
 	expect(await person.readScreen()).toContain(flagMessage);
 });
 
+test('a barbell exercise shows its next load, offline too', async () => {
+	await switchToOnePage();
+	await person.canWorkOffline();
+	await startPush();
+	await giveStartingWeight(BENCH, '60');
+	// The bench press is the only barbell exercise on the Push day.
+	const captions = () => person.readTexts('section.exercise .load p');
+	const sees = (caption: string) =>
+		vi.waitFor(async () => expect(await captions()).toEqual([caption]));
+	await sees('5 each side');
+
+	await person.retype(weightOf(`${BENCH}, warm-up 1`), '100');
+	await sees('25 + 15 each side');
+	await tick(`${BENCH}, warm-up 1`);
+	const secondWarmup = await captions();
+	expect(secondWarmup).not.toEqual(['25 + 15 each side']);
+	await tick(`${BENCH}, warm-up 1`);
+	await sees('25 + 15 each side');
+
+	server.connection.goDown();
+	await person.closeApp();
+	await person.reopenApp();
+	await person.open('/workout');
+	await sees('25 + 15 each side');
+	await tick(`${BENCH}, warm-up 1`);
+	await vi.waitFor(async () => expect(await captions()).toEqual(secondWarmup));
+});
+
 test('the current row moves on when a set is ticked', async () => {
 	await switchToOnePage();
 	await startPush();

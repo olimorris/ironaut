@@ -50,6 +50,8 @@ export interface OpenSet extends SetFields {
 	isDone: boolean;
 	/** The exercise's, unless the set was done on something else before that was picked. */
 	equipmentId: string;
+	/** `weight` in exact kg, for working out what goes on the bar. */
+	weightKg: number | null;
 	/** The matching set from last time on this equipment, with the weight in the person's unit. */
 	lastResult: { weight: number; reps: number } | null;
 	/** How long the rest after it is. Null if no rest follows it. */
@@ -541,6 +543,7 @@ export class OpenWorkout {
 				lastResult: last ? { weight: this.#inUnit(last.weightKg), reps: last.fullReps } : null,
 				restSeconds: rests.secondsAfterSet.get(planned.id) ?? null,
 				weight: weightKg === null ? null : this.#inUnit(weightKg),
+				weightKg,
 				...reps
 			};
 		});

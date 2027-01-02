@@ -1,7 +1,9 @@
 // The one-page workout screen: the words and values it shows, and what its controls do. It draws
 // nothing. The components in `one-page/` draw what this gives them.
 
+import { DEFAULT_BAR_KG } from '#lib/equipment/defaults.ts';
 import { MAX_WEIGHT_KG, type Equipment } from '#lib/equipment/index.ts';
+import { platesPerSide, type PlatesPerSide } from '#lib/equipment/plates.ts';
 import type { PickableExercise } from '#lib/ui/ExercisePicker.svelte';
 import { editable, parseNumber } from '#lib/ui/number.ts';
 import { fieldNumber, formatConverted, type WeightUnit } from '#lib/weight.ts';
@@ -44,6 +46,13 @@ export interface SetRow {
 	isRepsInvalid: boolean;
 }
 
+/** What the load picture draws. */
+export interface BarbellLoad {
+	/** The whole weight, bar included. */
+	weightKg: number;
+	platesPerSide: PlatesPerSide;
+}
+
 export interface ExerciseBlock {
 	key: string;
 	name: string;
@@ -55,6 +64,8 @@ export interface ExerciseBlock {
 	targetReason: string;
 	flagMessage: string | null;
 	equipmentName: string;
+	/** For the next set to do, or the last set once all are done. Null if there's no picture. */
+	load: BarbellLoad | null;
 	/** Null unless a starting weight is needed. */
 	startingWeight: { text: string; reps: number; problem: string | null } | null;
 	rows: SetRow[];
@@ -502,6 +513,7 @@ export class OnePageWorkout {
 			targetReason: this.#targetReason(exercise),
 			flagMessage: exercise.flagMessage,
 			equipmentName: exercise.equipmentName ?? 'none',
+			load: this.#load(exercise.sets),
 			startingWeight: needsStartingWeight
 				? {
 						text: exercise.typedStartingWeight,
@@ -511,6 +523,21 @@ export class OnePageWorkout {
 				: null,
 			rows
 		};
+	}
+
+	#load(sets: readonly OpenSet[]): BarbellLoad | null {
+		// Warm-ups count, because the bar has to be loaded for them too.
+		const set = sets.find(({ isDone }) => !isDone) ?? sets.at(-1);
+		if (!set) return null;
+		// The set's own equipment, which a done set keeps when another is picked for the exercise.
+		const piece = this.#data.equipment.find(({ id }) => id === set.equipmentId);
+		if (piece?.type !== 'barbell') return null;
+		const { weightKg } = set;
+		if (weightKg === null || weightKg < 0 || weightKg > MAX_WEIGHT_KG) return null;
+
+		const barKg = piece.barKg ?? DEFAULT_BAR_KG;
+		const plates = platesPerSide({ weightKg, barKg, platesKg: this.#data.platesKg });
+		return { weightKg, platesPerSide: plates };
 	}
 
 	#targetReason({ target, sets }: OpenExercise): string {

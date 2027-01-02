@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { weightsOf } from '#lib/equipment/index.ts';
 import type { WorkoutSet } from '#lib/history/index.ts';
 import { ACCOUNT_HEADER, NOBODY } from '#lib/offline/format.ts';
-import { readOwner, readPrivateData, updateOwner } from '#lib/offline/store.ts';
+import { readOwner, readPrivateData, updateOwner, writePrivateData } from '#lib/offline/store.ts';
 import type { User } from '#lib/server/auth/accounts.ts';
 import { addAccount } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
@@ -1362,6 +1362,142 @@ describe('reloading', () => {
 		other.finish();
 		tab.refresh();
 		expect(tab.isFinished).toBe(true);
+	});
+});
+
+describe('a change whose page closes before IndexedDB has it', () => {
+	const KEPT_KEY = 'ironaut-workouts/1/unsaved-workout';
+
+	beforeEach(() => expect(ann.id).toBe(1));
+
+	const enteredReps = (workout: WorkoutInProgress | undefined) =>
+		workout?.exercises?.[0].sets.at(-1)?.entered?.fullReps;
+	const readSavedWorkout = async () =>
+		(await readPrivateData()).entries.get('workout-in-progress') as WorkoutInProgress | undefined;
+
+	/** Starts Push with 5 reps saved, and leaves a change to 9 behind in localStorage only. */
+	async function leaveUnsavedChange() {
+		const workout = await startDay();
+		const lastSet = workingAt(workout, 1).at(-1)!;
+		workout.enter(lastSet.id, { fullReps: 9 });
+		const kept = localEntries.get(KEPT_KEY)!;
+		workout.enter(lastSet.id, { fullReps: 5 });
+		await workoutsSaved();
+		localEntries.set(KEPT_KEY, kept);
+		return workout;
+	}
+
+	test('is put back and saved when the app opens', async () => {
+		await leaveUnsavedChange();
+		expect(enteredReps(await readSavedWorkout())).toBe(5);
+
+		await loadWorkouts();
+		expect(enteredReps(storage().readWorkout())).toBe(9);
+		await workoutsSaved();
+		expect(enteredReps(await readSavedWorkout())).toBe(9);
+		expect(localEntries.has(KEPT_KEY)).toBe(false);
+	});
+
+	test('stays in localStorage while it is being saved, even as older ones finish', async () => {
+		const workout = await startDay();
+		const lastSet = workingAt(workout, 1).at(-1)!;
+		/** Whether localStorage had the last change as IndexedDB was given each one. */
+		const wasLastChangeKept: boolean[] = [];
+		const put = IDBObjectStore.prototype.put;
+		vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+			this: IDBObjectStore,
+			value,
+			key
+		) {
+			const kept = JSON.parse(localEntries.get(KEPT_KEY) ?? '{}');
+			wasLastChangeKept.push(enteredReps(kept.workout) === 7);
+			return put.call(this, value, key);
+		});
+
+		for (const fullReps of [5, 6, 7]) workout.enter(lastSet.id, { fullReps });
+		await workoutsSaved();
+
+		expect(wasLastChangeKept).toEqual([true, true, true]);
+		expect(enteredReps(await readSavedWorkout())).toBe(7);
+		expect(localEntries.has(KEPT_KEY)).toBe(false);
+	});
+
+	test.each([
+		['was finished', (workout: OpenWorkout) => workout.finish()],
+		[
+			'was finished and another was started',
+			(workout: OpenWorkout) => {
+				workout.finish();
+				startOpenWorkout(storage(), { setup: defaultSetup, revision: 2 }, 'pull', new Date());
+			}
+		],
+		[
+			'was cleared',
+			async () => {
+				const clearedAt = new Date(Date.now() + MINUTE_MS).toISOString();
+				await writePrivateData(await readOwner(), (store) =>
+					store.put(clearedAt, 'workouts-cleared-at')
+				);
+			}
+		]
+	])('is deleted when the app opens if its workout %s', async (_, endWorkout) => {
+		const workout = await leaveUnsavedChange();
+		const kept = localEntries.get(KEPT_KEY)!;
+		await endWorkout(workout);
+		await workoutsSaved();
+		const savedBefore = await readSavedWorkout();
+		localEntries.set(KEPT_KEY, kept);
+
+		await loadWorkouts();
+		expect(localEntries.has(KEPT_KEY)).toBe(false);
+		expect(storage().readWorkout()?.session.setupDay).not.toBe('push');
+		await workoutsSaved();
+		expect(await readSavedWorkout()).toEqual(savedBefore);
+	});
+
+	test.each([
+		['someone else has signed in', '2'],
+		['they have signed out', NOBODY]
+	])('is deleted when the app opens if %s', async (_, account) => {
+		await leaveUnsavedChange();
+		await updateOwner(account, await readOwner());
+
+		await loadWorkouts();
+		expect(localEntries.has(KEPT_KEY)).toBe(false);
+		expect(storage().readWorkout()).toBeUndefined();
+		await workoutsSaved();
+		expect(await readSavedWorkout()).toBeUndefined();
+	});
+
+	test('does not replace a newer one that another tab makes meanwhile', async () => {
+		await leaveUnsavedChange();
+		const newer = structuredClone(storage().readWorkout()!);
+		newer.exercises![0].sets.at(-1)!.entered = { fullReps: 12 };
+		stopListening();
+
+		await loadWorkouts();
+		// The other tab's, before this one has saved what it put back.
+		localEntries.set(KEPT_KEY, JSON.stringify({ changeId: 'newer', workout: newer }));
+		await writePrivateData(await readOwner(), (store) => store.put(newer, 'workout-in-progress'));
+		await workoutsSaved();
+
+		expect(enteredReps(await readSavedWorkout())).toBe(12);
+		expect(JSON.parse(localEntries.get(KEPT_KEY)!).changeId).toBe('newer');
+	});
+
+	test.each(['full', 'blocked'])('is still saved if localStorage is %s', async (problem) => {
+		const workout = await startDay();
+		const refuse = () => {
+			throw new DOMException(problem, problem === 'full' ? 'QuotaExceededError' : 'SecurityError');
+		};
+		vi.spyOn(localStorage, 'setItem').mockImplementation(refuse);
+		if (problem === 'blocked') vi.spyOn(localStorage, 'getItem').mockImplementation(refuse);
+
+		workout.enter(workingAt(workout, 1).at(-1)!.id, { fullReps: 9 });
+		await workoutsSaved();
+
+		expect(enteredReps(await readSavedWorkout())).toBe(9);
+		expect(localEntries.has(KEPT_KEY)).toBe(false);
 	});
 });
 

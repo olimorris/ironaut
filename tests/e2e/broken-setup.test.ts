@@ -61,6 +61,7 @@ beforeEach(async () => {
 	await person.acceptProposal();
 	await person.open('/');
 	await person.sees('Start Short day');
+	await person.hasSavedSetup(WORKING_REVISION);
 	await person.canWorkOffline();
 });
 

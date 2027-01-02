@@ -145,6 +145,8 @@ test('an empty workout done offline is saved as a new workout once online', asyn
 	await person.tapLink('Save as a new workout');
 	await person.sees('Saving needs a connection.');
 	await person.retype('Name', 'Arms');
+	// The app opens the page again by itself once it's online.
+	await person.hasSavedTypedName('Arms');
 
 	server.connection.comeBack();
 	await vi.waitFor(async () => expect(await person.canPress('Save workout')).toBe(true), {
@@ -209,6 +211,7 @@ test('saying no leaves the setup and History as they are', async () => {
 
 	await person.tapButton("Don't update");
 	await person.sees('Next workout');
+	await person.hasNoSavedOffers();
 
 	expect((await person.readCurrentSetup()).revision).toBe(2);
 	expect(await person.readSetsOnServer()).toHaveLength(2);

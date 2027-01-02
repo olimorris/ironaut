@@ -420,6 +420,24 @@ export const onDevice = (from = page) =>
 		};
 	});
 
+/** From now on, this page's reads and writes of IndexedDB wait until `releaseStorage`. */
+export const holdStorage = () =>
+	page.evaluate(() => {
+		const released = new Promise<void>((done) => {
+			Object.assign(window, { releaseStorage: done });
+		});
+		const { set } = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!;
+		Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', {
+			set(this: IDBOpenDBRequest, listener: (event: Event) => void) {
+				set!.call(this, (event: Event) => void released.then(() => listener.call(this, event)));
+			}
+		});
+	});
+
+/** Does nothing if the page that was held has gone, along with what it hadn't saved. */
+export const releaseStorage = () =>
+	page.evaluate(() => (window as unknown as { releaseStorage?: () => void }).releaseStorage?.());
+
 /** Waits until nothing private is on the device. Sets that weren't sent aren't counted. */
 export const nothingPrivateLeft = () =>
 	vi.waitFor(async () => {

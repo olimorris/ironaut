@@ -67,6 +67,8 @@ Removing a person deletes their account and all their data from the database. Ba
 
 **Signing out removes what's kept for training without a connection, and so does someone else signing in.** It's also removed if your sign-in ends some other way, once the app finds out. A device that's offline can't know, so if your sign-in ends while it is, the data stays until the app next reaches the server.
 
+There's one exception. If the app closes before it has finished saving a change to the workout in progress, a copy of that workout can stay on the device until the app is next opened, even if you've signed out. It's then put back into your workout, or deleted if you've signed out, someone else has signed in or that workout is over.
+
 **Sets that haven't been sent stay on the device after you sign out**, and you aren't asked about them. They're sent only when you sign in again on that device, and Ironaut doesn't show them to other accounts. They go once the server has them, if you discard a refused one, if you [clear your data](#clearing-your-data), or if you clear the site's data in the browser.
 
 Ironaut doesn't encrypt what it keeps here, including unsent sets. **Anyone with access to the browser's storage can read them**, so think about that before using Ironaut on a shared device.

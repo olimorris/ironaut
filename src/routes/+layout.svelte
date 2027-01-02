@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '@fontsource-variable/archivo/wdth.css';
 	import '@fontsource-variable/dm-sans';
 	import '../app.css';
 	import { page } from '$app/state';

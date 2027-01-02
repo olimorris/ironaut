@@ -2,7 +2,7 @@
 date: 2026-12-31
 topics: ["layout"]
 paths: ["src/app.css", "src/app.html", "src/lib/ui/**", "src/routes/+layout.svelte"]
-amended_by: [T133]
+amended_by: [T133, T135]
 ---
 
 # Screens are built from the shared tokens and components in src/lib/ui/

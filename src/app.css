@@ -59,11 +59,13 @@
 	--color-plate-2-5: #39435a;
 	--color-plate-1-25: #b4bdcc;
 
+	/* Archivo is for titles and training numbers, DM Sans for everything else. */
 	--font: 'DM Sans Variable', system-ui, sans-serif;
+	--font-title: 'Archivo Variable', system-ui, sans-serif;
 
-	/* Top-level page titles, and the number in the stepper. */
+	/* The number in the stepper, and the title when connecting an app. PageHeader uses a type role. */
 	--text-title: 1.75rem;
-	/* Other pages, and panels. */
+	/* Panel titles, the app's name, and the title when an app can't connect. */
 	--text-heading: 1.25rem;
 	/* Section headings, and the text in inputs. */
 	--text-section: 1.0625rem;
@@ -208,6 +210,7 @@ body {
 	color: var(--color-text);
 	font: 400 var(--text-body) / var(--line-height) var(--font);
 	-webkit-font-smoothing: antialiased;
+	font-variant-numeric: tabular-nums;
 }
 
 /* Covers what scrolls under a phone's status bar. */
@@ -241,6 +244,114 @@ button,
 input,
 select {
 	font: inherit;
+}
+
+/*
+ * The type roles. Put a role's class on an element to give it that role's whole look, such as
+ * <h2 class="type-section-heading">. Don't set its font properties again in the component.
+ *
+ * They are classes because the `font` shorthand can't take a width as a percentage. They set each
+ * property by itself, because the shorthand would also turn tabular figures off.
+ */
+.type-day-name,
+.type-screen-title,
+.type-stepper-number,
+.type-current-exercise,
+.type-list-target,
+.type-table-number {
+	font-family: var(--font-title);
+}
+
+.type-section-heading,
+.type-body,
+.type-secondary,
+.type-navigation-label {
+	font-family: var(--font);
+	font-stretch: 100%;
+	letter-spacing: normal;
+}
+
+.type-day-name {
+	font-size: 3.5rem;
+	font-weight: 850;
+	font-stretch: 125%;
+	letter-spacing: -0.03em;
+	line-height: 1;
+}
+
+.type-screen-title {
+	font-size: 2rem;
+	font-weight: 850;
+	font-stretch: 125%;
+	letter-spacing: -0.03em;
+	line-height: 1.1;
+}
+
+.type-stepper-number {
+	font-size: 2.5rem;
+	font-weight: 800;
+	font-stretch: 116%;
+	letter-spacing: -0.02em;
+	line-height: 1;
+}
+
+.type-current-exercise {
+	font-size: 1.6875rem;
+	font-weight: 800;
+	font-stretch: 116%;
+	letter-spacing: -0.025em;
+	line-height: 1.1;
+}
+
+.type-list-target {
+	font-size: 1.125rem;
+	font-weight: 700;
+	font-stretch: 116%;
+	letter-spacing: normal;
+	line-height: 1.15;
+}
+
+.type-table-number {
+	font-size: 1.125rem;
+	font-weight: 700;
+	font-stretch: 105%;
+	letter-spacing: normal;
+	line-height: 1.15;
+}
+
+.type-section-heading {
+	font-size: var(--text-section);
+	font-weight: 700;
+	line-height: 1.15;
+}
+
+.type-body {
+	font-size: var(--text-body);
+	font-weight: 400;
+	line-height: var(--line-height);
+}
+
+.type-secondary {
+	font-size: var(--text-second);
+	font-weight: 400;
+	line-height: var(--line-height);
+}
+
+.type-navigation-label {
+	font-size: var(--text-tiny);
+	font-weight: 600;
+	line-height: var(--line-height);
+}
+
+@media (min-width: 768px) {
+	:where(:root:not([data-layout='split'])) .type-day-name {
+		font-size: 5.25rem;
+		letter-spacing: -0.035em;
+	}
+
+	:where(:root:not([data-layout='split'])) .type-screen-title {
+		font-size: 2.375rem;
+	}
 }
 
 button {

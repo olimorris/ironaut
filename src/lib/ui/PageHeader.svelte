@@ -3,7 +3,7 @@
 
 	interface Props {
 		title: string;
-		/** The button back, before the title. The title is smaller beside it, except on desktop. */
+		/** The button back, before the title. */
 		back?: Snippet;
 		/** What's at the end of the line. */
 		actions?: Snippet;
@@ -12,9 +12,11 @@
 	let { title, back, actions }: Props = $props();
 </script>
 
-<header class={{ under: back }}>
-	{@render back?.()}
-	<h1>{title}</h1>
+<header>
+	{#if back}
+		<div class="back">{@render back()}</div>
+	{/if}
+	<h1 class="type-screen-title">{title}</h1>
 	{@render actions?.()}
 </header>
 
@@ -28,28 +30,18 @@
 	}
 
 	/* The icon lines up with the page's edge, not the space around it that can be tapped. */
-	header.under {
+	.back {
+		display: flex;
 		margin-left: calc(-1 * var(--space-2));
 	}
 
+	/*
+	 * A title too long for the space beside a button moves to its own line. Only a word wider than
+	 * that whole line is broken.
+	 */
 	h1 {
 		flex: 1;
-		font-weight: 700;
-		font-size: var(--text-title);
-		line-height: 1.2;
-		letter-spacing: -0.01em;
-		overflow-wrap: anywhere;
-	}
-
-	.under h1 {
-		font-size: var(--text-heading);
-		letter-spacing: normal;
-	}
-
-	@media (min-width: 768px) {
-		:global(:where(:root:not([data-layout='split']))) .under h1 {
-			font-size: var(--text-title);
-			letter-spacing: -0.01em;
-		}
+		max-width: 100%;
+		overflow-wrap: break-word;
 	}
 </style>

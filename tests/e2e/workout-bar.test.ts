@@ -152,6 +152,32 @@ test('the rest control and Finish change with the workout', async () => {
 	}
 });
 
+test('a screen reader can find the countdown, and isn’t told of each change', async () => {
+	await switchToOnePage();
+	await startPush();
+	const readTimer = () => person.readText(`${BAR} [role="timer"]`);
+
+	await person.focusAtFoot(`${BAR} .control`);
+	expect(await person.readFocusedForScreenReader()).toMatchObject({
+		name: 'Start rest',
+		description: '2:00'
+	});
+
+	await person.tapButton('Start rest');
+	await person.focusAtFoot(`${BAR} .control`);
+	// Through two ticks of the countdown.
+	for (let change = 0; change < 2; change++) {
+		const before = await readTimer();
+		expect(before).toMatch(/^[12]:\d\d$/);
+		expect(await person.readFocusedForScreenReader()).toEqual({
+			name: 'Skip rest',
+			description: ''
+		});
+		await vi.waitFor(async () => expect(await readTimer()).not.toBe(before), { timeout: 5_000 });
+	}
+	expect(await person.readFocusedForScreenReader()).toEqual({ name: 'Skip rest', description: '' });
+});
+
 test('Finish is coral only while every set is ticked', async () => {
 	await switchToOnePage();
 	await startPush();

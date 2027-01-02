@@ -34,17 +34,20 @@
 			−15
 		</Button>
 	{/if}
-	<!-- The time describes the button, and isn't in its name, which would be read out as it changes. -->
+	<!--
+		A countdown isn't in the button's name or description, because some screen readers read out each
+		change to those while the button has the focus. The length of a rest not yet started stays still.
+	-->
 	<button
 		type="button"
 		class={['control', control.state]}
 		aria-label={NAMES[control.state]}
-		aria-describedby={control.time ? `${uid}-time` : undefined}
+		aria-describedby={control.state === 'idle' ? `${uid}-length` : undefined}
 		data-focus={FOCUS.restControl}
 		onclick={() => workout.pressRestControl()}
 	>
 		{#if control.time}
-			<span id="{uid}-time" class="type-table-number" role={isResting ? 'timer' : undefined}>
+			<span id="{uid}-length" class="type-table-number" aria-hidden={isResting}>
 				{control.time}
 			</span>
 		{:else}
@@ -63,6 +66,10 @@
 		>
 			+15
 		</Button>
+	{/if}
+	{#if isResting}
+		<!-- For screen readers to find. A timer's changes aren't announced. -->
+		<p class="visually-hidden">Rest left: <span role="timer">{control.time}</span></p>
 	{/if}
 	<!-- Always here, because screen readers only announce changes to a region they know about. -->
 	<p class="visually-hidden" role="status">{control.state === 'over' ? 'Rest over' : ''}</p>

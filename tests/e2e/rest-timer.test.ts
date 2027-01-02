@@ -17,6 +17,8 @@ const INCLINE = 'Incline Dumbbell Bench Press';
 const REPS_BUTTON = `button[aria-label^="Reps for ${PRESS}, set 2:"]`;
 const REPS_FIELD = `input[aria-label="Reps for ${PRESS}, set 2"]`;
 const TIMER = '[role="timer"]';
+/** The countdown that's drawn. The timer is for screen readers only. */
+const DRAWN_COUNTDOWN = '.workout-bar .control .type-table-number';
 const FINISH = 'button.finish';
 
 let server: Server;
@@ -185,7 +187,7 @@ test('the countdown stays in view, and covers neither the focused field nor Fini
 
 	for (const end of ['top', 'foot'] as const) {
 		await person.scrollToEnd(end);
-		expect(await person.isInView(TIMER), end).toBe(true);
+		expect(await person.isInView(DRAWN_COUNTDOWN), end).toBe(true);
 		expect(await person.isInView(FINISH), end).toBe(true);
 	}
 
@@ -194,7 +196,7 @@ test('the countdown stays in view, and covers neither the focused field nor Fini
 	for (const position of ['closed', 'split', 'upright', 'leftHalf', 'rightHalf'] as const) {
 		await person.holdDuo(position);
 		await person.scrollToEnd('top');
-		expect(await person.isInView(TIMER), position).toBe(true);
+		expect(await person.isInView(DRAWN_COUNTDOWN), position).toBe(true);
 		expect(await person.isInView(FINISH), position).toBe(true);
 
 		// Open on its side or upright, reps are typed into the row. Otherwise they're a button.

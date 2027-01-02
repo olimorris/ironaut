@@ -977,6 +977,27 @@ export class Person {
 		});
 	}
 
+	/** The name and description that Chrome gives a screen reader for what has the focus. */
+	async readFocusedForScreenReader() {
+		const devtools = await this.page.createCDPSession();
+		try {
+			const { result } = await devtools.send('Runtime.evaluate', {
+				expression: 'document.activeElement'
+			});
+			const { nodes } = await devtools.send('Accessibility.getPartialAXTree', {
+				objectId: result.objectId,
+				fetchRelatives: false
+			});
+			const [focused] = nodes;
+			return {
+				name: String(focused.name?.value ?? ''),
+				description: String(focused.description?.value ?? '')
+			};
+		} finally {
+			await devtools.detach();
+		}
+	}
+
 	/** What each element matching the selector says. */
 	readTexts(selector: string) {
 		return this.page.$$eval(selector, (elements) =>

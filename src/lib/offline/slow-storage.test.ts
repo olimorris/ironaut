@@ -197,13 +197,13 @@ test('on one page, a typed weight and a moved exercise survive a reload before t
 	await vi.waitFor(async () => expect(await readExercises()).toEqual([PRESS, BENCH]), SOON);
 	await page.reload();
 
-	await see('Finish workout');
+	await see('Add exercise');
 	expect(await readExercises()).toEqual([PRESS, BENCH]);
 	expect(await readWeight()).toBe('55');
 	await vi.waitFor(async () => expect(await unsavedWorkoutKeys()).toEqual([]), SOON);
 	// It's in IndexedDB now, and not only in memory.
 	await reopen('/workout');
-	await see('Finish workout');
+	await see('Add exercise');
 	expect(await readExercises()).toEqual([PRESS, BENCH]);
 	expect(await readWeight()).toBe('55');
 });

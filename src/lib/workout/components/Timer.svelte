@@ -63,9 +63,11 @@
 
 	.time {
 		margin: 0;
+		font-family: var(--font-title);
 		font-size: var(--part-number);
+		font-stretch: 116%;
 		font-variant-numeric: tabular-nums;
-		font-weight: 700;
+		font-weight: 800;
 		line-height: 1.2;
 	}
 
@@ -73,9 +75,9 @@
 		min-width: 7rem;
 		min-height: var(--part-control);
 		padding: var(--space-1) var(--space-4);
-		border: 1.5px solid var(--part-edge);
+		border: 0;
 		border-radius: var(--radius-button);
-		background: var(--part-button);
+		background: var(--part-strip);
 		color: var(--part-icon);
 		font-weight: 700;
 		touch-action: manipulation;

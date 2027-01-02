@@ -20,12 +20,12 @@ interface SizeTokens {
 
 interface ColourTokens {
 	surface: string;
-	/** On `surface`, as are `quiet` and `edge`. */
+	/** On `surface` and on `strip`, as is `quiet`. */
 	text: string;
 	quiet: string;
-	/** Around the controls. */
-	edge: string;
-	/** Minus and plus, on `button`. */
+	/** What a stepper's number and buttons sit in. */
+	strip: string;
+	/** Minus, plus and the words on other controls, on `button`, `strip` or `surface`. */
 	icon: string;
 	button: string;
 	/** The done button, its words, and the edge between it and the page. */
@@ -61,9 +61,9 @@ export const colourTokens: Record<ColourName, ColourTokens> = {
 		surface: '--color-card',
 		text: '--color-text',
 		quiet: '--color-quiet',
-		edge: '--color-field',
+		strip: '--color-track',
 		icon: '--color-main',
-		button: '--color-tint',
+		button: '--color-card',
 		fill: '--color-action',
 		onfill: '--color-onaction',
 		filledge: '--color-actionedge'
@@ -72,9 +72,9 @@ export const colourTokens: Record<ColourName, ColourTokens> = {
 		surface: '--color-tint',
 		text: '--color-text',
 		quiet: '--color-quiet',
-		edge: '--color-main',
+		strip: '--color-card',
 		icon: '--color-main',
-		button: '--color-card',
+		button: '--color-tint',
 		fill: '--color-main',
 		onfill: '--color-card',
 		filledge: '--color-main'
@@ -83,7 +83,7 @@ export const colourTokens: Record<ColourName, ColourTokens> = {
 		surface: '--color-bg',
 		text: '--color-quiet',
 		quiet: '--color-quiet',
-		edge: '--color-field',
+		strip: '--color-track',
 		icon: '--color-quiet',
 		button: '--color-bg',
 		fill: '--color-bg',

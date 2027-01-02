@@ -13,6 +13,7 @@ const values: WorkoutValues = {
 	targetWeight: 80,
 	aimReps: 8,
 	weight: 82.5,
+	load: { equipment: 'barbell', weightKg: 82.5, platesPerSide: { platesPerSideKg: [25, 5, 1.25] } },
 	nextWeightDown: 80,
 	nextWeightUp: 85,
 	reps: 7,
@@ -214,6 +215,82 @@ test('the weight stepper works with no weight yet', () => {
 	expect(body).toMatch(/aria-label="Less weight" aria-disabled="true"/);
 	expect(body).toMatch(/aria-label="More weight" aria-disabled="false"/);
 	expect(body).not.toContain('aria-invalid');
+});
+
+describe('the load picture', () => {
+	/** What was drawn, in order, with the picture among the parts. */
+	const layoutOf = (body: string) =>
+		[...body.matchAll(/class="(load-band|part)\b/g)].map(([, name]) => name);
+
+	/** The HTML of the part straight after the picture. */
+	const partUnderPicture = (body: string) =>
+		body.split('class="load-band')[1].split('class="part')[1];
+
+	test('is drawn once, directly above the first weight stepper', () => {
+		const body = draw([ALL[0], ALL[2], ALL[1], ALL[1], ALL[4]]);
+
+		expect(layoutOf(body)).toEqual(['part', 'part', 'load-band', 'part', 'part', 'part']);
+		expect(partUnderPicture(body)).toContain('aria-label="Less weight"');
+	});
+
+	test.each([
+		['closed', {}],
+		['open', { weight: null }]
+	])('without a stepper, is above the first target, %s or not', (_, changed) => {
+		const load = values.load;
+
+		const body = draw([ALL[2], ALL[0], { component: 'target', size: 'large' }, ALL[4]], {
+			...changed,
+			load
+		});
+
+		expect(layoutOf(body)).toEqual(['part', 'load-band', 'part', 'part', 'part']);
+		expect(partUnderPicture(body)).toContain('class="target');
+	});
+
+	test('comes with a weight stepper the renderer adds', () => {
+		const body = draw([ALL[2], ALL[4]]);
+
+		expect(layoutOf(body)).toEqual(['load-band', 'part', 'part', 'part']);
+		expect(partUnderPicture(body)).toContain('aria-label="Less weight"');
+	});
+
+	test.each(['target', 'weight-stepper'] as const)(
+		'comes with what replaces a %s that throws',
+		(name) => {
+			const original = drawableComponents[name] as Component<WorkoutComponentProps>;
+			const broken: typeof original = (renderer, props) => {
+				if ('size' in props.options) throw new Error('Broken');
+				return original(renderer, props);
+			};
+			Object.assign(drawableComponents, { [name]: broken });
+
+			const body = draw([{ component: name, size: 'large' }, ALL[2], ALL[4]]);
+
+			expect(layoutOf(body)).toEqual(['load-band', 'part', 'part', 'part']);
+			expect(partUnderPicture(body)).toContain('aria-label="Less weight"');
+		}
+	);
+
+	test.each([
+		['a barbell', values.load, /25 \+ 5 \+ 1\.25 each side/],
+		['a dumbbell', { equipment: 'dumbbell', weightKg: 26 }, /26 kg in each hand/],
+		['a stack', { equipment: 'cable', weightKg: 30, weightsKg: [10, 20, 30] }, /Pin at 30 kg/],
+		['bodyweight', { equipment: 'bodyweight', weightKg: 0 }, /Bodyweight/],
+		[
+			'a weight the plates cannot make',
+			{ equipment: 'barbell', weightKg: 81, platesPerSide: { cannotBeMade: true } },
+			/Your plates can(&#39;|')t make 81 kg/
+		]
+	] as const)('shows %s', (_, load, caption) => {
+		const body = draw(ALL, { load });
+
+		expect(body.split('class="load-band')[1].split('class="part')[0]).toMatch(caption);
+	});
+
+	test('is left out, band and all, with nothing to show', () => {
+		expect(draw(ALL, { weight: null, load: null })).not.toContain('load-band');
+	});
 });
 
 describe('a broken setup', () => {

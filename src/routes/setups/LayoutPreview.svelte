@@ -20,12 +20,12 @@
 	const AIM_REPS = 8;
 	/** Round numbers in each unit, so that neither shows a converted weight. */
 	const WEIGHTS = {
-		kg: { target: 80, down: 77.5, up: 82.5, warmups: [40, 60] },
-		lb: { target: 175, down: 170, up: 180, warmups: [90, 130] }
+		kg: { target: 80, down: 77.5, up: 82.5, warmups: [40, 60], plates: [25, 5] },
+		lb: { target: 175, down: 170, up: 180, warmups: [90, 130], plates: [45, 10, 10] }
 	};
 
 	let values: WorkoutValues = $derived.by(() => {
-		const { target, down, up, warmups } = WEIGHTS[unit];
+		const { target, down, up, warmups, plates } = WEIGHTS[unit];
 		const sets = [AIM_REPS, AIM_REPS - 1, AIM_REPS - 2].map((reps) => ({ weight: down, reps }));
 		const message = { weightKg: toKg(target, unit), aimReps: AIM_REPS, exercise: EXERCISE };
 		return {
@@ -34,6 +34,11 @@
 			targetWeight: target,
 			aimReps: AIM_REPS,
 			weight: target,
+			load: {
+				equipment: 'barbell',
+				weightKg: toKg(target, unit),
+				platesPerSide: { platesPerSideKg: plates.map((plate) => toKg(plate, unit)) }
+			},
 			nextWeightDown: down,
 			nextWeightUp: up,
 			reps: startingReps(screen.workout, AIM_REPS),
@@ -72,7 +77,11 @@
 
 <style>
 	.picture {
-		padding: var(--space-2);
+		/* The sections run to the frame's edges, as they do to a phone's. */
+		--section-bleed: var(--space-2);
+		--radius-section: 0px;
+		overflow: clip;
+		padding: var(--space-2) var(--section-bleed);
 		border: 1px solid var(--color-line);
 		border-radius: var(--radius-card);
 		background: var(--color-bg);
@@ -81,6 +90,7 @@
 	/* On the real screen the bottom part stays in view. In a picture it stays at the foot. */
 	.picture :global(.workout-screen .bottom) {
 		position: static;
+		margin: 0;
 		padding: 0;
 	}
 </style>

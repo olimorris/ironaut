@@ -37,31 +37,38 @@ const colourNames = Object.keys(colourTokens) as ColourName[];
 
 describe.each(['light', 'dark'] as const)('in the %s theme', (theme) => {
 	test.each(colourNames)('text in the %s colour has at least 4.5:1', (name) => {
-		const { surface, text, quiet, fill, onfill } = colourTokens[name];
+		const { surface, strip, text, quiet, icon, button, fill, onfill } = colourTokens[name];
 
-		expect(contrast(text, surface, theme)).toBeGreaterThanOrEqual(4.5);
-		expect(contrast(quiet, surface, theme)).toBeGreaterThanOrEqual(4.5);
+		for (const behind of [surface, strip]) {
+			expect(contrast(text, behind, theme)).toBeGreaterThanOrEqual(4.5);
+			expect(contrast(quiet, behind, theme)).toBeGreaterThanOrEqual(4.5);
+		}
+		// "Change weight" is on the surface, Start on the strip, and minus and plus on the button.
+		for (const behind of [surface, strip, button]) {
+			expect(contrast(icon, behind, theme)).toBeGreaterThanOrEqual(4.5);
+		}
 		expect(contrast(onfill, fill, theme)).toBeGreaterThanOrEqual(4.5);
 	});
 
-	test.each(colourNames)('edges and icons in the %s colour have at least 3:1', (name) => {
-		const { surface, edge, icon, button, filledge } = colourTokens[name];
+	test.each(colourNames)('edges in the %s colour have at least 3:1', (name) => {
+		const { surface, strip, filledge } = colourTokens[name];
 
-		expect(contrast(edge, surface, theme)).toBeGreaterThanOrEqual(3);
-		expect(contrast(icon, button, theme)).toBeGreaterThanOrEqual(3);
 		// The line under a number that can't be used.
-		expect(contrast('--color-danger', surface, theme)).toBeGreaterThanOrEqual(3);
-		// The done button has no surface, so its edge is seen against the page or a card.
-		expect(contrast(filledge, '--color-bg', theme)).toBeGreaterThanOrEqual(3);
-		expect(contrast(filledge, '--color-card', theme)).toBeGreaterThanOrEqual(3);
+		expect(contrast('--color-danger', strip, theme)).toBeGreaterThanOrEqual(3);
+		// The done button's edge is seen against its section.
+		expect(contrast(filledge, surface, theme)).toBeGreaterThanOrEqual(3);
+	});
+
+	test('the caption under the load picture has at least 4.5:1', () => {
+		expect(contrast('--color-text', '--color-hero', theme)).toBeGreaterThanOrEqual(4.5);
+		expect(contrast('--color-quiet', '--color-hero', theme)).toBeGreaterThanOrEqual(4.5);
 	});
 });
 
-test.each(colourNames)('words on a %s button that is not the done button have 4.5:1', (name) => {
-	const { icon, button } = colourTokens[name];
+test('each colour looks different from the others', () => {
+	const looks = Object.values(colourTokens).map(({ surface }) => surface);
 
-	expect(contrast(icon, button, 'light')).toBeGreaterThanOrEqual(4.5);
-	expect(contrast(icon, button, 'dark')).toBeGreaterThanOrEqual(4.5);
+	expect(new Set(looks).size).toBe(looks.length);
 });
 
 test('every token a size or colour uses is in app.css', () => {
@@ -79,7 +86,7 @@ test('controls are at least 44px at every size, and grow with it', () => {
 
 	expect(heights[0]).toBeGreaterThanOrEqual(44);
 	expect(heights).toEqual(heights.toSorted((a, b) => a - b));
-	expect(new Set(heights).size).toBe(3);
+	expect(heights).toEqual([44, 56, 60]);
 });
 
 test('an omitted size is medium, and an omitted colour is the default', () => {

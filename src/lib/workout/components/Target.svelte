@@ -68,24 +68,30 @@
 		width: 100%;
 		min-height: var(--part-control);
 		margin: 0;
-		padding: var(--space-3);
-		border-radius: var(--radius-card);
-		background: var(--part-surface);
+		padding: 0;
 		color: var(--part-text);
 		text-align: center;
 	}
 
 	button.target {
-		border: 1.5px solid var(--part-edge);
+		border: 0;
+		background: transparent;
 		touch-action: manipulation;
 	}
 
 	.words {
 		max-width: 100%;
+		font-family: var(--font-title);
 		font-size: var(--part-words);
+		font-stretch: 116%;
+		font-variant-numeric: tabular-nums;
 		font-weight: 700;
 		line-height: 1.2;
 		overflow-wrap: anywhere;
+	}
+
+	button .hint:last-child {
+		color: var(--part-icon);
 	}
 
 	.hint {

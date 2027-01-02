@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { planScreen, replacementFor, startingReps } from './screen-plan.ts';
+import { loadPictureKey, planScreen, replacementFor, startingReps } from './screen-plan.ts';
 
 const inlineNames = (workout: unknown) =>
 	planScreen(workout).inline.map(({ entry }) => entry.component);
@@ -55,6 +55,19 @@ test.each([
 	['the aim when there is no list', undefined, 8]
 ])('reps start at %s', (_, workout, reps) => {
 	expect(startingReps(workout, 8)).toBe(reps);
+});
+
+test('the load picture moves with the weight control when one throws', () => {
+	const plan = planScreen([
+		{ component: 'weight-stepper', size: 'large' },
+		{ component: 'weight-stepper' }
+	]);
+	const [first, second] = plan.inline;
+
+	expect(loadPictureKey(plan, [])).toBe(first.key);
+	expect(loadPictureKey(plan, [first.key])).toBe(second.key);
+	const bothKeys = [first.key, second.key];
+	expect(loadPictureKey(plan, bothKeys)).toBe(replacementFor(first, plan, bothKeys)?.key);
 });
 
 test('reps start empty when there is no aim', () => {

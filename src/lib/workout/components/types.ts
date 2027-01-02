@@ -1,3 +1,5 @@
+import type { PlatesPerSide } from '#lib/equipment/plates.ts';
+import type { EquipmentType } from '#lib/exercises/index.ts';
 import type { WorkoutComponent } from '#lib/setup/schema.ts';
 import type { WarmupSet } from '#lib/warmups/index.ts';
 
@@ -25,6 +27,17 @@ export interface PreviousSession {
 	sets: readonly PreviousSet[];
 }
 
+/** What the load picture draws: `values.weight` on the equipment in use. */
+export interface Load {
+	/** `values.weight` in kg, which the picture is drawn and captioned from. */
+	weightKg: number;
+	equipment: EquipmentType;
+	/** For a barbell, worked out from the person's own bar and plates. */
+	platesPerSide?: PlatesPerSide;
+	/** For a machine or cable, every weight it can be set to, lightest first. */
+	weightsKg?: readonly number[];
+}
+
 /** Everything the components show. Weights are in `unit`, and nothing here converts them. */
 export interface WorkoutValues {
 	exercise: string;
@@ -35,6 +48,8 @@ export interface WorkoutValues {
 	aimReps: number | null;
 	/** The weight that will be logged. Null when there's none yet, or what's typed isn't a weight. */
 	weight: number | null;
+	/** Null when there's no picture or caption to draw. */
+	load: Load | null;
 	/** Where the minus button goes. Null when there's nothing lighter. */
 	nextWeightDown: number | null;
 	/** Where the plus button goes, which with no weight yet is the first weight to offer. */

@@ -37,22 +37,22 @@
 <div class="controls" role="group" aria-label="Workout controls">
 	<!-- `aria-disabled`, because `disabled` would drop the focus of someone using a keyboard. -->
 	<Button
-		variant="outlined"
+		variant="soft"
 		aria-label="Undo last set"
 		aria-disabled={workout.loggedSetCount === 0}
 		onclick={() => workout.undoLastSet()}
 	>
 		Undo
 	</Button>
-	<Button variant="outlined" aria-label="Swap exercise" onclick={() => (isSwapping = true)}>
+	<Button variant="soft" aria-label="Swap exercise" onclick={() => (isSwapping = true)}>
 		Swap
+	</Button>
+	<Button variant="soft" onclick={() => (isPickingEquipment = true)}>
+		<span class="equipment">Equipment: {workout.equipmentName ?? 'none'}</span>
 	</Button>
 	<!-- Always asks, because a workout with no sets left has already ended. -->
 	<Button variant="outlined" aria-label="Finish workout" onclick={() => (isAskingToFinish = true)}>
 		Finish
-	</Button>
-	<Button variant="soft" onclick={() => (isPickingEquipment = true)}>
-		<span class="equipment">Equipment: {workout.equipmentName ?? 'none'}</span>
 	</Button>
 </div>
 

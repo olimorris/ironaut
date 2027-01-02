@@ -2,9 +2,11 @@
 // values that the workout screen's components draw, and hears about every change to them.
 
 import {
+	DEFAULT_BAR_KG,
 	MAX_WEIGHT_KG,
 	nextWeightDown,
 	nextWeightUp,
+	platesPerSide,
 	type Equipment
 } from '#lib/equipment/index.ts';
 import { readWorkoutSet, type SessionWithSets, type WorkoutSet } from '#lib/history/index.ts';
@@ -15,6 +17,7 @@ import { workOutWarmupSets } from '#lib/warmups/index.ts';
 import { fieldNumber, type WeightUnit } from '#lib/weight.ts';
 import {
 	startingReps,
+	type Load,
 	type PreviousSession,
 	type WorkoutChanges,
 	type WorkoutValues
@@ -168,6 +171,7 @@ export class ActiveWorkout {
 			targetWeight: this.#inUnitOrNull(this.#target?.weightKg),
 			aimReps: this.#target?.aimReps ?? null,
 			weight: this.#inUnitOrNull(weightKg),
+			load: this.#load(weightKg),
 			nextWeightDown: this.#inUnitOrNull(downKg),
 			nextWeightUp: this.#inUnitOrNull(upKg),
 			reps: fullReps,
@@ -346,6 +350,24 @@ export class ActiveWorkout {
 
 	get #equipmentType() {
 		return this.#data.exercises.find(({ id }) => id === this.exerciseId)?.equipment;
+	}
+
+	/** What the load picture draws for this weight on the equipment in use. */
+	#load(weightKg: number | null): Load | null {
+		const piece = this.#data.equipment.find(({ id }) => id === this.#equipment.id);
+		// Bodyweight needs no equipment of the person's own, and no weight.
+		if ((piece?.type ?? this.#equipmentType) === 'bodyweight') {
+			return { equipment: 'bodyweight', weightKg: weightKg ?? 0 };
+		}
+		const isUsable = weightKg !== null && weightKg >= 0 && weightKg <= MAX_WEIGHT_KG;
+		if (!piece || !isUsable) return null;
+
+		if (piece.type !== 'barbell') {
+			return { equipment: piece.type, weightKg, weightsKg: this.#equipment.weightsKg };
+		}
+		const barKg = piece.barKg ?? DEFAULT_BAR_KG;
+		const plates = platesPerSide({ weightKg, barKg, platesKg: this.#data.platesKg });
+		return { equipment: piece.type, weightKg, platesPerSide: plates };
 	}
 
 	#isSameLift = (set: WorkoutSet) =>

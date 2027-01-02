@@ -33,6 +33,14 @@ A valid setup has:
 
 **Undo**, **Swap**, **Equipment** and **Finish** are always there, so they aren't listed.
 
+The load picture isn't listed either. It comes with the weight control: directly above the first `weight-stepper`, or, on a screen without one, above the first `target`. It shows the weight that will be logged on the equipment in use:
+
+- a barbell with your plates on your bar, or a message when your plates can't make the weight
+- a dumbbell, or a machine or cable's weight stack
+- "Bodyweight", with no picture
+
+With no usable weight, or no equipment, there's no picture.
+
 If the app is ever given a broken screen, it leaves out what it can't draw and adds back any control needed to log a set.
 
 ## Shared options

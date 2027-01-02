@@ -14,7 +14,8 @@ import { addAccount } from '#lib/server/auth/testing.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { setupRevisions } from '#lib/server/db/schema.ts';
 import { createTestDb } from '#lib/server/db/testing.ts';
-import { listEquipment, removeEquipment } from '#lib/server/equipment/index.ts';
+import { addEquipment, listEquipment, removeEquipment } from '#lib/server/equipment/index.ts';
+import { savePlates } from '#lib/server/equipment/plates.ts';
 import { addSession, addSet, editSet, readHistory } from '#lib/server/history/index.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import {
@@ -1072,6 +1073,72 @@ describe('picking equipment', () => {
 
 		expect(equipmentChoices[0].type).toBe('barbell');
 		expect(equipmentChoices).toHaveLength(listEquipment(db, ann.id).length);
+	});
+});
+
+describe('the load picture', () => {
+	/** The words of the picture's band, which ends where the first part after it starts. */
+	const captionOf = (workout: ActiveWorkout) =>
+		workoutHtml(workout)
+			.split('class="load-band')[1]
+			?.split('class="part')[0]
+			.match(/<p[^>]*>(.*?)<\/p>/s)?.[1]
+			.trim();
+
+	/** By name, because everyone also has starting equipment of each type. */
+	const use = (workout: ActiveWorkout, name: string) =>
+		workout.useEquipment(workout.equipmentChoices.find((choice) => choice.name === name)!.id);
+
+	async function startWith(name: string) {
+		start(await today());
+		const workout = await openWorkout();
+		use(workout, name);
+		giveStartingWeight(workout, '60');
+		return workout;
+	}
+
+	beforeEach(() => {
+		addEquipment(db, ann.id, {
+			name: 'Bar',
+			type: 'barbell',
+			weights: { listKg: [20, 60, 61, 70] },
+			barKg: 15
+		});
+		addEquipment(db, ann.id, {
+			name: 'Dumbbells',
+			type: 'dumbbell',
+			weights: { listKg: [24, 26] }
+		});
+		addEquipment(db, ann.id, { name: 'Belt', type: 'bodyweight', weights: { listKg: [0, 10] } });
+	});
+
+	test("uses the person's bar and plates, and follows the weight", async () => {
+		savePlates(db, ann.id, [20, 2.5]);
+		const workout = await startWith('Bar');
+
+		expect(captionOf(workout)).toBe('20 + 2.5 each side');
+
+		workout.changes.onWeightChange(70);
+		expect(captionOf(workout)).toBe('20 + 2.5 + 2.5 + 2.5 each side');
+
+		workout.changes.onWeightChange(61);
+		expect(captionOf(workout)).toMatch(/Your plates can(&#39;|')t make 61 kg/);
+		expect(workoutHtml(workout)).not.toContain('class="barbell');
+
+		workout.changes.onWeightChange(null);
+		expect(captionOf(workout)).toBeUndefined();
+	});
+
+	test('follows the equipment and the unit', async () => {
+		setWeightUnit(db, ann.id, 'lb');
+		const workout = await startWith('Dumbbells');
+
+		expect(captionOf(workout)).toBe('60 lb in each hand');
+
+		use(workout, 'Belt');
+		giveStartingWeight(workout, '0');
+
+		expect(captionOf(workout)).toBe('Bodyweight');
 	});
 });
 

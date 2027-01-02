@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="132 119 760 760" role="img" aria-label="Ironaut">
+<defs>
+<radialGradient id="light-iron" cx="0.26" cy="0.05" r="0.95">
+<stop offset="0" stop-color="#FFC48A"/>
+<stop offset=".45" stop-color="#FF7F50"/>
+<stop offset="1" stop-color="#C9304F"/>
+</radialGradient>
+<linearGradient id="light-handle" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="500">
+<stop offset="0" stop-color="#E4573F"/>
+<stop offset="1" stop-color="#9E2140"/>
+</linearGradient>
+</defs>
+<path d="M352 520C356 430 330 380 346 300C360 226 420 196 512 196S664 226 678 300C694 380 668 430 672 520" fill="none" stroke="url(#light-handle)" stroke-width="84"/>
+<path d="M512 392C664 392 784 498 784 634C784 728 738 796 690 830C676 840 664 844 648 844H376C360 844 348 840 334 830C286 796 240 728 240 634C240 498 360 392 512 392Z" fill="url(#light-iron)"/>
+<rect x="326" y="520" width="372" height="196" rx="98" fill="#FFFFFF"/>
+<rect x="352" y="546" width="320" height="144" rx="72" fill="#1B3C86"/>
+<rect x="392" y="580" width="104" height="36" rx="18" fill="#FFFFFF"/>
+</svg>

@@ -29,6 +29,24 @@ const startsOpeningTappedPage = () =>
 	// A timer in the same page, started later, so it can't end before SvelteKit's.
 	page.evaluate(() => new Promise<void>((done) => setTimeout(done, 100)));
 
+/** Makes SvelteKit wait the full 100 ms between a tap on a link and the navigation. */
+const delayNavigation = () => page.evaluate(() => void (window.requestAnimationFrame = () => 0));
+
+/** Call before a tap. Returns how long after the tap the page noticed that the server is back. */
+async function timeFromTapToNotice() {
+	const times = await page.evaluateHandle((notice) => {
+		const times = { tapped: NaN, noticed: NaN };
+		window.addEventListener('click', () => (times.tapped = performance.now()), { capture: true });
+		new MutationObserver((_, observer) => {
+			if (document.body.innerText.includes(notice)) return;
+			times.noticed = performance.now();
+			observer.disconnect();
+		}).observe(document.body, { childList: true, subtree: true });
+		return times;
+	}, NO_CONNECTION);
+	return () => times.evaluate(({ tapped, noticed }) => noticed - tapped);
+}
+
 async function openHistoryOffline() {
 	await use();
 	await site.set('stopped');
@@ -111,6 +129,51 @@ test('a tapped page that is opening as the server comes back is not cancelled', 
 
 	await endsOn('/exercises', EXERCISES_FROM_SERVER);
 	expect(site.requests).not.toContain('GET /history');
+});
+
+test('a page tapped just before the server is noticed is the one that opens', async () => {
+	await openHistoryOffline();
+	const exercisesLink = await findExercisesLink();
+	const health = site.hold('/health');
+	// Keeps this document open, so that it can still say when it noticed.
+	const exercises = site.hold('/exercises/__data.json');
+	await site.set('up');
+	await health.answered;
+	// Any answer, such as one to another tab, has the service worker ask the server for pages again.
+	await page.evaluate(async () => void (await fetch('/api/v1/offline')));
+	await delayNavigation();
+	const readTimeToNotice = await timeFromTapToNotice();
+
+	await exercisesLink.tap();
+	health.release();
+	await seeGone(NO_CONNECTION);
+	await wait(500);
+	expect(site.requests).not.toContain('GET /history');
+	// Any later, and SvelteKit would have started the navigation already.
+	const timeToNotice = await readTimeToNotice();
+	expect(timeToNotice).toBeGreaterThan(0);
+	expect(timeToNotice).toBeLessThan(100);
+	exercises.release();
+
+	await endsOn('/exercises', EXERCISES_FROM_SERVER);
+	expect(site.requests).not.toContain('GET /history');
+});
+
+test('the offline page still opens again after a click on a link that leads nowhere', async () => {
+	await openHistoryOffline();
+	const exercisesLink = await findExercisesLink();
+	const health = site.hold('/health');
+	await site.set('up');
+	await health.answered;
+	await page.evaluate(() =>
+		window.addEventListener('click', (event) => event.preventDefault(), { capture: true })
+	);
+
+	await exercisesLink.tap();
+	health.release();
+
+	await requested('/history');
+	await endsOn('/history', 'History');
 });
 
 test('a page tapped while the offline page is opening again is the one that stays', async () => {

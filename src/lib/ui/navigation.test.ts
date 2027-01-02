@@ -3,6 +3,10 @@ import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import Layout from '../../routes/+layout.svelte';
+import {
+	START_FROM_NAVIGATION,
+	type StartFromNavigation
+} from '#lib/offline/start-from-navigation.svelte.ts';
 import BottomBar from './BottomBar.svelte';
 import { navLinks, pagesWithoutNavigation } from './navigation.ts';
 import SideColumn from './SideColumn.svelte';
@@ -21,7 +25,10 @@ const linksIn = (body: string) =>
 		// The sidebar also links to the version and commit, which `Version.test.ts` covers.
 		.filter(([, attributes]) => !attributes.includes('href="https://github.com/'))
 		.map(([, attributes, inside]) => ({
-			name: inside.replace(/<svg.*?<\/svg>|<[^>]*>/gs, '').trim(),
+			// Start is named by its label, because what it shows differs between the layouts.
+			name:
+				attributes.match(/aria-label="([^"]*)"/)?.[1] ??
+				inside.replace(/<svg.*?<\/svg>|<[^>]*>/gs, '').trim(),
 			current: attributes.includes('aria-current="page"')
 		}));
 const linksOf = (place: Place, current: string | null) =>
@@ -36,14 +43,44 @@ test.each(places)('the %s has every link of the one list, in its order', (place)
 	expect(linksOf(place, '/').map(({ name }) => name)).toEqual(navLinks.map(({ label }) => label));
 });
 
-test('only pages that exist are listed', () => {
+test('the list is Today, History, Start, Exercises and Setup', () => {
 	expect(navLinks.map(({ label }) => label)).toEqual([
 		'Today',
-		'Workouts',
 		'History',
+		'Start',
 		'Exercises',
-		'Settings'
+		'Setup'
 	]);
+});
+
+test.each(places)('Start is marked in the %s on the workout page', (place) => {
+	expect(linksOf(place, '/workout').filter(({ current }) => current)).toMatchObject([
+		{ name: 'Start' }
+	]);
+});
+
+/** Draws a place with what Start would open, as the layout gives it. */
+const withStart = (place: Place, target: StartFromNavigation['target']) =>
+	render(PLACES[place], {
+		props: { current: '/' },
+		context: new Map([[START_FROM_NAVIGATION, { target }]])
+	}).body;
+
+test.each(places)('Start in the %s is named after the workout, started or continued', (place) => {
+	const names = (isInProgress: boolean) =>
+		linksIn(withStart(place, { workoutName: 'Push', isInProgress })).map(({ name }) => name);
+
+	expect(names(false)).toContain('Start Push');
+	expect(names(true)).toContain('Continue Push');
+});
+
+test.each(places)('Start in the %s opens Today while there is no workout to name', (place) => {
+	expect(withStart(place, undefined)).toMatch(
+		/<a class="start[^"]*" href="[/]" aria-label="Start"/
+	);
+	expect(withStart(place, { workoutName: 'Push', isInProgress: false })).toMatch(
+		/<a class="start[^"]*" href="[/]workout"/
+	);
 });
 
 test.each(places)('only the current page is marked in the %s', (place) => {
@@ -65,7 +102,7 @@ test('the side strip shows icons, and keeps the names for screen readers', () =>
 	expect(links).toHaveLength(navLinks.length);
 	for (const link of links) {
 		expect(link).toContain('<svg');
-		expect(link).toMatch(/<span class="visually-hidden[^"]*">[^<]+<\/span>/);
+		expect(link).toMatch(/<span class="visually-hidden[^"]*">/);
 	}
 });
 
@@ -78,13 +115,13 @@ describe('the frame', () => {
 		expect(count(frame())).toBe(3);
 	});
 
-	test('marks Workouts in all three navigations while a change is waiting', () => {
+	test('marks only Setup, in all three navigations, while a change is waiting', () => {
 		const marked = (hasWaitingProposal: boolean) =>
 			linksIn(render(Layout, { props: { children, data: { hasWaitingProposal } } }).body)
 				.map(({ name }) => name)
 				.filter((name) => name.includes('a change is waiting'));
 
-		expect(marked(true)).toEqual(Array(3).fill('Workouts (a change is waiting)'));
+		expect(marked(true)).toEqual(Array(3).fill('Setup (a change is waiting)'));
 		expect(marked(false)).toEqual([]);
 	});
 

@@ -5,20 +5,24 @@ export interface NavLink {
 	href: PageRouteId;
 	label: string;
 	icon: IconName;
+	/** Set on Start, which starts or continues a workout and doesn't just open a page. */
+	isStart?: true;
 }
 
-/**
- * Every navigation link, in the order that the bottom bar, side strip and sidebar all show them.
- * Only pages that exist are listed. Add the rest in their place in the full order: Today, Workouts,
- * History, Exercises, Settings.
- */
+/** Every navigation link, in the order that the bottom bar, side strip and sidebar all show them. */
 export const navLinks: NavLink[] = [
 	{ href: '/', label: 'Today', icon: 'today' },
-	{ href: '/workouts', label: 'Workouts', icon: 'workouts' },
 	{ href: '/history', label: 'History', icon: 'check' },
+	{ href: '/workout', label: 'Start', icon: 'start', isStart: true },
 	{ href: '/exercises', label: 'Exercises', icon: 'search' },
-	{ href: '/settings', label: 'Settings', icon: 'settings' }
+	{ href: '/setups', label: 'Setup', icon: 'setup' }
 ];
+
+/**
+ * Pages that can ask before they're left, because something on them isn't saved. Start waits for the
+ * answer on these before it starts a workout. A page that uses `askBeforeLeaving` belongs here.
+ */
+export const pagesThatAskBeforeLeaving: PageRouteId[] = ['/workouts/edit'];
 
 /** Pages with no navigation in any layout. To hide it on a page, add the page's route ID here. */
 export const pagesWithoutNavigation: PageRouteId[] = [

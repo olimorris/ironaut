@@ -1,5 +1,5 @@
 <!-- Shown in place of a page that can't be loaded: Today, Workouts, the workout in progress, History, or
-	what needs a connection. -->
+	what needs a connection. Setup keeps its links to Workouts and Settings. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -12,6 +12,8 @@
 	} from '#lib/workout/storage.ts';
 	import SavedHistoryList from '../../routes/history/SavedHistoryList.svelte';
 	import SavedHistoryWorkout from '../../routes/history/SavedHistoryWorkout.svelte';
+	import BackToSetup from '../../routes/setups/BackToSetup.svelte';
+	import SetupLinks from '../../routes/setups/SetupLinks.svelte';
 	import HistoryScreen from '../../routes/history/+layout.svelte';
 	import OfferScreen from '../../routes/workouts/offer/OfferScreen.svelte';
 	import { openAgain } from './connection.svelte.ts';
@@ -19,9 +21,13 @@
 	import OfflineToday from './OfflineToday.svelte';
 	import OfflineWorkout from './OfflineWorkout.svelte';
 	import OfflineWorkouts from './OfflineWorkouts.svelte';
+	import { workoutsStarted } from './start-from-navigation.svelte.ts';
 
 	let path = $derived(page.url.pathname);
 	let { title, message } = $derived(offlineMessage(path));
+
+	/** Pages that open from Setup. */
+	let isUnderSetup = $derived(path === '/workouts' || path === '/settings');
 
 	/** The workout's ID on the page for one past workout. */
 	let pastWorkoutId = $derived(path.match(/^\/history\/([^/]+)$/)?.[1]);
@@ -29,9 +35,13 @@
 	/** Goes up to look for a workout again. */
 	let timesLookedAgain = $state(0);
 
-	/** Not read again once there is one, so that a workout stays open once it has been. */
+	/**
+	 * Not read again once there is one, so that a workout stays open once it has been. Only Start in the
+	 * navigation moves on, to the new workout that it makes.
+	 */
 	let workoutToOpen = $derived.by(() => {
 		void timesLookedAgain;
+		void workoutsStarted.count;
 		if (path !== '/workout') return null;
 		const account = accountToShowOffline();
 		if (account === null) return null;
@@ -55,8 +65,15 @@
 	<title>{path === '/' ? 'Today' : title} - Ironaut</title>
 </svelte:head>
 
+{#snippet backToSetup()}
+	<BackToSetup />
+{/snippet}
+
 {#snippet needsConnection()}
-	<PageHeader {title} />
+	<PageHeader {title} back={isUnderSetup ? backToSetup : undefined} />
+	{#if path === '/setups'}
+		<SetupLinks />
+	{/if}
 	<p>
 		{#if workoutToOpen === 'none in progress'}
 			There's no workout in progress. Start one from Today.
@@ -90,7 +107,9 @@
 		<SavedHistoryWorkout sessionId={pastWorkoutId} otherwise={needsConnection} />
 	</HistoryScreen>
 {:else if workoutToOpen !== null && typeof workoutToOpen === 'object'}
-	<OfflineWorkout {...workoutToOpen} />
+	{#key workoutToOpen.workout.session.id}
+		<OfflineWorkout {...workoutToOpen} />
+	{/key}
 {:else}
 	{@render needsConnection()}
 {/if}

@@ -100,6 +100,13 @@ test('the page has the units, Appearance, the links to equipment and password, a
 	}
 });
 
+test('has a button back to Setup', async () => {
+	const body = await openSettings(signedInDevice(db, ann));
+
+	expect(body).toContain('aria-label="Back to Setup"');
+	expect(body).toContain('href="/setups"');
+});
+
 test('the link to GitHub is below everything else', async () => {
 	const body = await openSettings(signedInDevice(db, ann));
 

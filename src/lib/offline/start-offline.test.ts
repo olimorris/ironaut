@@ -171,7 +171,8 @@ async function readWorkouts() {
 
 test('Workouts opens offline as it was online, and starts a workout that is not next', async () => {
 	await use();
-	await press('nav a[href="/workouts"]');
+	await press('nav a[href="/setups"]');
+	await press('main a[href="/workouts"]');
 	const online = await readWorkouts();
 
 	await site.set('stopped');
@@ -191,7 +192,8 @@ test('Workouts opens offline as it was online, and starts a workout that is not 
 	// And from the navigation.
 	await press('nav a[href="/"]');
 	await see('Do another day');
-	await press('nav a[href="/workouts"]');
+	await press('nav a[href="/setups"]');
+	await press('main a[href="/workouts"]');
 	await press('ul.workouts li button ::-p-text(Legs)');
 	await pressNamed('Start Legs');
 	await see('Starting weight');

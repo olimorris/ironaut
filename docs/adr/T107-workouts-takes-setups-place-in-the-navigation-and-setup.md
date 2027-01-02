@@ -3,6 +3,7 @@ date: 2027-01-01
 topics: ["layout"]
 paths: ["src/lib/ui/**", "src/routes/workouts/**", "src/routes/setups/**"]
 amends: [6]
+amended_by: [T139]
 ---
 
 # Workouts takes Setup's place in the navigation, and Setup opens from it

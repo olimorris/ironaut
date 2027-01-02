@@ -6,8 +6,8 @@ Open Ironaut once on each device while you're online and signed in, so that it c
 
 ## What works offline
 
-- Starting your next workout, another day or an empty workout
-- Looking through your workouts and previewing them in **Workouts**
+- Starting your next workout, another day or an empty workout. **Start** in the navigation works from every page
+- Looking through your workouts and previewing them in **Workouts**, which you open from **Setup**
 - Logging sets, with targets, warm-ups and timers, on either workout screen
 - **Undo**, **Swap**, **Equipment** and **Finish**
 - Deciding not to [save what you did to your setup](working-out.md#save-what-you-did-to-your-setup), or leaving it for later
@@ -19,7 +19,7 @@ These need a connection:
 - Saving a finished workout to your setup. The offer stays on the device until there's a connection
 - Adding, editing, reordering and removing workouts. If the connection drops while you're editing, what you've changed stays on screen, and you can save once it's back
 - Switching the [workout screen](working-out.md#the-whole-workout-on-one-page), which is an edit of your setup
-- **Setup**, including accepting, restoring, importing and exporting
+- What's on **Setup**, including accepting, restoring, importing and exporting. Its links to **Workouts** and **Settings** still show
 - **Settings**, including equipment and the weight unit
 - Signing in and signing out
 

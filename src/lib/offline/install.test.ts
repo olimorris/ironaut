@@ -164,7 +164,8 @@ test('a new version takes over once the old one is closed, and unsent sets are s
 		// Left open from the old version, it still works, and so do its files.
 		await site.set('stopped');
 		await logSet('Set 2 of 3');
-		await press('nav a[href="/settings"]');
+		await press('nav a[href="/setups"]');
+		await press('main a[href="/settings"]');
 		await see('So does signing out.');
 		await press('nav a[href="/"]');
 		await see('Continue workout');

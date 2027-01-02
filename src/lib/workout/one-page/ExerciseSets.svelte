@@ -5,6 +5,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
+	import LoadPicture from '../load-picture/LoadPicture.svelte';
 	import { FOCUS, type ExerciseBlock, type OnePageWorkout } from '../one-page.svelte.ts';
 	import SetRow from './SetRow.svelte';
 
@@ -41,6 +42,11 @@
 		</Button>
 	</div>
 	<p class="reason">{exercise.targetReason}</p>
+	{#if exercise.load}
+		<div class="load">
+			<LoadPicture {...exercise.load} unit={workout.unit} size="small" />
+		</div>
+	{/if}
 	{#if exercise.note}
 		<p class="note"><Icon name="pin" size={18} /><span>{exercise.note}</span></p>
 	{/if}
@@ -139,6 +145,26 @@
 
 	.reason {
 		color: var(--color-quiet);
+	}
+
+	/* The caption goes beside the bar, or under it when there are too many plates for both. */
+	.load :global(.load-picture) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: var(--space-3);
+	}
+
+	/* The bar runs off the section's edge, over its own padding. */
+	.load :global(.barbell) {
+		margin-left: calc(-1 * var(--space-5));
+	}
+
+	.load :global(p) {
+		flex: 1 1 8rem;
+		min-width: 0;
+		margin: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.note {

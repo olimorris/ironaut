@@ -38,7 +38,7 @@ import { dayNameReader } from '../../routes/history/names.server.ts';
 import { load as loadWorkout } from '../../routes/workout/+page.server.ts';
 import { GET as getAccount } from '../../routes/workout/account/+server.ts';
 import { ActiveWorkout, type WorkoutData } from './active-workout.svelte.ts';
-import { OnePageWorkout } from './one-page.svelte.ts';
+import { OnePageWorkout, type ExerciseBlock } from './one-page.svelte.ts';
 import { OpenWorkout } from './open-workout.svelte.ts';
 import { UNPLANNED_WORKOUT_DAY } from './rotation.ts';
 import { sendWaitingSets } from './send.ts';
@@ -48,6 +48,7 @@ import {
 	onWorkoutStorageChange,
 	workoutsSaved,
 	WorkoutStorage,
+	type SetType,
 	type WorkoutInProgress
 } from './storage.ts';
 import {
@@ -570,6 +571,85 @@ describe('the one-page screen', () => {
 		page.addSet(bench().key);
 
 		expect(bench().startingWeight).not.toBeNull();
+	});
+
+	describe('the load picture', () => {
+		/** The weight the picture is for and the plates on each side of the bar, both in kg. */
+		function loadOf({ load }: ExerciseBlock) {
+			if (!load) return null;
+			const { weightKg, platesPerSide } = load;
+			return 'cannotBeMade' in platesPerSide
+				? { weightKg, cannotBeMade: true }
+				: { weightKg, platesKg: platesPerSide.platesPerSideKg };
+		}
+
+		/** The bench press, which starts at 60 kg with three warm-ups. */
+		async function openBench() {
+			storeWorkout(1, '2026-12-29', [{ weightKg: 60 }]);
+			await startDay();
+			const page = await openOnePage();
+			const bench = () => page.exercises[0];
+			const idOf = (type: SetType, index: number) =>
+				bench().rows.filter((row) => row.type === type)[index].id;
+			return { page, bench, idOf };
+		}
+
+		test('is for the first set that is not ticked, and moves with ticks', async () => {
+			const { page, bench, idOf } = await openBench();
+			const [first, second] = bench().rows;
+			expect(first.type).toBe('warmup');
+			expect(loadOf(bench())).toEqual({ weightKg: 30, platesKg: [5] });
+
+			page.toggleDone(first.id);
+			expect(loadOf(bench())?.weightKg).toBe(Number(second.weight));
+			page.toggleDone(first.id);
+			expect(loadOf(bench())?.weightKg).toBe(30);
+
+			for (const { id } of bench().rows.slice(0, -1)) page.toggleDone(id);
+			page.typeWeight(idOf('working', 2), '100');
+			page.toggleDone(idOf('working', 2));
+			expect(loadOf(bench())).toEqual({ weightKg: 100, platesKg: [25, 15] });
+		});
+
+		test("follows the next set's weight, and no other set's", async () => {
+			const { page, bench, idOf } = await openBench();
+
+			page.typeWeight(idOf('working', 1), '100');
+			expect(loadOf(bench())?.weightKg).toBe(30);
+
+			page.typeWeight(idOf('warmup', 0), '20');
+			expect(loadOf(bench())).toEqual({ weightKg: 20, platesKg: [] });
+		});
+
+		test('says when the plates cannot make the weight, and goes when there is no weight', async () => {
+			const { page, bench, idOf } = await openBench();
+			const next = idOf('warmup', 0);
+
+			page.typeWeight(next, '31');
+			expect(loadOf(bench())).toEqual({ weightKg: 31, cannotBeMade: true });
+
+			for (const text of ['', 'heavy', '-5', '100000']) {
+				page.typeWeight(next, text);
+				expect(loadOf(bench()), text).toBeNull();
+			}
+		});
+
+		test('is only for a barbell, and follows the equipment picked', async () => {
+			const { page, bench } = await openBench();
+			const dumbbellPress = page.exercises[1];
+			expect(dumbbellPress.equipmentName).not.toBe('Barbell');
+			expect(dumbbellPress.load).toBeNull();
+
+			for (const type of ['dumbbell', 'machine', 'cable']) {
+				pickEquipment(page, bench().key, annsEquipment(type).id);
+				page.typeStartingWeight(bench().key, '40');
+				page.giveStartingWeight(bench().key);
+				expect(bench().load, type).toBeNull();
+			}
+
+			pickEquipment(page, bench().key, annsEquipment('barbell').id);
+			expect(loadOf(bench())?.weightKg).toBe(30);
+		});
 	});
 
 	test('marks a set with its type or number, and counts to-failure sets but not warm-ups', async () => {

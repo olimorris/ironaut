@@ -124,6 +124,8 @@ Each exercise shows the reason for its target, such as **Aim for 62.5 kg × 6. Y
 
 This screen doesn't use the [layout of the workout screen](../reference/workout-screen.md) from your setup, except for the length of its [rest timer](#rest-timer). It records full reps only, so add partials and rest-pause reps in History afterwards.
 
+A barbell exercise also shows a small picture of the loaded bar, with the plates to put on, such as **25 + 15 each side**. It's the load for the exercise's next unticked set, warm-ups included, and follows along as you change that set's weight or tick it. Once every set is ticked, it shows the last one. It uses [your bar weight and plates](equipment.md#bar-weight-and-plates), and says if your plates can't make the weight. Other equipment has no picture, and nor does a set with no weight.
+
 With no history for an exercise on its equipment, enter a **Starting weight** and press **Use this weight**.
 
 ### Rest timer

@@ -866,6 +866,13 @@ export class Person {
 		});
 	}
 
+	/** What each element matching the selector says. */
+	readTexts(selector: string) {
+		return this.page.$$eval(selector, (elements) =>
+			elements.map((element) => element.textContent.trim())
+		);
+	}
+
 	/** The exercises on the one-page workout screen, in order. */
 	readExerciseNames() {
 		return this.page.$$eval('section.exercise h2', (headings) =>
